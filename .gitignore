@@ -1,0 +1,15 @@
+# Build & release artifacts
+dist/
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+
+# Large third-party reference images (credited in README)
+assets/refs/
+
+# Local scratch & duplicate source sheets
+assets/gemini_*_chroma.png
+.DS_Store
+Thumbs.db
