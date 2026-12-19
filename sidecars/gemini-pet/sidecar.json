@@ -1,0 +1,7 @@
+{
+  "command": "node",
+  "args": ["main.mjs"],
+  "restart_policy": "always",
+  "display_name": "Gemini-chan Pet",
+  "description": "在输入框右上角注入可移动的 Q 版 Gemini娘 桌宠动画，并实时拉取五小时额度与周额度"
+}

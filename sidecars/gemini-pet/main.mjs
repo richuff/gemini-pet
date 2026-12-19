@@ -1,0 +1,754 @@
+#!/usr/bin/env node
+/**
+ * main.mjs — Gemini-chan Q版桌宠 Antigravity 插件 Sidecar
+ *
+ * 功能：
+ *   1. 使用宿主注入的 ANTIGRAVITY_LS_ADDRESS / ANTIGRAVITY_CSRF_TOKEN（仅限本机回环地址）
+ *      调用 ConnectRPC RetrieveUserQuotaSummary / GetUserStatus 获取实时「五小时额度」与「周额度」
+ *   2. 监听 DevToolsActivePort，向主窗口注入 pet_ui.js（含版本自愈与热更新）
+ *   3. 通过 CDP Runtime.addBinding('__geminiPetBridge') 接收 UI 点击刷新请求，即时推送最新额度
+ */
+
+import { readFileSync, existsSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import http from 'node:http';
+import https from 'node:https';
+import net from 'node:net';
+import { homedir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const UI_SCRIPT_PATH = path.join(__dirname, 'pet_ui.js');
+const LOCK_PORT = 58129;
+const POLL_QUOTA_MS = 60_000;
+const REFRESH_MIN_GAP_MS = 2_500;
+
+const LOG = (...args) => console.log(`[gemini-pet ${new Date().toISOString()}]`, ...args);
+
+function isLoopbackHost(host) {
+  if (!host) return false;
+  const h = host.toLowerCase().replace(/^\[|\]$/g, '');
+  return h === '127.0.0.1' || h === 'localhost' || h === '::1';
+}
+
+function parseLsEndpoint() {
+  const rawAddr = (process.env.ANTIGRAVITY_LS_ADDRESS || '').trim();
+  const csrf = (process.env.ANTIGRAVITY_CSRF_TOKEN || '').trim();
+  if (!rawAddr || !csrf) return null;
+
+  const hasScheme = /^https?:\/\//i.test(rawAddr);
+  const candidateUrls = hasScheme
+    ? [rawAddr]
+    : [`http://${rawAddr}`, `https://${rawAddr}`];
+
+  const valid = [];
+  for (const str of candidateUrls) {
+    try {
+      const u = new URL(str);
+      if (isLoopbackHost(u.hostname)) {
+        valid.push(u);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  if (!valid.length) return null;
+  return { urls: valid, csrf };
+}
+
+function rpcPost(baseUrl, rpcPath, csrf, bodyObj = {}) {
+  return new Promise((resolve, reject) => {
+    const isHttps = baseUrl.protocol === 'https:';
+    const lib = isHttps ? https : http;
+    const payload = JSON.stringify(bodyObj);
+    const req = lib.request(
+      {
+        hostname: baseUrl.hostname.replace(/^\[|\]$/g, ''),
+        port: Number(baseUrl.port) || (isHttps ? 443 : 80),
+        path: rpcPath,
+        method: 'POST',
+        timeout: 6000,
+        rejectUnauthorized: false, // 仅限已校验的 loopback 自签名证书
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(payload),
+          'Connect-Protocol-Version': '1',
+          'x-codeium-csrf-token': csrf,
+        },
+      },
+      (res) => {
+        let data = '';
+        res.on('data', (chunk) => {
+          if (data.length < 1_000_000) data += chunk;
+        });
+        res.on('end', () => {
+          if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
+            try {
+              resolve(JSON.parse(data || '{}'));
+            } catch (err) {
+              reject(new Error(`invalid JSON from ${rpcPath}`));
+            }
+          } else {
+            reject(new Error(`HTTP ${res.statusCode} from ${rpcPath}: ${data.slice(0, 180)}`));
+          }
+        });
+        res.on('error', reject);
+      }
+    );
+    req.on('timeout', () => req.destroy(new Error(`timeout calling ${rpcPath}`)));
+    req.on('error', reject);
+    req.write(payload);
+    req.end();
+  });
+}
+
+function toPct(obj) {
+  if (!obj || typeof obj !== 'object') return null;
+  if (typeof obj.remainingFraction === 'number' && Number.isFinite(obj.remainingFraction)) {
+    return Math.max(0, Math.min(100, Math.round(obj.remainingFraction * 1000) / 10));
+  }
+  if (typeof obj.remaining_fraction === 'number' && Number.isFinite(obj.remaining_fraction)) {
+    return Math.max(0, Math.min(100, Math.round(obj.remaining_fraction * 1000) / 10));
+  }
+  if (typeof obj.remainingPercentage === 'number' && Number.isFinite(obj.remainingPercentage)) {
+    return Math.max(0, Math.min(100, Math.round(obj.remainingPercentage * 10) / 10));
+  }
+  if (typeof obj.usedFraction === 'number' && Number.isFinite(obj.usedFraction)) {
+    return Math.max(0, Math.min(100, Math.round((1 - obj.usedFraction) * 1000) / 10));
+  }
+  if (typeof obj.used_fraction === 'number' && Number.isFinite(obj.used_fraction)) {
+    return Math.max(0, Math.min(100, Math.round((1 - obj.used_fraction) * 1000) / 10));
+  }
+  return null;
+}
+
+function extractResetTime(obj) {
+  if (!obj || typeof obj !== 'object') return null;
+  return obj.resetTime || obj.reset_time || obj.refreshTime || obj.windowResetTime || null;
+}
+
+function classifyWindow(text) {
+  const s = String(text || '').toLowerCase();
+  if (/week|7d|7\s*day|weekly|周/.test(s)) return 'weekly';
+  if (/5h|5\s*h|5\s*hour|five|5\s*小时|五小时|short/.test(s)) return 'fiveHour';
+  return null;
+}
+
+function inferWindowFromReset(resetTime) {
+  if (!resetTime) return null;
+  const ts = Date.parse(resetTime);
+  if (!Number.isFinite(ts)) return null;
+  const diffHours = (ts - Date.now()) / 3_600_000;
+  if (diffHours <= -1) return null;
+  if (diffHours <= 6.5) return 'fiveHour';
+  if (diffHours <= 24 * 8.5) return 'weekly';
+  return null;
+}
+
+function classifyPool(label) {
+  const s = String(label || '').toLowerCase();
+  if (/gemini|neon|carbon|hydrogen|helium|argon|flash|google/.test(s)) return { id: 'gemini', label: 'Gemini' };
+  if (/3p|third|claude|anthropic|gpt|openai|oss|partner/.test(s)) return { id: '3p', label: 'Claude / GPT' };
+  if (s.trim()) return { id: s.replace(/[^a-z0-9]+/g, '-').slice(0, 20) || 'default', label: String(label).slice(0, 24) };
+  return { id: 'default', label: '当前模型池' };
+}
+
+function sanitizeSchemaHint(obj, depth = 0) {
+  if (depth > 3 || obj == null) return typeof obj;
+  if (Array.isArray(obj)) {
+    return obj.length ? [`len=${obj.length}`, sanitizeSchemaHint(obj[0], depth + 1)] : [];
+  }
+  if (typeof obj === 'object') {
+    const out = {};
+    for (const k of Object.keys(obj).slice(0, 24)) {
+      if (/email|token|csrf|secret|key|name|photo|avatar|url|auth|id$/i.test(k) && !/bucket|group|pool|window|plan/i.test(k)) {
+        out[k] = '<redacted>';
+      } else if (typeof obj[k] === 'string' && obj[k].length > 48) {
+        out[k] = `<str:${obj[k].length}>`;
+      } else {
+        out[k] = sanitizeSchemaHint(obj[k], depth + 1);
+      }
+    }
+    return out;
+  }
+  return typeof obj === 'number' || typeof obj === 'boolean' ? obj : `<${typeof obj}>`;
+}
+
+function normalizeFromSummary(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const root = raw.response || raw.summary || raw.userQuotaSummary || raw.quotaSummary || raw;
+  const candidates = [];
+
+  const collect = (container, parentLabel = '') => {
+    if (!container || typeof container !== 'object') return;
+    const entries = Array.isArray(container)
+      ? container.map((item) => ['', item])
+      : Object.entries(container);
+    for (const [entryKey, item] of entries) {
+      if (!item || typeof item !== 'object') continue;
+      const itemLabel = item.displayName || item.label || item.name || item.bucketId || item.groupId || item.id || entryKey || parentLabel || '';
+      const pct = toPct(item.quotaInfo || item);
+      if (pct !== null) {
+        const resetTime = extractResetTime(item.quotaInfo || item);
+        const winHint = classifyWindow(`${entryKey} ${itemLabel} ${item.window || ''} ${item.windowType || ''} ${item.period || ''} ${item.description || ''}`)
+          || inferWindowFromReset(resetTime);
+        candidates.push({
+          rawLabel: itemLabel,
+          poolHint: `${parentLabel} ${entryKey} ${itemLabel} ${item.modelGroup || ''} ${item.group || ''} ${item.description || ''}`,
+          win: winHint || 'unknown',
+          pct,
+          resetTime,
+          unused: pct >= 99.9 && !!resetTime,
+        });
+      }
+      // 递归展开嵌套 buckets / windows / quotas / items（兼容 Array 与 Object Map）
+      for (const k of ['buckets', 'quotaBuckets', 'windows', 'quotas', 'entries', 'items', 'models']) {
+        if (item[k] && typeof item[k] === 'object') collect(item[k], itemLabel || parentLabel);
+      }
+      if (item.quotaInfo && typeof item.quotaInfo === 'object') {
+        for (const k of ['buckets', 'windows']) {
+          if (item.quotaInfo[k] && typeof item.quotaInfo[k] === 'object') collect(item.quotaInfo[k], itemLabel || parentLabel);
+        }
+      }
+      for (const [k, winKey] of [
+        ['fiveHour', 'fiveHour'],
+        ['five_hour', 'fiveHour'],
+        ['shortTerm', 'fiveHour'],
+        ['weekly', 'weekly'],
+        ['sevenDay', 'weekly'],
+      ]) {
+        const sub = item[k];
+        if (sub && typeof sub === 'object') {
+          const sp = toPct(sub);
+          if (sp !== null) {
+            const srt = extractResetTime(sub);
+            candidates.push({
+              rawLabel: `${itemLabel} ${k}`,
+              poolHint: `${parentLabel} ${itemLabel}`,
+              win: winKey,
+              pct: sp,
+              resetTime: srt,
+              unused: sp >= 99.9 && !!srt,
+            });
+          }
+        }
+      }
+    }
+  };
+
+  for (const key of ['groups', 'quotaGroups', 'buckets', 'quotaBuckets', 'pools', 'quotas', 'windows', 'entries', 'items']) {
+    if (root[key] && typeof root[key] === 'object') collect(root[key], '');
+  }
+
+  if (!candidates.length) return null;
+
+  const poolMap = new Map();
+  for (const c of candidates) {
+    const pInfo = classifyPool(c.poolHint);
+    if (!poolMap.has(pInfo.id)) {
+      poolMap.set(pInfo.id, { id: pInfo.id, label: pInfo.label, fiveHour: null, weekly: null, extra: [] });
+    }
+    const pool = poolMap.get(pInfo.id);
+    const entry = {
+      remainingPct: c.pct,
+      resetTime: c.resetTime,
+      unused: c.unused,
+      label: c.rawLabel ? String(c.rawLabel).slice(0, 32) : undefined,
+    };
+    if (c.win === 'fiveHour') {
+      if (!pool.fiveHour || entry.remainingPct < pool.fiveHour.remainingPct) pool.fiveHour = entry;
+    } else if (c.win === 'weekly') {
+      if (!pool.weekly || entry.remainingPct < pool.weekly.remainingPct) pool.weekly = entry;
+    } else {
+      pool.extra.push(entry);
+    }
+  }
+
+  // 如果某 pool 同时没标 5h/weekly，但有 2 个 extra 且 resetTime 可区分，按远近分
+  for (const pool of poolMap.values()) {
+    if (!pool.fiveHour && !pool.weekly && pool.extra.length > 0) {
+      const sorted = [...pool.extra].sort((a, b) => (Date.parse(a.resetTime || '') || 0) - (Date.parse(b.resetTime || '') || 0));
+      pool.fiveHour = sorted[0];
+      if (sorted.length > 1) pool.weekly = sorted[sorted.length - 1];
+      pool.extra = [];
+    } else if (pool.extra.length > 0) {
+      // 保留最紧的那个作为缺失窗兜底或直接清理
+      pool.extra = pool.extra.slice(0, 2);
+    }
+  }
+
+  const pools = Array.from(poolMap.values()).filter((p) => p.fiveHour || p.weekly || (p.extra && p.extra.length));
+  if (!pools.length) return null;
+
+  // 把 Gemini 排最前
+  pools.sort((a, b) => (a.id === 'gemini' ? -1 : b.id === 'gemini' ? 1 : a.id.localeCompare(b.id)));
+  const plan = root.planName || root.plan_name || root.tierName || null;
+  return {
+    ok: true,
+    source: 'RetrieveUserQuotaSummary',
+    plan: typeof plan === 'string' ? plan : null,
+    updatedAt: Date.now(),
+    pools,
+    error: null,
+  };
+}
+
+function normalizeFromUserStatus(raw) {
+  const us = raw?.userStatus || raw;
+  if (!us || typeof us !== 'object') return null;
+  const plan = us.planStatus?.planInfo?.planName
+    || us.planStatus?.planInfo?.teamsTier
+    || us.userTier?.name
+    || us.planName
+    || null;
+
+  const configs = us.cascadeModelConfigData?.clientModelConfigs
+    || us.modelConfigs
+    || [];
+  const poolMap = new Map();
+  if (Array.isArray(configs)) {
+    for (const cfg of configs) {
+      const qi = cfg?.quotaInfo;
+      const pct = toPct(qi);
+      if (pct === null) continue;
+      const modelLabel = cfg.label || cfg.modelOrAlias?.model || '';
+      const pInfo = classifyPool(modelLabel);
+      if (!poolMap.has(pInfo.id)) {
+        poolMap.set(pInfo.id, { id: pInfo.id, label: pInfo.label, fiveHour: null, weekly: null, modelCount: 0 });
+      }
+      const pool = poolMap.get(pInfo.id);
+      pool.modelCount += 1;
+      const resetTime = extractResetTime(qi);
+      const win = inferWindowFromReset(resetTime) || 'fiveHour';
+      const entry = {
+        remainingPct: pct,
+        resetTime,
+        unused: pct >= 99.9 && !!resetTime,
+      };
+      if (win === 'weekly') {
+        if (!pool.weekly || entry.remainingPct < pool.weekly.remainingPct) pool.weekly = entry;
+      } else {
+        if (!pool.fiveHour || entry.remainingPct < pool.fiveHour.remainingPct) pool.fiveHour = entry;
+      }
+    }
+  }
+
+  const pools = Array.from(poolMap.values()).filter((p) => p.fiveHour || p.weekly);
+  pools.sort((a, b) => (a.id === 'gemini' ? -1 : b.id === 'gemini' ? 1 : a.id.localeCompare(b.id)));
+  if (!pools.length) return null;
+
+  const promptCredits = us.planStatus?.availablePromptCredits;
+  return {
+    ok: true,
+    source: 'GetUserStatus',
+    plan: typeof plan === 'string' ? plan : null,
+    promptCredits: typeof promptCredits === 'number' ? promptCredits : null,
+    updatedAt: Date.now(),
+    pools,
+    error: null,
+  };
+}
+
+let loggedSchema = false;
+let lastQuotaPayload = {
+  ok: false,
+  source: 'init',
+  plan: null,
+  updatedAt: Date.now(),
+  pools: [],
+  error: '等待同步额度…',
+};
+let lastFetchAt = 0;
+let workingLsBase = null;
+
+async function fetchQuotaNow(force = false) {
+  const now = Date.now();
+  if (!force && now - lastFetchAt < REFRESH_MIN_GAP_MS) {
+    return lastQuotaPayload;
+  }
+  lastFetchAt = now;
+
+  const ep = parseLsEndpoint();
+  if (!ep) {
+    lastQuotaPayload = {
+      ok: false,
+      source: 'none',
+      plan: null,
+      updatedAt: now,
+      pools: [],
+      error: '未检测到宿主 LS 连接环境变量',
+    };
+    return lastQuotaPayload;
+  }
+
+  const orderedUrls = workingLsBase
+    ? [workingLsBase, ...ep.urls.filter((u) => u.href !== workingLsBase.href)]
+    : ep.urls;
+
+  let summaryData = null;
+  let statusData = null;
+  let lastErr = null;
+
+  for (const base of orderedUrls) {
+    try {
+      summaryData = await rpcPost(
+        base,
+        '/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary',
+        ep.csrf,
+        {}
+      );
+      workingLsBase = base;
+      break;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  // 即使 summary 成功，也尝试拿一次 plan 名（如果 summary 里没有）
+  if (!summaryData || !normalizeFromSummary(summaryData)?.plan) {
+    for (const base of (workingLsBase ? [workingLsBase, ...orderedUrls.filter((u) => u.href !== workingLsBase.href)] : orderedUrls)) {
+      try {
+        statusData = await rpcPost(
+          base,
+          '/exa.language_server_pb.LanguageServerService/GetUserStatus',
+          ep.csrf,
+          { metadata: { ideName: 'antigravity' } }
+        );
+        workingLsBase = base;
+        break;
+      } catch (err) {
+        if (!lastErr) lastErr = err;
+      }
+    }
+  }
+
+  if (!loggedSchema && (summaryData || statusData)) {
+    loggedSchema = true;
+    if (summaryData) {
+      const resp = summaryData.response || summaryData;
+      const groupInfo = Array.isArray(resp.groups)
+        ? resp.groups.map((g) => ({
+            displayName: g.displayName || g.name || '',
+            keys: Object.keys(g),
+            buckets: Array.isArray(g.buckets)
+              ? g.buckets.map((b) => ({
+                  keys: Object.keys(b),
+                  id: b.bucketId || b.id || '',
+                  displayName: b.displayName || b.label || b.name || '',
+                  window: b.window || b.windowType || b.period || '',
+                  pct: toPct(b.quotaInfo || b),
+                  resetTime: extractResetTime(b.quotaInfo || b),
+                }))
+              : g.buckets && typeof g.buckets === 'object'
+                ? Object.fromEntries(Object.entries(g.buckets).map(([bk, bv]) => [bk, sanitizeSchemaHint(bv, 0)]))
+                : typeof g.buckets,
+          }))
+        : sanitizeSchemaHint(summaryData);
+      LOG('[Schema] RetrieveUserQuotaSummary groups:', JSON.stringify(groupInfo));
+    }
+  }
+
+  const fromSummary = summaryData ? normalizeFromSummary(summaryData) : null;
+  const fromStatus = statusData ? normalizeFromUserStatus(statusData) : null;
+
+  if (fromSummary) {
+    if (!fromSummary.plan && fromStatus?.plan) fromSummary.plan = fromStatus.plan;
+    if (fromStatus?.promptCredits != null) fromSummary.promptCredits = fromStatus.promptCredits;
+    // 如果 summary 只给了一个窗，而 status 恰好有另一个窗，补充合并
+    if (fromStatus) {
+      for (const sp of fromStatus.pools) {
+        const match = fromSummary.pools.find((p) => p.id === sp.id);
+        if (match) {
+          if (!match.fiveHour && sp.fiveHour) match.fiveHour = sp.fiveHour;
+          if (!match.weekly && sp.weekly) match.weekly = sp.weekly;
+        }
+      }
+    }
+    lastQuotaPayload = fromSummary;
+    LOG('[Quota] Summary OK:', JSON.stringify(fromSummary.pools.map((p) => ({ id: p.id, h5: p.fiveHour?.remainingPct, wk: p.weekly?.remainingPct }))));
+    return lastQuotaPayload;
+  }
+
+  if (fromStatus) {
+    lastQuotaPayload = fromStatus;
+    return lastQuotaPayload;
+  }
+
+  lastQuotaPayload = {
+    ok: false,
+    source: 'error',
+    plan: null,
+    updatedAt: now,
+    pools: [],
+    error: lastErr ? String(lastErr.message).slice(0, 120) : '暂未读取到额度桶数据',
+  };
+  LOG('[Quota] Fetch failed or empty:', lastQuotaPayload.error);
+  return lastQuotaPayload;
+}
+
+/* ---------------- DevTools & CDP 管理 ---------------- */
+
+function getDevToolsPort() {
+  const home = homedir();
+  let portFile;
+  if (process.platform === 'win32') {
+    const appdata = process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
+    portFile = path.join(appdata, 'Antigravity', 'DevToolsActivePort');
+  } else if (process.platform === 'darwin') {
+    portFile = path.join(home, 'Library', 'Application Support', 'Antigravity', 'DevToolsActivePort');
+  } else {
+    portFile = path.join(home, '.config', 'Antigravity', 'DevToolsActivePort');
+  }
+  if (!existsSync(portFile)) return null;
+  try {
+    const port = Number(readFileSync(portFile, 'utf8').trim().split(/\r?\n/)[0]);
+    return Number.isInteger(port) && port > 0 ? port : null;
+  } catch {
+    return null;
+  }
+}
+
+function fetchJson(url) {
+  return new Promise((resolve, reject) => {
+    const req = http.get(url, { timeout: 3000 }, (res) => {
+      let data = '';
+      res.on('data', (c) => (data += c));
+      res.on('end', () => {
+        try {
+          resolve(JSON.parse(data));
+        } catch (err) {
+          reject(err);
+        }
+      });
+      res.on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+  });
+}
+
+function loadUiScript() {
+  try {
+    const code = readFileSync(UI_SCRIPT_PATH, 'utf8');
+    const st = statSync(UI_SCRIPT_PATH);
+    const hash = createHash('sha256').update(code).digest('hex').slice(0, 12);
+    return { code, hash, mtimeMs: st.mtimeMs };
+  } catch (err) {
+    LOG('[UI] Failed to read pet_ui.js:', err.message);
+    return null;
+  }
+}
+
+const sessions = new Map();
+let cachedUi = null;
+
+function refreshUiCache() {
+  const next = loadUiScript();
+  if (!next) return false;
+  if (!cachedUi || cachedUi.hash !== next.hash) {
+    cachedUi = next;
+    LOG(`[UI] Loaded pet_ui.js hash=${next.hash} bytes=${Buffer.byteLength(next.code)}`);
+    return true;
+  }
+  return false;
+}
+
+class PageSession {
+  constructor(id, url, wsUrl) {
+    this.id = id;
+    this.url = url;
+    this.wsUrl = wsUrl;
+    this.ws = null;
+    this.msgId = 100;
+    this.closed = false;
+    this.timer = null;
+    this.busy = false;
+    this.pending = new Map();
+  }
+
+  send(method, params = {}) {
+    if (!this.ws || this.ws.readyState !== 1) return Promise.resolve(null);
+    const id = ++this.msgId;
+    return new Promise((resolve) => {
+      const t = setTimeout(() => {
+        this.pending.delete(id);
+        resolve(null);
+      }, 6000);
+      this.pending.set(id, (res) => {
+        clearTimeout(t);
+        resolve(res);
+      });
+      try {
+        this.ws.send(JSON.stringify({ id, method, params }));
+      } catch {
+        clearTimeout(t);
+        this.pending.delete(id);
+        resolve(null);
+      }
+    });
+  }
+
+  async pushQuota(payload = lastQuotaPayload) {
+    if (!this.ws || this.ws.readyState !== 1) return;
+    await this.send('Runtime.evaluate', {
+      expression: `window.__geminiPetSetQuota && window.__geminiPetSetQuota(${JSON.stringify(payload)})`,
+      returnByValue: false,
+    });
+  }
+
+  async ensureInjected() {
+    if (this.busy || this.closed || !cachedUi) return;
+    this.busy = true;
+    try {
+      const check = await this.send('Runtime.evaluate', {
+        expression: `({ ok: window.__geminiPetHash === ${JSON.stringify(cachedUi.hash)}, mounted: !!document.getElementById('gemini-pet-layer') })`,
+        returnByValue: true,
+      });
+      const val = check?.result?.value;
+      if (!val || !val.ok || !val.mounted) {
+        await this.send('Runtime.addBinding', { name: '__geminiPetBridge' });
+        await this.send('Runtime.evaluate', {
+          expression: cachedUi.code,
+          returnByValue: false,
+        });
+        await this.pushQuota(lastQuotaPayload);
+      }
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  start() {
+    const ws = new WebSocket(this.wsUrl);
+    this.ws = ws;
+
+    ws.onopen = async () => {
+      LOG(`[Target ${this.id}] Connected.`);
+      await this.send('Page.enable');
+      await this.send('Runtime.enable');
+      await this.send('Runtime.addBinding', { name: '__geminiPetBridge' });
+      await this.ensureInjected();
+      this.timer = setInterval(() => this.ensureInjected(), 3000);
+    };
+
+    ws.onmessage = async (ev) => {
+      let msg;
+      try {
+        msg = JSON.parse(typeof ev.data === 'string' ? ev.data : String(ev.data));
+      } catch {
+        return;
+      }
+      if (msg.id && this.pending.has(msg.id)) {
+        const cb = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        cb(msg.result || null);
+        return;
+      }
+      if (msg.method === 'Runtime.bindingCalled' && msg.params?.name === '__geminiPetBridge') {
+        const cmd = msg.params?.payload || '';
+        if (cmd === 'refresh' || cmd === 'open') {
+          const fresh = await fetchQuotaNow(cmd === 'refresh');
+          broadcastQuota(fresh);
+        }
+      }
+      if (msg.method === 'Page.frameNavigated' || msg.method === 'Page.loadEventFired') {
+        setTimeout(() => this.ensureInjected(), 400);
+      }
+    };
+
+    ws.onclose = () => this.dispose();
+    ws.onerror = () => this.dispose();
+  }
+
+  dispose() {
+    if (this.closed) return;
+    this.closed = true;
+    if (this.timer) clearInterval(this.timer);
+    for (const cb of this.pending.values()) cb(null);
+    this.pending.clear();
+    sessions.delete(this.id);
+  }
+}
+
+function broadcastQuota(payload) {
+  for (const s of sessions.values()) {
+    s.pushQuota(payload);
+  }
+}
+
+function isMainAntigravityPage(t) {
+  if (!t || t.type !== 'page' || !t.webSocketDebuggerUrl) return false;
+  const u = String(t.url || '');
+  if (!u || u.startsWith('devtools://') || u.startsWith('chrome://') || u.startsWith('plugin://')) return false;
+  return /^(https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?|vscode-file:\/\/)/i.test(u);
+}
+
+async function scanTargets() {
+  const port = getDevToolsPort();
+  if (!port) return;
+  let targets;
+  try {
+    targets = await fetchJson(`http://127.0.0.1:${port}/json/list`);
+  } catch {
+    return;
+  }
+  if (!Array.isArray(targets)) return;
+
+  const liveIds = new Set();
+  for (const t of targets) {
+    if (!isMainAntigravityPage(t)) continue;
+    liveIds.add(t.id);
+    if (!sessions.has(t.id)) {
+      const s = new PageSession(t.id, t.url, t.webSocketDebuggerUrl);
+      sessions.set(t.id, s);
+      s.start();
+    }
+  }
+  for (const [id, s] of sessions) {
+    if (!liveIds.has(id)) s.dispose();
+  }
+}
+
+function acquireLock() {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    server.once('error', (err) => {
+      if (err.code === 'EADDRINUSE') {
+        LOG('[Lock] Already running, exiting.');
+        process.exit(0);
+      }
+      resolve(null);
+    });
+    server.once('listening', () => resolve(server));
+    server.listen(LOCK_PORT, '127.0.0.1');
+  });
+}
+
+async function main() {
+  await acquireLock();
+  LOG(`Started. LS_ADDR_SET=${Boolean(process.env.ANTIGRAVITY_LS_ADDRESS)} CSRF_SET=${Boolean(process.env.ANTIGRAVITY_CSRF_TOKEN)}`);
+
+  refreshUiCache();
+  await fetchQuotaNow(true);
+  await scanTargets();
+
+  setInterval(async () => {
+    const changed = refreshUiCache();
+    if (changed) {
+      for (const s of sessions.values()) s.ensureInjected();
+    }
+    await scanTargets();
+  }, 4000);
+
+  setInterval(async () => {
+    const q = await fetchQuotaNow(true);
+    broadcastQuota(q);
+  }, POLL_QUOTA_MS);
+}
+
+main().catch((err) => {
+  LOG('[Fatal]', err);
+  process.exit(1);
+});
