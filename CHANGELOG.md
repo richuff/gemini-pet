@@ -2,6 +2,37 @@
 
 All notable changes to `gemini-pet` are documented in this file.
 
+## [1.2.0] - 2026-12-21
+
+### Added
+- **5 Complete Hand-Drawn Festival Outfit Packs (105 Frames Total)**: Every outfit now ships with a full cohesive 21-frame animation set (`260×224`, uniform head scale, dainty outfit-matched shoes, zero fallback to default clothes):
+  - `default` (classic purple star-mage outfit — embedded for instant boot)
+  - `santa` (red velvet gold-bell mini boots, holly accent)
+  - `cny` (crimson silk Mary-Jane flats, lantern hair clips, gold ingot)
+  - `moon` (moon-white hanfu, lavender ribbon flats, crescent hair ornament)
+  - `witch` (violet crescent-buckle Mary-Janes, striped socks, witch hat, glowing pumpkin)
+  - Auto-calendar outfit detection (`santa` Dec 18–27, `cny` Jan 20–Feb 20, `moon` Sep 10–Oct 5, `witch` Oct 25–Nov 1) plus manual selection inside Settings and the right-click menu.
+- **2-Frame Typing & 2-Frame Send Animations**: Dedicated `typing_1`/`typing_2` loop (listening to `input`, `beforeinput`, `compositionupdate` for Chinese IME, and printable `keydown` in the composer) and `send_1` wind-up → `send_2` toss with a flying paper plane (`✈`) and sparkle burst.
+- **Per-Outfit Lazy Loading (`sidecars/gemini-pet/packs/*.json`)**: `build_pet_ui.mjs` now splits non-default outfit packs into external JSON files streamed on demand via CDP `__geminiPetBridge` (`loadPack:<outfit>`), cutting initial `pet_ui.js` from ~1.26 MB (54 frames) down to **~619 KB** even with **105 frames**.
+- **Unified Cute Speech Bubble**: Replaced the plain toast pill with a translucent comic speech bubble featuring a dynamic pointer tail aligned to Gemini-chan's head. All spoken lines, alerts, interactions, and **Daily Fortune** cards share this unified bubble (click to dismiss).
+- **Assistant & Companion Features**:
+  - Live quota alerts (`<20%`, `<10%`, reset to full), optional long-task completion chime (`>=15s`), Pomodoro break/hydration timer (`Off / 45m / 60m`), late-night care line (`>=23:30`), and 1-hour Focus Hide (`Alt+Shift+P` + corner recall pill).
+  - Clickable seasonal props (Winter snowman, Spring sakura lantern, Summer firefly jar, Autumn steaming tea cup).
+  - **Antigravity icon treat feeding** (`Feed Antigravity`) & **Golden Star chase** (`Toss golden star`) with inline vector artwork matching the official Antigravity logo gradient.
+  - **Headpat combo & tsundere dodge** (3–5 rapid pats trigger heart rain & bonus XP; ≥6 triggers a shy hop-aside line).
+  - **Bond Level & Achievements drawer** (`♥ Lv.x · Dx` chip): XP bar, daily login streak, **Lv.3 Rainbow Trail**, **Lv.5 Secret Lines**, 8 trackable achievements, and **Daily Fortune** (seeded by local date, +5 XP on first daily draw).
+  - **Seasonal footprints & Time-of-Day ambient glow**: Fading footprints while walking (crisp icy-blue snow impressions in winter) and subtle `dawn` / `dusk` / `night` lighting tint.
+  - **Idle Auto-Sleep & Wake-Up Stretch**: Sleeps after 5 minutes of real inactivity and wakes up with a stretch pose and greeting on return input.
+  - **Right-click quick menu**: Feed Antigravity, Toss golden star, Daily fortune, Preview pose, Break timer, Cycle season, Cycle outfit, Settings, Hide 1 hour.
+- **Personalization Settings (`⚙`)**:
+  - **Size** (`S 85% / M 100% / L 118%`), **Idle Dim** (soft 62% opacity when untouched, restores to 100% on hover/typing), **Mini SFX** (optional synthesized Web Audio micro-tones, off by default), **Quota Aura** (`<15%` coral glow), and a compact **shortcut/gesture cheat-sheet** footer.
+
+### Changed
+- Removed the previous SVG overlay hat and floating `Lv.5` crown pseudo-element in favor of full hand-drawn GPT outfit packs and clean speech lines.
+- Refined `isTargetInComposer` with a `Node` guard to prevent exceptions on `window`-dispatched events.
+- Updated `scripts/package-release.ps1` to bundle `sidecars/gemini-pet/packs/`.
+- Updated `requestBridge()` so lazy pack loads never trigger the quota refresh spinner.
+
 ## [1.1.0] - 2026-12-21
 
 ### Added

@@ -2,8 +2,8 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "gemini-pet",
   "displayName": "Gemini-chan Pet",
-  "version": "1.1.0",
-  "description": "Animated Q-version Gemini-chan (哈基米猫娘) desktop pet perched on the Antigravity composer bar, featuring live 5-hour/weekly quota popup, pickup physics, and 4-season composer themes.",
+  "version": "1.2.0",
+  "description": "Animated Q-version Gemini-chan (哈基米猫娘) desktop pet perched on the Antigravity composer bar — 105 frames across 5 full festival outfits (lazy-loaded), live 5-hour/weekly quota bubble, typing/send animations, seasonal composer themes, daily fortune speech bubble, bond achievements, and interactive props.",
   "license": "MIT",
   "logo": "assets/logo.png",
   "author": {
