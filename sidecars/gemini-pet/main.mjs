@@ -536,7 +536,8 @@ function loadUiScript() {
   try {
     const code = readFileSync(UI_SCRIPT_PATH, 'utf8');
     const st = statSync(UI_SCRIPT_PATH);
-    const hash = createHash('sha256').update(code).digest('hex').slice(0, 12);
+    const embedded = code.match(/const PET_HASH\s*=\s*["']([0-9a-z_-]+)["']/i);
+    const hash = embedded ? embedded[1] : createHash('sha256').update(code).digest('hex').slice(0, 12);
     return { code, hash, mtimeMs: st.mtimeMs };
   } catch (err) {
     LOG('[UI] Failed to read pet_ui.js:', err.message);
@@ -564,6 +565,98 @@ function compareSemver(a, b) {
 
 let lastUpdateInfo = null;
 let lastUpdateCheckAt = 0;
+let lastWeatherInfo = null;
+let lastWeatherKey = '';
+let lastWeatherCheckAt = 0;
+
+function fetchHttpsJson(hostname, reqPath, timeoutMs = 8000) {
+  return new Promise((resolve) => {
+    const req = https.get(
+      { hostname, path: reqPath, headers: { 'User-Agent': 'gemini-pet-sidecar', Accept: 'application/json' }, timeout: timeoutMs },
+      (res) => {
+        let body = '';
+        res.on('data', (c) => { body += c; if (body.length > 65_536) req.destroy(); });
+        res.on('end', () => {
+          if (res.statusCode !== 200) {
+            LOG(`[Weather] HTTP ${res.statusCode} from ${hostname}${reqPath}`);
+            resolve(null);
+            return;
+          }
+          try { resolve(JSON.parse(body)); } catch (e) {
+            LOG(`[Weather] JSON error from ${hostname}: ${e.message}`);
+            resolve(null);
+          }
+        });
+        res.on('error', (e) => { LOG(`[Weather] Res error from ${hostname}: ${e.message}`); resolve(null); });
+      },
+    );
+    req.on('timeout', () => { LOG(`[Weather] Timeout (${timeoutMs}ms) from ${hostname}`); req.destroy(); resolve(null); });
+    req.on('error', (e) => { LOG(`[Weather] Net error from ${hostname}: ${e.code || ''} ${e.message}`); resolve(null); });
+  });
+}
+
+function mapWmoToKind(code) {
+  if (code == null || !Number.isFinite(Number(code))) return 'clear';
+  const c = Number(code);
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snow';
+  if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95) return 'rain';
+  if (c === 0 || c === 1) return 'clear';
+  return 'cloudy';
+}
+
+async function geocodeCity(name, lang) {
+  const geo = await fetchHttpsJson(
+    'geocoding-api.open-meteo.com',
+    `/v1/search?name=${encodeURIComponent(name)}&count=1&language=${lang}&format=json`,
+  );
+  if (!geo) return { netError: true, first: null };
+  return { netError: false, first: geo?.results?.[0] || null };
+}
+
+async function fetchWeatherByCity(rawCity) {
+  const city = String(rawCity || '').trim().slice(0, 48);
+  if (!city) return null;
+  const now = Date.now();
+  if (lastWeatherInfo && !lastWeatherInfo.error && lastWeatherKey === city.toLowerCase() && now - lastWeatherCheckAt < 30 * 60_000) {
+    return lastWeatherInfo;
+  }
+  const hasCjk = /[\u4e00-\u9fff]/.test(city);
+  const langs = hasCjk ? ['zh', 'en'] : ['en', 'zh'];
+  const names = [city];
+  const stripped = city.replace(/(市|省|区|县|特别行政区)$/u, '').trim();
+  if (stripped && stripped !== city) names.push(stripped);
+
+  let first = null;
+  let sawNetErr = false;
+  for (const nm of names) {
+    for (const lg of langs) {
+      const r = await geocodeCity(nm, lg);
+      if (r.first && typeof r.first.latitude === 'number' && typeof r.first.longitude === 'number') {
+        first = r.first;
+        break;
+      }
+      if (r.netError) sawNetErr = true;
+    }
+    if (first) break;
+  }
+  if (!first) {
+    LOG(`[Weather] Not found or offline for "${city}" (netErr=${sawNetErr})`);
+    return { city, error: sawNetErr ? 'network' : 'not_found', updatedAt: now };
+  }
+  const fc = await fetchHttpsJson('api.open-meteo.com', `/v1/forecast?latitude=${first.latitude}&longitude=${first.longitude}&current=weather_code,temperature_2m`);
+  if (!fc || !fc.current) {
+    LOG(`[Weather] Forecast failed for "${city}"`);
+    return { city: first.name || city, error: 'network', updatedAt: now };
+  }
+  const code = fc.current.weather_code;
+  const tempC = typeof fc.current.temperature_2m === 'number' ? Math.round(fc.current.temperature_2m) : null;
+  const info = { city: first.name || city, kind: mapWmoToKind(code), tempC, code: Number(code) || 0, updatedAt: now };
+  lastWeatherInfo = info;
+  lastWeatherKey = city.toLowerCase();
+  lastWeatherCheckAt = now;
+  LOG(`[Weather] ${info.city}: ${info.kind} (${info.tempC}°C)`);
+  return info;
+}
 
 function fetchLatestRelease() {
   return new Promise((resolve) => {
@@ -744,6 +837,14 @@ class PageSession {
     });
   }
 
+  async pushWeather(info = lastWeatherInfo) {
+    if (!info || !this.ws || this.ws.readyState !== 1) return;
+    await this.send('Runtime.evaluate', {
+      expression: `window.__geminiPetSetWeather && window.__geminiPetSetWeather(${JSON.stringify(info)})`,
+      returnByValue: false,
+    });
+  }
+
   async ensureInjected() {
     if (this.busy || this.closed || !cachedUi) return;
     this.busy = true;
@@ -762,6 +863,7 @@ class PageSession {
         await this.pushPackManifest();
         await this.pushQuota(lastQuotaPayload);
         if (lastUpdateInfo) await this.pushUpdateInfo(lastUpdateInfo);
+        if (lastWeatherInfo) await this.pushWeather(lastWeatherInfo);
       }
     } finally {
       this.busy = false;
@@ -813,6 +915,10 @@ class PageSession {
         } else if (cmd === 'checkUpdate') {
           const info = await checkUpdateIfDue(true);
           if (info) await this.pushUpdateInfo(info);
+        } else if (cmd.startsWith('weather:')) {
+          const city = cmd.slice('weather:'.length);
+          const info = await fetchWeatherByCity(city);
+          if (info) await this.pushWeather(info);
         }
       }
       if (msg.method === 'Page.frameNavigated' || msg.method === 'Page.loadEventFired') {

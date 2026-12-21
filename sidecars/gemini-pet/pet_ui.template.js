@@ -407,6 +407,18 @@
       menuStarGame: 'Catch stars (15s)',
       gameHud: (sc, best, sec) => `⭐ ${sc}/10 · ${sec}s${best ? ` (Best ${best})` : ''}`,
       gameOver: (sc, best, xp) => `Star Catch: ${sc}/10! Best ${best} (+${xp} XP) ✦`,
+      menuYarn: 'Toss yarn ball',
+      menuQuiet: 'Quiet mode',
+      shareCardBtn: 'Card',
+      shareCardDone: 'Polaroid card saved! 📷',
+      weatherLabel: 'Weather',
+      weatherCityPh: 'City',
+      behaviorLabel: 'Style',
+      behaviorLively: 'Lively',
+      behaviorStill: 'Still',
+      quietLabel: 'Quiet',
+      quietToastOn: 'Quiet mode on — shhh~ 🔇',
+      quietToastOff: 'Quiet mode off! Back to normal ✦',
     },
     zh: {
       actorTitle: '单击查看周额度/五小时额度 · 拖拽提起 · 双击切换漫步/固定',
@@ -565,6 +577,18 @@
       menuStarGame: '接星星 (15s)',
       gameHud: (sc, best, sec) => `⭐ ${sc}/10 · ${sec}s${best ? `（最高 ${best}）` : ''}`,
       gameOver: (sc, best, xp) => `接星星得分 ${sc}/10！最高 ${best}（+${xp} 经验）✦`,
+      menuYarn: '丢毛线球',
+      menuQuiet: '安静模式',
+      shareCardBtn: '晒图',
+      shareCardDone: '拍立得纪念卡已保存！📷',
+      weatherLabel: '天气联动',
+      weatherCityPh: '城市名',
+      behaviorLabel: '互动风格',
+      behaviorLively: '活泼',
+      behaviorStill: '安静',
+      quietLabel: '会议静音',
+      quietToastOn: '已开启安静模式，乖乖陪你~ 🔇',
+      quietToastOff: '已恢复活泼状态！✦',
     },
   };
   const detectSeason = () => {
@@ -604,12 +628,16 @@
           onboarded: typeof p.onboarded === 'boolean' ? p.onboarded : true,
           checkUpdates: typeof p.checkUpdates === 'boolean' ? p.checkUpdates : true,
           collapsedPools: Array.isArray(p.collapsedPools) ? p.collapsedPools.filter((x) => typeof x === 'string') : [],
+          weatherEnabled: Boolean(p.weatherEnabled),
+          weatherCity: typeof p.weatherCity === 'string' ? p.weatherCity.slice(0, 48) : '',
+          quiet: Boolean(p.quiet),
+          stillMode: Boolean(p.stillMode),
         };
       }
     } catch (_) {}
     let hasBondHistory = false;
     try { hasBondHistory = Boolean(localStorage.getItem(BOND_STORAGE_KEY)); } catch (_) {}
-    return { pct: 0.86, wander: true, season: 'auto', lang: savedLang || 'en', sound: false, alerts: true, pomo: 0, outfit: 'auto', aura: true, hideUntil: 0, scale: 1, dimIdle: false, sfx: false, resetBell: false, birthday: '', onboarded: hasBondHistory, checkUpdates: true, collapsedPools: [] };
+    return { pct: 0.86, wander: true, season: 'auto', lang: savedLang || 'en', sound: false, alerts: true, pomo: 0, outfit: 'auto', aura: true, hideUntil: 0, scale: 1, dimIdle: false, sfx: false, resetBell: false, birthday: '', onboarded: hasBondHistory, checkUpdates: true, collapsedPools: [], weatherEnabled: false, weatherCity: '', quiet: false, stillMode: false };
   };
   const loadBond = () => {
     const today = localDateStr();
@@ -1811,7 +1839,7 @@
       display: flex;
       flex-direction: column;
       gap: 5px;
-      max-height: 492px;
+      max-height: 528px;
       overflow-y: auto;
       scrollbar-width: thin;
       padding-right: 1px;
@@ -1819,8 +1847,8 @@
     .gp-set-group {
       display: flex;
       flex-direction: column;
-      gap: 3.5px;
-      padding: 6px 8.5px;
+      gap: 3px;
+      padding: 5.5px 8.5px;
       border-radius: 10px;
       background: var(--gp-bg-soft);
       border: 1px solid rgba(139, 108, 224, 0.15);
@@ -1908,6 +1936,99 @@
       font-size: 10px;
       font-weight: 600;
       color: var(--gp-muted);
+    }
+    .gp-card-btn {
+      border: 1px solid rgba(244, 114, 182, 0.36);
+      background: rgba(255, 255, 255, 0.72);
+      color: #db2777;
+      border-radius: 999px;
+      padding: 1.5px 7px;
+      font-size: 9.5px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .gp-card-btn:hover { background: rgba(244, 114, 182, 0.16); }
+    #${LAYER_ID}[data-dark="true"] .gp-card-btn {
+      background: rgba(244, 114, 182, 0.18);
+      color: #f9a8d4;
+    }
+
+    /* 真实天气细雨丝 & 涟漪 */
+    .gp-rain-drop {
+      position: fixed;
+      width: 1.8px;
+      height: 16px;
+      border-radius: 2px;
+      pointer-events: none;
+      z-index: 4;
+      background: linear-gradient(180deg, rgba(96, 165, 250, 0), rgba(59, 130, 246, 0.85));
+      animation: gp-rain-fall 0.62s linear forwards;
+    }
+    @keyframes gp-rain-fall {
+      0% { transform: translate(0, 0) rotate(12deg); opacity: 0.85; }
+      100% { transform: translate(-18px, 86px) rotate(12deg); opacity: 0; }
+    }
+    .gp-rain-ripple {
+      position: fixed;
+      width: 12px;
+      height: 4px;
+      border-radius: 50%;
+      border: 1px solid rgba(96, 165, 250, 0.65);
+      pointer-events: none;
+      z-index: 4;
+      transform: translate(-50%, -50%) scale(0.3);
+      animation: gp-ripple-out 0.6s ease-out forwards;
+    }
+    @keyframes gp-ripple-out {
+      0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0.85; }
+      100% { transform: translate(-50%, -50%) scale(1.8); opacity: 0; }
+    }
+
+    /* 可拖拽弹跳毛线球 */
+    .gp-yarn {
+      position: fixed;
+      width: 24px;
+      height: 24px;
+      transform: translate(-50%, -50%);
+      z-index: 7;
+      pointer-events: auto;
+      cursor: grab;
+      user-select: none;
+      filter: drop-shadow(0 3px 6px rgba(109, 40, 217, 0.35));
+    }
+    .gp-yarn:active { cursor: grabbing; }
+    .gp-weather-pill {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 4.5px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: #0284c7;
+      margin-right: 2px;
+      white-space: nowrap;
+      display: none;
+    }
+    .gp-weather-pill.is-show { display: inline-block; }
+    .gp-weather-pill.is-loading { opacity: 0.72; }
+    .gp-weather-pill.is-err { background: rgba(244, 63, 94, 0.14); color: #e11d48; }
+    #${LAYER_ID}[data-dark="true"] .gp-weather-pill { color: #7dd3fc; }
+    #${LAYER_ID}[data-dark="true"] .gp-weather-pill.is-err { color: #fda4af; }
+    #${LAYER_ID} .gp-city-input {
+      width: 56px;
+      border: 1px solid var(--gp-border);
+      border-radius: 6px;
+      background-color: #ffffff !important;
+      color: #2b2144 !important;
+      font-family: inherit;
+      font-size: 9.5px;
+      padding: 2px 5px;
+      outline: none;
+    }
+    #${LAYER_ID}[data-dark="true"] .gp-city-input {
+      background-color: rgba(18, 16, 34, 0.90) !important;
+      color: #f3effc !important;
     }
     .gp-bd-xp-row {
       display: flex;
@@ -2637,11 +2758,13 @@
       <div class="gp-menu-sec" id="gp-ms-play">Play</div>
       <button type="button" class="gp-menu-item" data-act="feed"><span class="gp-mi-ico"><span class="gp-mini-ag"></span></span><span class="gp-mi-lbl" id="gp-m-feed">Feed Antigravity</span></button>
       <button type="button" class="gp-menu-item" data-act="star"><span class="gp-mi-ico">⭐</span><span class="gp-mi-lbl" id="gp-m-star">Toss golden star</span></button>
+      <button type="button" class="gp-menu-item" data-act="yarn"><span class="gp-mi-ico">🧶</span><span class="gp-mi-lbl" id="gp-m-yarn">Toss yarn ball</span></button>
       <button type="button" class="gp-menu-item" data-act="stargame"><span class="gp-mi-ico">🎮</span><span class="gp-mi-lbl" id="gp-m-stargame">Catch stars (15s)</span></button>
       <button type="button" class="gp-menu-item" data-act="fortune"><span class="gp-mi-ico">🎴</span><span class="gp-mi-lbl" id="gp-m-fortune">Daily fortune</span></button>
       <div class="gp-menu-sep"></div>
       <div class="gp-menu-sec" id="gp-ms-quick">Quick</div>
       <button type="button" class="gp-menu-item" data-act="wander"><span class="gp-mi-ico">🐾</span><span class="gp-mi-lbl" id="gp-m-wander">Motion</span><span class="gp-menu-hint" id="gp-m-wander-v">Roam</span></button>
+      <button type="button" class="gp-menu-item" data-act="quiet"><span class="gp-mi-ico">🔇</span><span class="gp-mi-lbl" id="gp-m-quiet">Quiet mode</span><span class="gp-menu-hint" id="gp-m-quiet-v">Off</span></button>
       <button type="button" class="gp-menu-item" data-act="pomo"><span class="gp-mi-ico">🍅</span><span class="gp-mi-lbl" id="gp-m-pomo">Focus timer</span><span class="gp-menu-hint" id="gp-m-pomo-v">Off</span></button>
       <button type="button" class="gp-menu-item" data-act="season"><span class="gp-mi-ico" id="gp-m-season-ico">❄</span><span class="gp-mi-lbl" id="gp-m-season">Season</span><span class="gp-menu-hint" id="gp-m-season-v">Auto</span></button>
       <button type="button" class="gp-menu-item" data-act="outfit"><span class="gp-mi-ico" id="gp-m-outfit-ico">🎄</span><span class="gp-mi-lbl" id="gp-m-outfit">Outfit</span><span class="gp-menu-hint" id="gp-m-outfit-v">Auto</span></button>
@@ -2739,6 +2862,23 @@
                 <button type="button" data-val="1" class="gp-lbl-on">On</button>
               </div>
             </div>
+            <div class="gp-set-row">
+              <span id="gp-set-behav-lbl">Style</span>
+              <div class="gp-seg" id="gp-behav-seg">
+                <button type="button" data-val="0" id="gp-bh-lively">Lively</button>
+                <button type="button" data-val="1" id="gp-bh-still">Still</button>
+              </div>
+            </div>
+            <div class="gp-set-row">
+              <span style="display:inline-flex;align-items:center;gap:4px;min-width:0;white-space:nowrap"><span id="gp-set-weather-lbl">Weather</span><span class="gp-weather-pill" id="gp-weather-pill"></span></span>
+              <div style="display:flex;align-items:center;gap:4px">
+                <input type="text" class="gp-city-input" id="gp-city-input" maxlength="40" placeholder="City" />
+                <div class="gp-seg" id="gp-weather-seg">
+                  <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+                  <button type="button" data-val="1" class="gp-lbl-on">On</button>
+                </div>
+              </div>
+            </div>
           </div>
           <div class="gp-set-group">
             <div class="gp-set-group-title" id="gp-sg-companion">Companion</div>
@@ -2768,6 +2908,13 @@
             <div class="gp-set-row">
               <span id="gp-set-bday-lbl">Birthday</span>
               <input type="text" class="gp-bday-input" id="gp-bday-input" maxlength="5" placeholder="MM-DD" />
+            </div>
+            <div class="gp-set-row">
+              <span id="gp-set-quiet-lbl">Quiet</span>
+              <div class="gp-seg" id="gp-quiet-seg">
+                <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+                <button type="button" data-val="1" class="gp-lbl-on">On</button>
+              </div>
             </div>
           </div>
           <div class="gp-set-group">
@@ -2852,6 +2999,19 @@
   const memoCardEl = document.getElementById('gp-memo-card');
   const gameHudEl = document.getElementById('gemini-pet-game-hud');
   const mStarGame = document.getElementById('gp-m-stargame');
+  const mYarn = document.getElementById('gp-m-yarn');
+  const mQuiet = document.getElementById('gp-m-quiet');
+  const mQuietV = document.getElementById('gp-m-quiet-v');
+  const setBehavLbl = document.getElementById('gp-set-behav-lbl');
+  const behavSeg = document.getElementById('gp-behav-seg');
+  const bhLivelyBtn = document.getElementById('gp-bh-lively');
+  const bhStillBtn = document.getElementById('gp-bh-still');
+  const setWeatherLbl = document.getElementById('gp-set-weather-lbl');
+  const weatherPillEl = document.getElementById('gp-weather-pill');
+  const cityInputEl = document.getElementById('gp-city-input');
+  const weatherSeg = document.getElementById('gp-weather-seg');
+  const setQuietLbl = document.getElementById('gp-set-quiet-lbl');
+  const quietSeg = document.getElementById('gp-quiet-seg');
   const updDotEl = document.getElementById('gp-upd-dot');
   const updBannerEl = document.getElementById('gp-upd-banner');
   const setBdayLbl = document.getElementById('gp-set-bday-lbl');
@@ -2937,6 +3097,14 @@
     gameNextSpawnAt: 0,
     gameStars: [],
     gameTargetPct: 0.5,
+    weatherInfo: null,
+    nextWeatherDropAt: 0,
+    cursorX: null,
+    cursorY: null,
+    cursorLean: 0,
+    typingHits: [],
+    nextFlowNoteAt: 0,
+    yarn: null,
     updateInfo: null,
     tourStep: -1,
     pct: 0.87,
@@ -3096,6 +3264,9 @@
   setFrame(FRAMES.sitIdle);
 
   function getActiveSeason() {
+    if (state.prefs.weatherEnabled && state.weatherInfo && state.weatherInfo.kind === 'snow') {
+      return 'winter';
+    }
     if (state.prefs.season === 'off') return null;
     return state.prefs.season === 'auto' ? detectSeason() : state.prefs.season;
   }
@@ -3750,7 +3921,7 @@
   }
 
   function playChime() {
-    if (!state.prefs.sound) return;
+    if (!state.prefs.sound || state.prefs.quiet) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -3775,7 +3946,7 @@
   }
 
   function playSfx(kind) {
-    if (!state.prefs.sfx) return;
+    if (!state.prefs.sfx || state.prefs.quiet) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -3841,8 +4012,8 @@
     toastEl.classList.remove('gp-show', 'gp-is-fortune');
   }
 
-  function showToast(msg, ms = 4200) {
-    if (!msg || state.prefs.hideUntil > Date.now()) return;
+  function showToast(msg, ms = 4200, force = false) {
+    if (!msg || state.prefs.hideUntil > Date.now() || (state.prefs.quiet && !force)) return;
     toastEl.classList.remove('gp-is-fortune');
     toastEl.textContent = msg;
     toastEl.classList.add('gp-show');
@@ -3932,7 +4103,10 @@
       <div class="gp-bd-hero">
         <div class="gp-bd-head">
           <span class="gp-bd-lv">♥ Lv.${lv}</span>
-          <span class="gp-bd-streak">${escapeHtml(tr.bondDayBadge(days))} · 🔥 ${escapeHtml(tr.bondStreak(state.bond.streak || 1))}</span>
+          <div style="display:flex;align-items:center;gap:7px">
+            <span class="gp-bd-streak">${escapeHtml(tr.bondDayBadge(days))} · 🔥 ${escapeHtml(tr.bondStreak(state.bond.streak || 1))}</span>
+            <button type="button" class="gp-card-btn" id="gp-share-card-btn">📷 ${escapeHtml(tr.shareCardBtn)}</button>
+          </div>
         </div>
         <div class="gp-bd-xp-row"><div class="gp-bd-xp-track"><div class="gp-bd-xp-fill" style="width:${pct}%"></div></div><span class="gp-bd-xp-txt">${escapeHtml(xpTxt)}</span></div>
         <div class="gp-bd-perks">
@@ -3949,6 +4123,194 @@
         ev.stopPropagation();
         drawDailyFortune(true);
       };
+    }
+    const cardBtn = document.getElementById('gp-share-card-btn');
+    if (cardBtn) {
+      cardBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        exportShareCard();
+      };
+    }
+  }
+
+  function exportShareCard() {
+    try {
+      const isZh = state.prefs.lang === 'zh';
+      const canvas = document.createElement('canvas');
+      canvas.width = 540;
+      canvas.height = 720;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const grad = ctx.createLinearGradient(0, 0, 540, 720);
+      grad.addColorStop(0, '#f3e8ff');
+      grad.addColorStop(0.55, '#fce7f3');
+      grad.addColorStop(1, '#e0f2fe');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 540, 720);
+
+      // Subtle decorative stars
+      ctx.fillStyle = 'rgba(168, 85, 247, 0.25)';
+      ctx.font = 'bold 26px sans-serif';
+      [[44, 58], [480, 76], [62, 660], [472, 646]].forEach(([x, y]) => ctx.fillText('✦', x, y));
+
+      // Polaroid frame
+      ctx.save();
+      ctx.shadowColor = 'rgba(76, 29, 149, 0.16)';
+      ctx.shadowBlur = 28;
+      ctx.shadowOffsetY = 12;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(42, 42, 456, 636, 24);
+      ctx.fill();
+      ctx.restore();
+
+      // Inner photo backdrop
+      const pGrad = ctx.createLinearGradient(66, 66, 474, 430);
+      pGrad.addColorStop(0, '#ede9fe');
+      pGrad.addColorStop(1, '#f5f3ff');
+      ctx.fillStyle = pGrad;
+      ctx.beginPath();
+      ctx.roundRect(66, 66, 408, 366, 16);
+      ctx.fill();
+
+      const drawRestAndSave = () => {
+        const lv = getBondLevel(state.bond.xp);
+        const days = getBondDays(state.bond.firstDay);
+        const earned = ACHIEVEMENTS.filter((a) => a.check(state.bond)).length;
+        const s = state.todayStats && state.todayStats.day === localDateStr() ? state.todayStats : { sent: 0, done: 0, focusMin: 0, fed: 0 };
+        const f = getDailyFortune();
+
+        ctx.fillStyle = '#4c1d95';
+        ctx.font = '700 28px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(isZh ? `Gemini娘 · Lv.${lv}` : `Gemini-chan · Lv.${lv}`, 74, 478);
+
+        ctx.fillStyle = '#db2777';
+        ctx.font = '600 16px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(isZh ? `第 ${days} 天 · 连签 ${state.bond.streak || 1} 天` : `Day ${days} · Streak ${state.bond.streak || 1}d`, 466, 476);
+
+        ctx.fillStyle = '#6e5f8f';
+        ctx.font = '500 15px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(isZh ? `成就 ${earned}/8  ·  发消息 ${s.sent}  ·  专注 ${s.focusMin}m  ·  投喂 ${s.fed}` : `Badges ${earned}/8  ·  Sent ${s.sent}  ·  Focus ${s.focusMin}m  ·  Fed ${s.fed}`, 74, 514);
+
+        ctx.fillStyle = '#f5f3ff';
+        ctx.beginPath();
+        ctx.roundRect(70, 540, 400, 82, 12);
+        ctx.fill();
+        ctx.fillStyle = '#5e3fbf';
+        ctx.font = '700 15px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.fillText(isZh ? `🎴 今日运势：${f.tierZh}` : `🎴 Fortune: ${f.tierEn}`, 88, 570);
+        ctx.fillStyle = '#473d63';
+        ctx.font = '500 14px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.fillText(isZh ? `宜：${f.doZh}  |  忌：${f.noZh}` : `Do: ${f.doEn}  |  Avoid: ${f.noEn}`, 88, 600);
+
+        ctx.fillStyle = '#9ca3af';
+        ctx.font = '500 13px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`gemini-pet · ${localDateStr()}`, 270, 654);
+
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = `gemini-chan-lv${lv}-${localDateStr()}.png`;
+        a.click();
+        playSfx('star');
+        showToast(L().shareCardDone, 3200, true);
+      };
+
+      const outfit = getActiveOutfit();
+      const src = (outfit !== 'default' && (F[`${outfit}_sit_happy`] || F[`${outfit}_sit_idle`])) || F.sit_happy || F.sit_idle || sprite.getAttribute('src');
+      if (src) {
+        const im = new Image();
+        im.onload = () => {
+          const sc = Math.min(340 / im.width, 320 / im.height);
+          const nw = im.width * sc;
+          const nh = im.height * sc;
+          ctx.drawImage(im, 270 - nw / 2, 412 - nh, nw, nh);
+          drawRestAndSave();
+        };
+        im.onerror = drawRestAndSave;
+        im.src = src;
+      } else {
+        drawRestAndSave();
+      }
+    } catch (_) {}
+  }
+
+  function clearYarnBall() {
+    if (state.yarn && state.yarn.el) state.yarn.el.remove();
+    state.yarn = null;
+  }
+
+  function tossYarnBall() {
+    if (!state.boxRect) return;
+    closeMenu();
+    if (state.yarn) { clearYarnBall(); return; }
+    const r = state.boxRect;
+    const x = r.left + r.width * (0.28 + Math.random() * 0.44);
+    const y = r.top - 90;
+    const el = document.createElement('div');
+    el.className = 'gp-yarn';
+    el.setAttribute('data-ag-no-i18n', '1');
+    el.innerHTML = `<svg viewBox="0 0 28 28" width="24" height="24"><circle cx="14" cy="14" r="11" fill="#a855f7" stroke="#581c87" stroke-width="1.6"/><path d="M5 11 C11 8, 17 8, 23 12 M4 16 C11 12, 18 14, 24 17 M9 4 C10 12, 13 18, 18 24 M19 4 C16 11, 13 17, 10 24" fill="none" stroke="#e9d5ff" stroke-width="1.4" stroke-linecap="round"/><path d="M23 18 C27 19, 27 24, 24 26" fill="none" stroke="#a855f7" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+    layer.appendChild(el);
+    const yState = { el, x, y, vx: (Math.random() > 0.5 ? 1 : -1) * 140, vy: -90, rot: 0, dragging: false, lastX: x, lastY: y, lastTs: performance.now(), kickCooldown: 0, bornAt: Date.now() };
+    el.addEventListener('pointerdown', (ev) => {
+      ev.stopPropagation();
+      yState.dragging = true;
+      yState.lastX = ev.clientX;
+      yState.lastY = ev.clientY;
+      yState.lastTs = performance.now();
+      try { el.setPointerCapture(ev.pointerId); } catch (_) {}
+    });
+    el.addEventListener('pointermove', (ev) => {
+      if (!yState.dragging) return;
+      const nowT = performance.now();
+      const dtM = Math.max(8, nowT - yState.lastTs);
+      yState.vx = Math.max(-520, Math.min(520, ((ev.clientX - yState.lastX) / dtM) * 1000));
+      yState.vy = Math.max(-520, Math.min(420, ((ev.clientY - yState.lastY) / dtM) * 1000));
+      yState.x = ev.clientX;
+      yState.y = ev.clientY;
+      yState.lastX = ev.clientX;
+      yState.lastY = ev.clientY;
+      yState.lastTs = nowT;
+    });
+    el.addEventListener('pointerup', (ev) => {
+      if (!yState.dragging) return;
+      yState.dragging = false;
+      try { el.releasePointerCapture(ev.pointerId); } catch (_) {}
+    });
+    state.yarn = yState;
+    playSfx('pat');
+  }
+
+  function spawnWeatherDrop(rect, isDark) {
+    if (reducedMotion || !state.prefs.weatherEnabled || !state.weatherInfo || !rect) return;
+    const kind = state.weatherInfo.kind;
+    if (kind === 'rain') {
+      const el = document.createElement('span');
+      el.className = 'gp-rain-drop';
+      const x = rect.left + 12 + Math.random() * Math.max(40, rect.width - 24);
+      el.style.left = `${Math.round(x)}px`;
+      el.style.top = `${Math.round(rect.top - 78)}px`;
+      layer.appendChild(el);
+      window.setTimeout(() => {
+        el.remove();
+        if (Math.random() > 0.45 && rect) {
+          const rp = document.createElement('span');
+          rp.className = 'gp-rain-ripple';
+          rp.style.left = `${Math.round(x - 14)}px`;
+          rp.style.top = `${Math.round(rect.top + 1)}px`;
+          layer.appendChild(rp);
+          window.setTimeout(() => rp.remove(), 620);
+        }
+      }, 620);
+    } else if (kind === 'clear' && Math.random() > 0.4) {
+      spawnParticle('✦', rect.left + 20 + Math.random() * Math.max(40, rect.width - 40), rect.top - 22, isDark ? '#fef08a' : '#fbbf24', { dx: 8, dy: -16, size: 10, dur: 1.4 });
+    } else if (kind === 'cloudy' && Math.random() > 0.55) {
+      spawnParticle('·', rect.left + 20 + Math.random() * Math.max(40, rect.width - 40), rect.top - 32, isDark ? '#cbd5e1' : '#94a3b8', { dx: 18, dy: 6, size: 14, dur: 1.6 });
     }
   }
 
@@ -4477,6 +4839,29 @@
     return false;
   }
 
+  function describeWeather(info, isZh) {
+    const code = typeof info?.code === 'number' ? info.code : -1;
+    let ico = '🌤';
+    let zh = '晴';
+    let en = 'Clear';
+    if (code === 0) { ico = '☀'; zh = '晴'; en = 'Clear'; }
+    else if (code === 1) { ico = '🌤'; zh = '少云'; en = 'Fair'; }
+    else if (code === 2) { ico = '⛅'; zh = '多云'; en = 'Cloudy'; }
+    else if (code === 3) { ico = '☁'; zh = '阴'; en = 'Overcast'; }
+    else if (code === 45 || code === 48) { ico = '🌫'; zh = '雾'; en = 'Fog'; }
+    else if (code >= 51 && code <= 57) { ico = '🌦'; zh = '细雨'; en = 'Drizzle'; }
+    else if (code === 65 || code === 67 || code === 82) { ico = '🌧'; zh = '大雨'; en = 'Heavy'; }
+    else if (code === 66) { ico = '🌧'; zh = '冻雨'; en = 'Sleet'; }
+    else if ((code >= 61 && code <= 64) || code === 80 || code === 81) { ico = '🌧'; zh = '雨'; en = 'Rain'; }
+    else if ((code >= 71 && code <= 77) || code === 85 || code === 86) { ico = '❄'; zh = '雪'; en = 'Snow'; }
+    else if (code >= 95) { ico = '⛈'; zh = '雷雨'; en = 'Storm'; }
+    else if (info?.kind === 'rain') { ico = '🌧'; zh = '雨'; en = 'Rain'; }
+    else if (info?.kind === 'snow') { ico = '❄'; zh = '雪'; en = 'Snow'; }
+    else if (info?.kind === 'cloudy') { ico = '☁'; zh = '多云'; en = 'Cloudy'; }
+    else if (info?.kind === 'clear') { ico = '☀'; zh = '晴'; en = 'Clear'; }
+    return { ico, label: isZh ? zh : en };
+  }
+
   function syncSettingsUI() {
     const tr = L();
     const isZh = state.prefs.lang === 'zh';
@@ -4532,6 +4917,38 @@
     msQuick.textContent = tr.menuSecQuick;
     mFeed.textContent = tr.menuFeed;
     mStar.textContent = tr.menuStar;
+    mYarn.textContent = tr.menuYarn;
+    mQuiet.textContent = tr.menuQuiet;
+    mQuietV.textContent = state.prefs.quiet ? tr.on : tr.off;
+    setBehavLbl.textContent = tr.behaviorLabel;
+    bhLivelyBtn.textContent = tr.behaviorLively;
+    bhStillBtn.textContent = tr.behaviorStill;
+    behavSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.val === '1') === Boolean(state.prefs.stillMode)));
+    setWeatherLbl.textContent = tr.weatherLabel;
+    cityInputEl.placeholder = tr.weatherCityPh;
+    if (document.activeElement !== cityInputEl) cityInputEl.value = state.prefs.weatherCity || '';
+    weatherSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.val === '1') === Boolean(state.prefs.weatherEnabled)));
+    weatherPillEl.classList.remove('is-show', 'is-err', 'is-loading');
+    if (state.prefs.weatherEnabled && state.weatherInfo) {
+      if (state.weatherInfo.loading) {
+        weatherPillEl.textContent = '…';
+        weatherPillEl.title = state.weatherInfo.city || '';
+        weatherPillEl.classList.add('is-show', 'is-loading');
+      } else if (state.weatherInfo.error) {
+        const isNet = state.weatherInfo.error === 'network';
+        weatherPillEl.textContent = isZh ? (isNet ? '离线' : '未找到') : (isNet ? 'Offline' : 'Not found');
+        weatherPillEl.title = state.weatherInfo.city || '';
+        weatherPillEl.classList.add('is-show', 'is-err');
+      } else if (state.weatherInfo.kind) {
+        const w = describeWeather(state.weatherInfo, isZh);
+        const tempTxt = state.weatherInfo.tempC != null ? ` ${state.weatherInfo.tempC}°` : '';
+        weatherPillEl.textContent = `${w.ico} ${w.label}${tempTxt}`;
+        weatherPillEl.title = [state.weatherInfo.city, w.label, state.weatherInfo.tempC != null ? `${state.weatherInfo.tempC}°C` : ''].filter(Boolean).join(' · ');
+        weatherPillEl.classList.add('is-show');
+      }
+    }
+    setQuietLbl.textContent = tr.quietLabel;
+    quietSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.val === '1') === Boolean(state.prefs.quiet)));
     mStarGame.textContent = tr.menuStarGame;
     mFortune.textContent = tr.menuFortune;
     mWander.textContent = tr.menuMotion;
@@ -4986,11 +5403,50 @@
       }
     }
 
-    // 柔和季节飘落效果（冬天雪花落到顶沿与输入框内融化 / 春天樱花 / 秋天枫叶 / 夏天萤火）
+    // 柔和季节飘落 + 可选真实天气粒子（细雨丝/涟漪/晴光/云雾）
     if (now >= nextSeasonDropAt) {
       const sNow = getActiveSeason();
       nextSeasonDropAt = now + (sNow === 'winter' ? 520 + Math.random() * 440 : 920 + Math.random() * 820);
       spawnSeasonDrop(r, isDark);
+    }
+    if (state.prefs.weatherEnabled && state.weatherInfo && now >= state.nextWeatherDropAt) {
+      state.nextWeatherDropAt = now + (state.weatherInfo.kind === 'rain' ? 180 + Math.random() * 140 : 1400 + Math.random() * 800);
+      spawnWeatherDrop(r, isDark);
+    }
+
+    // 可拖拽弹跳毛线球 2D 物理 + Gemini娘 主动踢球互动
+    if (state.yarn && r) {
+      const y = state.yarn;
+      if (now - y.bornAt > 45_000) {
+        clearYarnBall();
+      } else {
+        if (!y.dragging) {
+          y.vy += 680 * dt;
+          y.x += y.vx * dt;
+          y.y += y.vy * dt;
+          y.rot += y.vx * dt * 2.4;
+          const floorY = r.top - 10;
+          if (y.y > floorY) {
+            y.y = floorY;
+            if (Math.abs(y.vy) > 45) y.vy = -y.vy * 0.62;
+            else y.vy = 0;
+            y.vx *= 0.965;
+          }
+          if (y.x < r.left + 16) { y.x = r.left + 16; y.vx = Math.abs(y.vx) * 0.72; }
+          if (y.x > r.left + r.width - 16) { y.x = r.left + r.width - 16; y.vx = -Math.abs(y.vx) * 0.72; }
+          const actorX = r.left + r.width * state.pct;
+          if (!state.dragging && !state.prefs.quiet && !state.prefs.stillMode && Math.abs(y.x - actorX) < 34 && y.y > r.top - 42 && now > y.kickCooldown) {
+            y.kickCooldown = now + 1100;
+            y.vx = (y.x >= actorX ? 1 : -1) * (170 + Math.random() * 110);
+            y.vy = -210 - Math.random() * 90;
+            playSfx('pat');
+            burstSparkles(3);
+          }
+        }
+        y.el.style.left = `${Math.round(y.x)}px`;
+        y.el.style.top = `${Math.round(y.y)}px`;
+        y.el.style.transform = `translate(-50%, -50%) rotate(${Math.round(y.rot)}deg)`;
+      }
     }
 
     // 15 秒接星星小游戏循环
@@ -5493,6 +5949,19 @@
         const targetFirefly = sCur === 'summer' ? getNearestFireflyOffset() : 0;
         state.fireflyTilt += (targetFirefly - state.fireflyTilt) * 0.08;
         sitTilt += state.fireflyTilt;
+        // 光标眼神/身体轻追随（极克制 ±4.2°）
+        let targetLean = 0;
+        if (state.cursorX != null && state.cursorY != null && r) {
+          const acx = r.left + r.width * state.pct;
+          const acy = r.top - 42;
+          const dx = state.cursorX - acx;
+          const dy = state.cursorY - acy;
+          if (Math.hypot(dx, dy) < 340) {
+            targetLean = Math.max(-4.2, Math.min(4.2, dx / 44));
+          }
+        }
+        state.cursorLean += (targetLean - state.cursorLean) * 0.09;
+        sitTilt += state.cursorLean;
       }
       positionActor(sitBob, sitTilt, 1, 1);
 
@@ -5543,7 +6012,7 @@
         state.happyUntil = now + 900;
         setFrame(FRAMES.think);
         actor.className = 'gp-anim-think' + (state.isGenerating ? ' gp-is-gen-think' : '');
-      } else if (!reducedMotion && !shouldSleep && !state.bubbleOpen && now >= state.nextActionAt) {
+      } else if (!reducedMotion && !shouldSleep && !state.bubbleOpen && !state.prefs.quiet && !state.prefs.stillMode && now >= state.nextActionAt) {
         const roll = Math.random();
         const sNow = getActiveSeason();
         const curOutfit = getActiveOutfit();
@@ -5667,6 +6136,8 @@
   };
 
   const onPointerMove = (e) => {
+    state.cursorX = e.clientX;
+    state.cursorY = e.clientY;
     if (state.gameActive && state.boxRect) {
       const nextG = (e.clientX - state.boxRect.left) / Math.max(120, state.boxRect.width);
       state.gameTargetPct = Math.max(0.08, Math.min(0.92, nextG));
@@ -5837,6 +6308,15 @@
       return;
     }
     state.typingUntil = now + 2600;
+    // 打字心流音符律动（10s 内连续输入 ≥12 次，轻飘 ♪/♫）
+    state.typingHits.push(now);
+    const cutoff = now - 10_000;
+    while (state.typingHits.length && state.typingHits[0] < cutoff) state.typingHits.shift();
+    if (!state.prefs.quiet && !reducedMotion && state.typingHits.length >= 12 && now >= state.nextFlowNoteAt) {
+      state.nextFlowNoteAt = now + 1750;
+      const ar = actor.getBoundingClientRect();
+      spawnParticle(Math.random() > 0.5 ? '♪' : '♫', ar.left + ar.width * (0.28 + Math.random() * 0.44), ar.top + 8, Math.random() > 0.5 ? '#c084fc' : '#f472b6', { dx: (Math.random() - 0.5) * 18, dy: -26, size: 12, dur: 1.15 });
+    }
     state.typingBeat = (state.typingBeat + 1) % 2;
     state.typingTilt = state.typingBeat === 0 ? -3.0 : 3.0;
     if (F.typing_1 && !state.dragging && !state.bubbleOpen && !state.treatActive && state.mode !== 'send1' && state.mode !== 'send2') {
@@ -5898,6 +6378,7 @@
     }
     if (e.key === 'Escape') {
       if (state.gameActive) endStarGame(true);
+      if (state.yarn) clearYarnBall();
       if (state.menuOpen) closeMenu();
       if (state.bubbleOpen) setBubbleOpen(false);
       return;
@@ -6036,6 +6517,15 @@
     const act = btn.dataset.act;
     if (act === 'feed') { dropTreat(); return; }
     if (act === 'star') { dropStar(); return; }
+    if (act === 'yarn') { tossYarnBall(); return; }
+    if (act === 'quiet') {
+      state.prefs.quiet = !state.prefs.quiet;
+      savePrefs(state.prefs);
+      syncSettingsUI();
+      showToast(state.prefs.quiet ? L().quietToastOn : L().quietToastOff, 2600, true);
+      closeMenu();
+      return;
+    }
     if (act === 'stargame') { startStarGame(); return; }
     if (act === 'fortune') { drawDailyFortune(false); return; }
     if (act === 'wander') { onToggleWander(e); return; }
@@ -6153,6 +6643,62 @@
     if (state.prefs.checkUpdates) requestBridge('checkUpdate');
     syncSettingsUI();
   });
+  const unbindBehav = bindToggleSeg(behavSeg, 'stillMode');
+  const unbindQuiet = bindToggleSeg(quietSeg, 'quiet', () => {
+    showToast(state.prefs.quiet ? L().quietToastOn : L().quietToastOff, 2400, true);
+  });
+  const requestWeatherLookup = (city) => {
+    if (!city) return;
+    state.weatherInfo = { city, loading: true };
+    syncSettingsUI();
+    requestBridge(`weather:${city}`);
+  };
+  const unbindWeather = bindToggleSeg(weatherSeg, 'weatherEnabled', () => {
+    if (state.prefs.weatherEnabled && state.prefs.weatherCity) {
+      requestWeatherLookup(state.prefs.weatherCity);
+    } else if (state.prefs.weatherEnabled && (cityInputEl.value || '').trim()) {
+      const c = (cityInputEl.value || '').trim().slice(0, 48);
+      state.prefs.weatherCity = c;
+      savePrefs(state.prefs);
+      requestWeatherLookup(c);
+    } else {
+      syncSettingsUI();
+    }
+    lastFloorKey = '';
+  });
+  let lastCityLookupKey = '';
+  let lastCityLookupAt = 0;
+  const onCityChange = (autoEnable = false, force = false) => {
+    const city = (cityInputEl.value || '').trim().slice(0, 48);
+    state.prefs.weatherCity = city;
+    if (autoEnable && city && !state.prefs.weatherEnabled) {
+      state.prefs.weatherEnabled = true;
+    }
+    savePrefs(state.prefs);
+    if (!city) {
+      state.weatherInfo = null;
+      lastCityLookupKey = '';
+      lastFloorKey = '';
+      syncSettingsUI();
+      return;
+    }
+    if (state.prefs.weatherEnabled) {
+      const nowMs = Date.now();
+      if (!force && city.toLowerCase() === lastCityLookupKey && nowMs - lastCityLookupAt < 1200) return;
+      lastCityLookupKey = city.toLowerCase();
+      lastCityLookupAt = nowMs;
+      requestWeatherLookup(city);
+    }
+  };
+  const onCityChangeEvt = () => onCityChange(false, false);
+  const onCityKeydown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      onCityChange(true, true);
+      cityInputEl.blur();
+    }
+  };
   const onBdayChange = () => {
     const v = (bdayInputEl.value || '').trim();
     const ok = !v || /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v);
@@ -6201,6 +6747,8 @@
   propEl.addEventListener('click', onPropClick);
   toastEl.addEventListener('click', onToastClick);
   bdayInputEl.addEventListener('change', onBdayChange);
+  cityInputEl.addEventListener('change', onCityChangeEvt);
+  cityInputEl.addEventListener('keydown', onCityKeydown);
   tourReplayBtn.addEventListener('click', onTourReplay);
   menuEl.addEventListener('click', onMenuClick);
   recallBtn.addEventListener('click', onRecall);
@@ -6238,6 +6786,18 @@
   window.__geminiPetSetUpdate = (info) => {
     if (!info || typeof info.latest !== 'string') return;
     state.updateInfo = info;
+    syncSettingsUI();
+  };
+  window.__geminiPetSetWeather = (info) => {
+    if (!info) {
+      state.weatherInfo = null;
+      lastFloorKey = '';
+      syncSettingsUI();
+      return;
+    }
+    if (!info.kind && !info.error && !info.loading) return;
+    state.weatherInfo = info;
+    lastFloorKey = '';
     syncSettingsUI();
   };
   window.__geminiPetLoadPack = (outfit, pack) => {
@@ -6349,6 +6909,7 @@
     cancelAnimationFrame(rafId);
     window.clearTimeout(state.toastTimer);
     if (state.gameActive) endStarGame(true);
+    clearYarnBall();
     actor.removeEventListener('pointerdown', onPointerDown);
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
@@ -6360,6 +6921,7 @@
     propEl.removeEventListener('click', onPropClick);
     toastEl.removeEventListener('click', onToastClick);
     bdayInputEl.removeEventListener('change', onBdayChange);
+    cityInputEl.removeEventListener('change', onCityChange);
     tourReplayBtn.removeEventListener('click', onTourReplay);
     menuEl.removeEventListener('click', onMenuClick);
     recallBtn.removeEventListener('click', onRecall);
@@ -6376,6 +6938,12 @@
     unbindDim();
     unbindSfx();
     unbindUpd();
+    unbindBehav();
+    unbindQuiet();
+    cityInputEl.removeEventListener('change', onCityChangeEvt);
+    cityInputEl.removeEventListener('keydown', onCityKeydown);
+    bdayInputEl.removeEventListener('change', onBdayChange);
+    unbindWeather();
     sizeSeg.removeEventListener('click', onSelectSize);
     document.removeEventListener('input', onComposerInput, true);
     document.removeEventListener('beforeinput', onComposerInput, true);
@@ -6400,10 +6968,12 @@
     delete window.__geminiPetLoadPack;
     delete window.__geminiPetSetPackManifest;
     delete window.__geminiPetSetUpdate;
+    delete window.__geminiPetSetWeather;
     delete window.__geminiPetHash;
   };
 
   if (state.prefs.pomo > 0) resetPomoTimer(false);
+  if (state.prefs.weatherEnabled && state.prefs.weatherCity) requestBridge(`weather:${state.prefs.weatherCity}`);
   renderQuota();
   ensurePackLoaded(getActiveOutfit());
   window.setTimeout(() => {
