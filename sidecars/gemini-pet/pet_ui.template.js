@@ -143,7 +143,7 @@
     } catch (_) {}
   };
 
-  // 自动适配帧名：支持未来 Codex 产出的 8 帧（坐姿为主）并无缝回退到当前 4 帧
+  // 自动适配 17 帧（含 8 个基础帧 + 9 个新增交互/情绪/摔落帧），并兼容旧版回退
   const F = SPRITES.frames || {};
   const pickFrame = (...names) => names.find((n) => !!F[n]) || 'idle';
   const FRAMES = {
@@ -155,16 +155,25 @@
     wave: pickFrame('wave', 'wave_stand', 'idle'),
     walkRight: pickFrame('walk_right', 'idle'),
     walkLeft: pickFrame('walk_left', 'idle'),
+    dangle: pickFrame('dangle', 'sit_pout', 'sit_idle', 'idle'),
+    fall: pickFrame('fall', 'dangle', 'sit_pout', 'sit_idle', 'idle'),
+    think: pickFrame('think', 'sit_idle', 'idle'),
+    nom: pickFrame('nom', 'sit_happy', 'sit_idle', 'idle'),
+    stretch: pickFrame('stretch', 'sit_happy', 'sit_idle', 'idle'),
+    peek: pickFrame('peek', 'sit_idle', 'idle'),
+    shiver: pickFrame('shiver', 'sit_pout', 'sit_idle', 'idle'),
+    pat: pickFrame('pat', 'sit_happy', 'sit_idle', 'idle'),
+    dizzy: pickFrame('dizzy', 'sit_pout', 'sit_idle', 'idle'),
   };
   const HAS_DEDICATED_SIT = Boolean(F.sit_idle);
 
-  // 预加载全部 4 帧高清 WebP 精灵，避免切帧闪烁
+  // 预加载全部高清 WebP 精灵，避免切帧闪烁
   Object.values(SPRITES.frames || {}).forEach((src) => {
     const img = new Image();
     img.src = src;
   });
 
-  const PET_H = 92;
+  const PET_H = 108;
   const PET_W = Math.round((SPRITES.width / SPRITES.height) * PET_H);
   const DEFAULT_MIN_PCT = 0.60;
   const DEFAULT_MAX_PCT = 0.94;
@@ -481,10 +490,16 @@
     }
     #gemini-pet-actor.gp-dragging {
       cursor: grabbing;
-      filter: drop-shadow(0 12px 20px rgba(100, 68, 200, 0.34));
+      filter: drop-shadow(0 14px 22px rgba(100, 68, 200, 0.30));
+    }
+    #gemini-pet-actor.gp-dragging #gemini-pet-sprite {
+      transform-origin: center 14%;
     }
     #gemini-pet-actor.gp-falling {
-      filter: drop-shadow(0 8px 14px rgba(100, 68, 200, 0.26));
+      filter: drop-shadow(0 10px 16px rgba(100, 68, 200, 0.24));
+    }
+    #gemini-pet-actor.gp-falling #gemini-pet-sprite {
+      transform-origin: center 48%;
     }
 
     #gemini-pet-shadow {
@@ -523,24 +538,79 @@
       filter: saturate(0.88) brightness(0.96);
     }
     .gp-anim-happy #gemini-pet-sprite {
-      animation: gp-happy-hop 0.62s cubic-bezier(0.28, 1.4, 0.48, 1) 2;
+      animation: gp-happy-hop 0.78s cubic-bezier(0.28, 1.35, 0.48, 1) 3;
     }
     .gp-anim-hop #gemini-pet-sprite {
-      animation: gp-quick-hop 0.36s cubic-bezier(0.28, 1.35, 0.48, 1) 1;
+      animation: gp-quick-hop 0.48s cubic-bezier(0.28, 1.3, 0.48, 1) 1;
     }
     .gp-anim-wave #gemini-pet-sprite {
-      animation: gp-wave-bob 1.1s ease-in-out 2;
+      animation: gp-wave-bob 1.25s ease-in-out 3;
     }
     .gp-anim-low #gemini-pet-sprite {
       animation: gp-worry-wobble 2.3s ease-in-out infinite;
     }
     .gp-anim-land #gemini-pet-sprite {
-      animation: gp-land-squash 0.44s cubic-bezier(0.22, 1.35, 0.36, 1) 1;
+      animation: gp-land-squash 0.68s cubic-bezier(0.22, 1.32, 0.36, 1) 1;
+    }
+    .gp-anim-think #gemini-pet-sprite {
+      animation: gp-think-tilt 3.0s ease-in-out infinite;
+    }
+    .gp-anim-nom #gemini-pet-sprite {
+      animation: gp-nom-chomp 0.72s ease-in-out infinite;
+    }
+    .gp-anim-stretch #gemini-pet-sprite {
+      animation: gp-stretch-up 2.6s ease-in-out 1;
+    }
+    .gp-anim-shiver #gemini-pet-sprite {
+      animation: gp-shiver-shake 0.38s linear infinite;
+    }
+    .gp-anim-pat #gemini-pet-sprite {
+      animation: gp-pat-nuzzle 1.15s ease-in-out infinite;
+    }
+    .gp-anim-dizzy #gemini-pet-sprite {
+      animation: gp-dizzy-wobble 1.35s ease-in-out infinite;
+    }
+    .gp-anim-peek #gemini-pet-sprite {
+      animation: gp-peek-bob 2.2s ease-in-out infinite;
+    }
+    @keyframes gp-think-tilt {
+      0%, 100% { transform: translateY(0) rotate(-1.6deg) scale(1, 1); }
+      50% { transform: translateY(-1.8px) rotate(1.8deg) scale(0.994, 1.014); }
+    }
+    @keyframes gp-nom-chomp {
+      0%, 100% { transform: translateY(0) scale(1, 1); }
+      35% { transform: translateY(1.4px) scale(1.032, 0.968); }
+      68% { transform: translateY(-1.1px) scale(0.985, 1.018); }
+    }
+    @keyframes gp-stretch-up {
+      0% { transform: translateY(0) scale(1.015, 0.98); }
+      35% { transform: translateY(-4.5px) scale(0.975, 1.04); }
+      68% { transform: translateY(-2.5px) scale(0.986, 1.025); }
+      100% { transform: translateY(0) scale(1, 1); }
+    }
+    @keyframes gp-shiver-shake {
+      0%, 100% { transform: translateX(0) translateY(0); }
+      25% { transform: translateX(-1.3px) translateY(0.4px); }
+      50% { transform: translateX(1.3px) translateY(-0.3px); }
+      75% { transform: translateX(-0.9px) translateY(0.3px); }
+    }
+    @keyframes gp-pat-nuzzle {
+      0%, 100% { transform: translateY(0) rotate(-1.8deg) scale(1.01, 0.99); }
+      50% { transform: translateY(-1px) rotate(2.4deg) scale(1.018, 0.984); }
+    }
+    @keyframes gp-dizzy-wobble {
+      0%, 100% { transform: translateX(-1.6px) rotate(-3.2deg); }
+      50% { transform: translateX(1.6px) rotate(3.2deg); }
+    }
+    @keyframes gp-peek-bob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-2.6px); }
     }
     @keyframes gp-land-squash {
-      0% { transform: translateY(0) scale(1.18, 0.80); }
-      34% { transform: translateY(-7px) scale(0.93, 1.09); }
-      66% { transform: translateY(1px) scale(1.05, 0.95); }
+      0% { transform: translateY(0) scale(1.09, 0.90); }
+      30% { transform: translateY(-6px) scale(0.965, 1.04); }
+      56% { transform: translateY(1px) scale(1.04, 0.96); }
+      78% { transform: translateY(-2px) scale(0.99, 1.015); }
       100% { transform: translateY(0) scale(1, 1); }
     }
 
@@ -1088,8 +1158,8 @@
     pct: 0.87,
     targetPct: 0.87,
     curSink: 20, // 平滑插值：坐姿下脚垂入输入框上沿(~20px)，站/走姿脚踩在地面(~5px)
-    mode: 'sit', // sit | wink | walk | wave | happy | sleep | drag | fall | land
-    facing: 'idle', // idle | happy | walk_right | walk_left
+    mode: 'sit', // sit | wink | walk | wave | happy | sleep | drag | fall | land | think | nom | stretch | peek | shiver | pat | dizzy
+    facing: 'idle',
     bubbleOpen: false,
     quota: null,
     refreshing: false,
@@ -1099,6 +1169,13 @@
     walkPhase: 0,
     lastSparkleAt: 0,
     happyUntil: 0,
+    typingUntil: 0,
+    lastGenCheckAt: 0,
+    isGenerating: false,
+    patLastX: null,
+    patLastDir: 0,
+    patFlips: 0,
+    patFlipAt: 0,
     boxRect: null,
     dragging: false,
     dragMoved: false,
@@ -1934,9 +2011,9 @@
       requestAnimationFrame(positionBubble);
       requestBridge('open');
       // 开心跳起 + 切换笑脸星芒姿势
-      triggerHappy(1600);
+      triggerHappy(2800);
     } else if (state.mode === 'happy') {
-      state.happyUntil = Date.now() + 200;
+      state.happyUntil = Date.now() + 260;
     }
   }
 
@@ -1975,7 +2052,34 @@
       || name === FRAMES.sitHappy
       || name === FRAMES.sitSleep
       || name === FRAMES.sitPout
+      || name === FRAMES.think
+      || name === FRAMES.nom
+      || name === FRAMES.stretch
+      || name === FRAMES.shiver
+      || name === FRAMES.pat
+      || name === FRAMES.dizzy
       || /^sit_/.test(name || '');
+  }
+
+  function isPeekFrame(name) {
+    return Boolean(F.peek) && name === FRAMES.peek;
+  }
+
+  function isComposerGenerating(boxEl) {
+    if (!boxEl) return false;
+    const stopBtn = boxEl.querySelector('.agy-stop-button, [data-tooltip-id="input-send-button-cancel-tooltip"], button[aria-label*="Cancel" i], button[aria-label*="Stop" i]');
+    if (stopBtn) {
+      const rect = stopBtn.getBoundingClientRect();
+      if (rect.width > 12 && rect.height > 12) return true;
+    }
+    return false;
+  }
+
+  function triggerTransientPose(mode, frame, animCls, ms = 1800) {
+    state.mode = mode;
+    state.happyUntil = Date.now() + ms;
+    setFrame(frame);
+    actor.className = animCls + (state.bubbleOpen ? ' gp-bubble-open' : '');
   }
 
   function positionActor(bobY = 0, tiltDeg = 0, scaleX = 1, scaleY = 1) {
@@ -1983,10 +2087,12 @@
     if (!r) return;
     const x = r.left + r.width * state.pct - PET_W / 2;
     const hasFloor = Boolean(getActiveSeason());
-    // 坐姿时双脚自然垂落在聊天栏上沿内侧，裙摆刚好坐在积雪/草坪/落叶边上；站/走姿踩在地面上
-    const targetSink = isSeatedFrame(state.facing)
-      ? (hasFloor ? 21 : 19)
-      : (hasFloor ? 5 : 3);
+    // 坐姿时双脚自然垂落在聊天栏上沿内侧，裙摆坐在积雪/草坪/落叶边上；趴边 peek 帧下巴与小爪贴齐边框上沿；站/走姿踩在地面上
+    const targetSink = isPeekFrame(state.facing)
+      ? (hasFloor ? 5 : 2)
+      : isSeatedFrame(state.facing)
+        ? (hasFloor ? 21 : 19)
+        : (hasFloor ? 5 : 3);
     state.curSink += (targetSink - state.curSink) * 0.22;
     const baseTop = r.top - PET_H + state.curSink;
     actor.style.left = `${Math.round(x)}px`;
@@ -1995,7 +2101,7 @@
       ? ''
       : `translateY(${bobY.toFixed(1)}px) rotate(${tiltDeg.toFixed(1)}deg) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
     const shadowScale = Math.max(0.65, 1 + bobY * 0.032);
-    shadow.style.bottom = isSeatedFrame(state.facing) ? '15px' : '0px';
+    shadow.style.bottom = isPeekFrame(state.facing) ? '0px' : (isSeatedFrame(state.facing) ? '15px' : '0px');
     shadow.style.transform = `translateX(-50%) scaleX(${shadowScale.toFixed(2)})`;
     shadow.style.opacity = `${Math.max(0.28, (isSeatedFrame(state.facing) ? 0.65 : 1) + bobY * 0.05).toFixed(2)}`;
   }
@@ -2062,23 +2168,24 @@
     }
 
     if (state.dragging) {
-      // 提起状态：切换飞机耳委屈/惊讶脸 + 根据横向拖拽速度物理摆荡
+      // 提起状态：以头顶/后领为支点(transform-origin: center 14%)柔和摆荡，绝不拉长变形脸型
       if (state.dragMoved) {
-        setFrame(FRAMES.sitPout);
+        setFrame(FRAMES.dangle);
         actor.className = 'gp-dragging';
-        state.dragTilt += (state.dragTargetTilt - state.dragTilt) * 0.22;
-        state.dragTargetTilt *= 0.86;
-        const sway = Math.sin(ts / 110) * 2.2;
-        const tilt = state.dragTilt + sway;
-        // 提起时略微向上拉长，悬空越高阴影越淡
+        state.dragTilt += (state.dragTargetTilt - state.dragTilt) * 0.14;
+        state.dragTargetTilt *= 0.90;
+        const sway = Math.sin(ts / 190) * 3.0;
+        const tilt = Math.max(-16, Math.min(16, state.dragTilt + sway));
         const liftAbs = Math.min(180, Math.abs(state.dragLiftY));
-        const shadowFade = Math.max(0.08, 0.62 - liftAbs / 240);
+        const shadowFade = Math.max(0.08, 0.56 - liftAbs / 260);
         const x = r.left + r.width * state.pct - PET_W / 2;
         const restSink = Boolean(getActiveSeason()) ? 21 : 19;
         const baseTop = r.top - PET_H + restSink;
         actor.style.left = `${Math.round(x)}px`;
         actor.style.top = `${Math.round(baseTop + state.dragLiftY)}px`;
-        sprite.style.transform = `rotate(${tilt.toFixed(1)}deg) scale(0.92, 1.09)`;
+        // 保持脸型圆润比例不拉长，只叠加极其轻微的悬空呼吸感
+        const breathe = 1 + Math.sin(ts / 260) * 0.012;
+        sprite.style.transform = `rotate(${tilt.toFixed(1)}deg) scale(${(1 / Math.sqrt(breathe)).toFixed(3)}, ${breathe.toFixed(3)})`;
         shadow.style.bottom = `${Math.round(15 + state.dragLiftY)}px`;
         shadow.style.opacity = shadowFade.toFixed(2);
         shadow.style.transform = `translateX(-50%) scaleX(${Math.max(0.42, 0.9 - liftAbs / 320).toFixed(2)})`;
@@ -2091,22 +2198,23 @@
     }
 
     if (state.mode === 'fall') {
-      // 落下动画：真实重力加速度 + 轻度拉伸，落回聊天栏上沿时弹跳压扁并扬起雪沫/花瓣/落叶
-      const gravity = 1580;
-      state.fallVy += gravity * dt;
+      // 落下动画：更轻盈舒缓的卡通重力 + 微阻尼飘落 + 保持原汁原味圆润脸型
+      const gravity = 820;
+      state.fallVy = (state.fallVy + gravity * dt) * 0.992;
       state.fallY += state.fallVy * dt;
       const restSink = Boolean(getActiveSeason()) ? 21 : 19;
       const x = r.left + r.width * state.pct - PET_W / 2;
       const baseTop = r.top - PET_H + restSink;
-      state.dragTilt *= 0.90;
+      state.dragTilt *= 0.94;
+      const driftSway = Math.sin(ts / 115) * 3.8;
 
-      if (now - state.lastSparkleAt > 120 && state.fallY < -14) {
+      if (now - state.lastSparkleAt > 110 && state.fallY < -14) {
         state.lastSparkleAt = now;
-        spawnParticle('✦', x + PET_W / 2 + (Math.random() * 18 - 9), baseTop + state.fallY + 18, '#c084fc', {
-          dx: (Math.random() * 14 - 7),
-          dy: -10,
-          size: 9,
-          dur: 0.45,
+        spawnParticle('✦', x + PET_W / 2 + (Math.random() * 24 - 12), baseTop + state.fallY + 14, Math.random() > 0.5 ? '#c084fc' : '#f9a8d4', {
+          dx: (Math.random() * 16 - 8),
+          dy: -14,
+          size: 10,
+          dur: 0.62,
         });
       }
 
@@ -2116,24 +2224,25 @@
         state.curSink = restSink;
         state.dragTilt = 0;
         actor.classList.remove('gp-falling');
-        setFrame(state.fallFromHigh ? FRAMES.sitPout : FRAMES.sitIdle);
+        setFrame(state.fallFromHigh ? FRAMES.dizzy : FRAMES.sitIdle);
         actor.className = 'gp-anim-land' + (state.bubbleOpen ? ' gp-bubble-open' : '');
         state.mode = 'land';
-        state.landUntil = now + 460;
-        state.happyUntil = now + (state.fallFromHigh ? 950 : 0);
+        state.landUntil = now + 680;
+        state.happyUntil = now + (state.fallFromHigh ? 4200 : 0);
         positionActor(0, 0, 1, 1);
-        spawnLandingPuff(state.fallFromHigh ? 8 : 5);
+        spawnLandingPuff(state.fallFromHigh ? 9 : 6);
       } else {
-        setFrame(FRAMES.sitPout);
+        setFrame(FRAMES.fall);
         actor.className = 'gp-falling';
         actor.style.left = `${Math.round(x)}px`;
         actor.style.top = `${Math.round(baseTop + state.fallY)}px`;
-        const stretch = Math.min(1.13, 1.02 + Math.abs(state.fallVy) / 3600);
-        const sqX = 1 / Math.sqrt(stretch);
-        sprite.style.transform = `rotate(${state.dragTilt.toFixed(1)}deg) scale(${sqX.toFixed(3)}, ${stretch.toFixed(3)})`;
+        // 绝不过度拉长脸型（上限 1.03），搭配轻柔左右摆动像漂浮降落
+        const gentle = Math.min(1.03, 1.0 + Math.abs(state.fallVy) / 14000);
+        const sqX = 1 / Math.sqrt(gentle);
+        sprite.style.transform = `rotate(${(state.dragTilt + driftSway).toFixed(1)}deg) scale(${sqX.toFixed(3)}, ${gentle.toFixed(3)})`;
         const liftAbs = Math.min(180, Math.abs(state.fallY));
         shadow.style.bottom = `${Math.round(15 + state.fallY)}px`;
-        shadow.style.opacity = Math.max(0.12, 0.62 - liftAbs / 240).toFixed(2);
+        shadow.style.opacity = Math.max(0.12, 0.56 - liftAbs / 260).toFixed(2);
         shadow.style.transform = `translateX(-50%) scaleX(${Math.max(0.42, 0.9 - liftAbs / 320).toFixed(2)})`;
       }
       positionBubble();
@@ -2145,8 +2254,11 @@
       positionActor(0, 0, 1, 1);
       if (now >= state.landUntil) {
         if (state.fallFromHigh && now < state.happyUntil) {
-          setFrame(FRAMES.sitPout);
-          actor.className = 'gp-anim-low';
+          state.fallFromHigh = false;
+          state.mode = 'dizzy';
+          setFrame(FRAMES.dizzy);
+          actor.className = 'gp-anim-dizzy' + (state.bubbleOpen ? ' gp-bubble-open' : '');
+          burstSparkles(4);
         } else {
           state.fallFromHigh = false;
           state.mode = 'sit';
@@ -2159,8 +2271,25 @@
       return;
     }
 
+    // 低频检测 AI 是否正在生成回复（约每 450ms 一次）
+    if (now - state.lastGenCheckAt > 450) {
+      state.lastGenCheckAt = now;
+      const wasGen = state.isGenerating;
+      state.isGenerating = isComposerGenerating(boxEl);
+      if (!wasGen && state.isGenerating) {
+        state.lastInteractAt = now;
+        if (state.mode === 'sleep') {
+          triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 2800);
+        }
+      } else if (wasGen && !state.isGenerating && !state.bubbleOpen) {
+        state.lastInteractAt = now;
+        triggerHappy(2800);
+      }
+    }
+
     const minQuota = getTightestPct(state.quota);
     const isLowQuota = minQuota != null && minQuota < 20;
+    const isActiveThinking = state.isGenerating || now < state.typingUntil;
 
     if (state.mode === 'happy') {
       if (now >= state.happyUntil) {
@@ -2183,6 +2312,55 @@
         setFrame(FRAMES.sitIdle);
         state.nextActionAt = now + (5800 + Math.random() * 5200);
       }
+      positionActor(0, 0, 1, 1);
+    } else if (
+      state.mode === 'nom'
+      || state.mode === 'stretch'
+      || state.mode === 'pat'
+      || state.mode === 'dizzy'
+      || state.mode === 'peek'
+      || state.mode === 'shiver'
+    ) {
+      if (now >= state.happyUntil) {
+        state.mode = 'sit';
+        setFrame(FRAMES.sitIdle);
+        state.nextActionAt = now + (5200 + Math.random() * 4800);
+      } else if (state.mode === 'dizzy' && now >= state.nextAmbientAt) {
+        state.nextAmbientAt = now + 560;
+        const ar = actor.getBoundingClientRect();
+        spawnParticle('✦', ar.left + ar.width * (0.28 + Math.random() * 0.44), ar.top + 6, Math.random() > 0.5 ? '#fbbf24' : '#f472b6', {
+          dx: Math.random() * 18 - 9,
+          dy: -16,
+          size: 10,
+          dur: 0.72,
+        });
+      } else if (state.mode === 'shiver' && now >= state.nextAmbientAt) {
+        state.nextAmbientAt = now + 950;
+        const ar = actor.getBoundingClientRect();
+        spawnParticle('·', ar.left + ar.width * 0.52, ar.top + 42, '#bae6fd', {
+          dx: 10,
+          dy: -14,
+          size: 14,
+          dur: 0.85,
+        });
+      }
+      positionActor(0, 0, 1, 1);
+    } else if (state.mode === 'think') {
+      if (!isActiveThinking && now >= state.happyUntil) {
+        state.mode = 'sit';
+        setFrame(FRAMES.sitIdle);
+        state.nextActionAt = now + (4800 + Math.random() * 4200);
+      } else if (now >= state.nextAmbientAt) {
+        state.nextAmbientAt = now + 1800;
+        const ar = actor.getBoundingClientRect();
+        spawnParticle(state.isGenerating ? '✦' : '?', ar.left + ar.width * 0.74, ar.top + 10, state.isGenerating ? '#c084fc' : '#f59e0b', {
+          dx: 6,
+          dy: -18,
+          size: 11,
+          dur: 0.95,
+        });
+      }
+      actor.className = 'gp-anim-think' + (state.bubbleOpen ? ' gp-bubble-open' : '');
       positionActor(0, 0, 1, 1);
     } else if (state.mode === 'walk') {
       const dist = state.targetPct - state.pct;
@@ -2271,10 +2449,20 @@
         }
       }
 
-      if (!reducedMotion && !shouldSleep && !state.bubbleOpen && now >= state.nextActionAt) {
+      if (!reducedMotion && !shouldSleep && !state.bubbleOpen && isActiveThinking) {
+        state.mode = 'think';
+        state.happyUntil = now + 900;
+        setFrame(FRAMES.think);
+        actor.className = 'gp-anim-think';
+      } else if (!reducedMotion && !shouldSleep && !state.bubbleOpen && now >= state.nextActionAt) {
         const roll = Math.random();
-        if (state.prefs.wander && roll < 0.28) {
-          // 约 28% 概率起身小跑一段再坐下
+        const sNow = getActiveSeason();
+        if (sNow === 'winter' && F.shiver && roll < 0.20) {
+          // 冬天约 20% 概率抱尾巴轻颤呼白气
+          triggerTransientPose('shiver', FRAMES.shiver, 'gp-anim-shiver', 5200);
+          state.nextAmbientAt = now + 260;
+        } else if (state.prefs.wander && roll < 0.34) {
+          // 约 14%～34% 概率起身小跑一段再坐下
           const span = state.maxPct - state.minPct;
           let next = state.minPct + Math.random() * span;
           if (Math.abs(next - state.pct) < 0.08) {
@@ -2283,24 +2471,34 @@
           state.targetPct = next;
           state.mode = 'walk';
           state.walkPhase = 0;
-        } else if (roll < 0.60 && F.sit_blink) {
-          // 约 32% 概率坐着俏皮眨眼 + `:3` 摇尾
+        } else if (roll < 0.50 && F.sit_blink) {
+          // 坐着俏皮眨眼 + `:3` 摇尾
           state.mode = 'wink';
-          state.happyUntil = now + (1800 + Math.random() * 900);
+          state.happyUntil = now + (3400 + Math.random() * 900);
           setFrame(FRAMES.sitBlink);
           actor.className = 'gp-anim-sit';
           const ar = actor.getBoundingClientRect();
-          spawnParticle('♪', ar.left + ar.width * 0.72, ar.top + 8, '#f472b6', { dx: 10, dy: -20, size: 11, dur: 0.9 });
-        } else if (roll < 0.76) {
-          // 约 16% 概率起身挥手打招呼
+          spawnParticle('♪', ar.left + ar.width * 0.72, ar.top + 8, '#f472b6', { dx: 10, dy: -20, size: 11, dur: 1.05 });
+        } else if (roll < 0.62 && F.peek) {
+          // 趴在边框上探头偷看输入框
+          triggerTransientPose('peek', FRAMES.peek, 'gp-anim-peek', 5600);
+        } else if (roll < 0.72 && F.nom) {
+          // 偷啃 Antigravity 图标彩蛋
+          triggerTransientPose('nom', FRAMES.nom, 'gp-anim-nom', 4600);
+          burstSparkles(3);
+        } else if (roll < 0.80 && F.stretch) {
+          // 坐久了伸个懒腰
+          triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 3200);
+        } else if (roll < 0.90) {
+          // 起身挥手打招呼
           state.mode = 'wave';
-          state.happyUntil = now + 2200;
+          state.happyUntil = now + 3800;
           setFrame(FRAMES.wave);
           actor.className = 'gp-anim-wave';
           burstSparkles(3);
         } else {
           // 其余保持乖巧坐姿轻晃发呆
-          state.nextActionAt = now + (4800 + Math.random() * 4200);
+          state.nextActionAt = now + (5600 + Math.random() * 4400);
         }
       }
     }
@@ -2350,7 +2548,7 @@
       const vx = (e.clientX - state.dragLastX) / dtMs; // px/ms
       state.dragLastX = e.clientX;
       state.dragLastTs = nowTs;
-      state.dragTargetTilt = Math.max(-24, Math.min(24, -vx * 22));
+      state.dragTargetTilt = Math.max(-15, Math.min(15, -vx * 16));
     }
   };
 
@@ -2363,13 +2561,13 @@
       state.prefs.pct = state.pct;
       savePrefs(state.prefs);
       syncWanderBoundsAround(state.pct);
-      // 触发真实重力落下 + 弹跳着陆动画
+      // 触发柔和飘落 + 弹跳着陆 + 更高概率可爱蚊香眼
       state.fallY = Math.min(-10, state.dragLiftY);
-      state.fallFromHigh = state.fallY < -110;
-      state.fallVy = -60; // 松手瞬间微滞空 40ms，落下更有卡通弹性
+      state.fallFromHigh = state.fallY < -65;
+      state.fallVy = -85; // 轻盈滞空一瞬，更有软萌弹性
       state.dragLiftY = 0;
       state.mode = 'fall';
-      state.nextActionAt = Date.now() + 5500;
+      state.nextActionAt = Date.now() + 7200;
     } else {
       setBubbleOpen(!state.bubbleOpen);
     }
@@ -2392,20 +2590,97 @@
   const onMouseEnter = () => {
     state.lastInteractAt = Date.now();
     if (state.mode === 'sleep') {
-      state.mode = 'idle';
-      actor.className = 'gp-anim-hop';
+      if (F.stretch) {
+        triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 3000);
+      } else {
+        state.mode = 'sit';
+        actor.className = 'gp-anim-hop';
+      }
       spawnParticle('✦', actor.getBoundingClientRect().left + PET_W / 2, actor.getBoundingClientRect().top, '#a855f7', { dy: -18, size: 12, dur: 0.8 });
     }
   };
 
+  // 鼠标在头顶来回轻划触发「摸头」动画 + 小爱心
+  const onActorMouseMove = (e) => {
+    if (state.dragging || state.mode === 'fall' || state.mode === 'land') return;
+    const ar = actor.getBoundingClientRect();
+    const relY = e.clientY - ar.top;
+    if (relY < 0 || relY > ar.height * 0.56) return;
+    const now = Date.now();
+    if (state.patLastX != null) {
+      const dx = e.clientX - state.patLastX;
+      if (Math.abs(dx) >= 4) {
+        const dir = dx > 0 ? 1 : -1;
+        if (state.patLastDir && dir !== state.patLastDir) {
+          if (now - state.patFlipAt > 1100) state.patFlips = 0;
+          state.patFlips += 1;
+          state.patFlipAt = now;
+          if (state.patFlips >= 3) {
+            state.patFlips = 0;
+            state.lastInteractAt = now;
+            triggerTransientPose('pat', FRAMES.pat, 'gp-anim-pat', 4200);
+            spawnParticle('♥', ar.left + ar.width * (0.34 + Math.random() * 0.34), ar.top + 8, '#f472b6', {
+              dx: (Math.random() - 0.5) * 16,
+              dy: -24,
+              size: 13,
+              dur: 1.15,
+            });
+          }
+        }
+        state.patLastDir = dir;
+      }
+    }
+    state.patLastX = e.clientX;
+  };
+
+  const onComposerInput = (e) => {
+    const box = document.getElementById('antigravity.agentSidePanelInputBox');
+    if (!box || !box.contains(e.target)) return;
+    const now = Date.now();
+    state.lastInteractAt = now;
+    state.typingUntil = now + 4000;
+    if (state.mode === 'sleep') {
+      triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 2600);
+    } else if (!state.dragging && !state.bubbleOpen && (state.mode === 'sit' || state.mode === 'wink' || state.mode === 'peek')) {
+      state.mode = 'think';
+      state.happyUntil = now + 2200;
+      setFrame(FRAMES.think);
+      actor.className = 'gp-anim-think';
+    }
+  };
+
   const onDocClick = (e) => {
+    const box = document.getElementById('antigravity.agentSidePanelInputBox');
+    if (box && box.contains(e.target)) {
+      const btn = e.target.closest?.('button');
+      if (btn) {
+        const lbl = `${btn.getAttribute('aria-label') || ''} ${btn.getAttribute('title') || ''}`.toLowerCase();
+        if (/\bsend\b|submit|发送/.test(lbl) && !state.dragging) {
+          state.lastInteractAt = Date.now();
+          triggerTransientPose('nom', FRAMES.nom, 'gp-anim-nom', 4200);
+          burstSparkles(4);
+        }
+      }
+    }
     if (!state.bubbleOpen) return;
     if (bubble.contains(e.target) || actor.contains(e.target)) return;
     setBubbleOpen(false);
   };
 
   const onKeyDown = (e) => {
-    if (e.key === 'Escape' && state.bubbleOpen) setBubbleOpen(false);
+    if (e.key === 'Escape' && state.bubbleOpen) {
+      setBubbleOpen(false);
+      return;
+    }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      const box = document.getElementById('antigravity.agentSidePanelInputBox');
+      if (box && box.contains(e.target) && !state.dragging) {
+        state.typingUntil = 0;
+        state.lastInteractAt = Date.now();
+        triggerTransientPose('nom', FRAMES.nom, 'gp-anim-nom', 4200);
+        burstSparkles(4);
+      }
+    }
   };
 
   const onClose = (e) => {
@@ -2493,6 +2768,8 @@
   window.addEventListener('pointerup', onPointerUp);
   actor.addEventListener('dblclick', onDoubleClick);
   actor.addEventListener('mouseenter', onMouseEnter);
+  actor.addEventListener('mousemove', onActorMouseMove);
+  document.addEventListener('input', onComposerInput, true);
   document.addEventListener('click', onDocClick, true);
   window.addEventListener('keydown', onKeyDown, true);
   settingsBtn.addEventListener('click', onToggleSettings);
@@ -2527,16 +2804,26 @@
     }
   };
   window.__geminiPetSetPose = (pose) => {
-    const allowed = ['sit', 'wink', 'happy', 'sleep', 'pout', 'wave'];
+    const allowed = ['sit', 'wink', 'happy', 'sleep', 'pout', 'wave', 'dangle', 'fall', 'think', 'nom', 'stretch', 'peek', 'shiver', 'pat', 'dizzy'];
     if (!allowed.includes(pose)) return;
     const now = Date.now();
     state.nextActionAt = now + 9000;
-    if (pose === 'pout') { state.mode = 'sit'; state.lastInteractAt = now; setFrame(FRAMES.sitPout); actor.className = 'gp-anim-low'; return; }
+    state.lastInteractAt = now;
+    if (pose === 'pout') { state.mode = 'sit'; setFrame(FRAMES.sitPout); actor.className = 'gp-anim-low'; return; }
     if (pose === 'sleep') { state.mode = 'sleep'; state.lastInteractAt = 0; setFrame(FRAMES.sitSleep); actor.className = 'gp-anim-sleep'; return; }
     if (pose === 'happy') { triggerHappy(4000); return; }
     if (pose === 'wink') { state.mode = 'wink'; state.happyUntil = now + 4000; setFrame(FRAMES.sitBlink); actor.className = 'gp-anim-sit'; return; }
     if (pose === 'wave') { state.mode = 'wave'; state.happyUntil = now + 4000; setFrame(FRAMES.wave); actor.className = 'gp-anim-wave'; return; }
-    state.mode = 'sit'; state.lastInteractAt = now; setFrame(FRAMES.sitIdle); actor.className = 'gp-anim-sit';
+    if (pose === 'dangle') { state.mode = 'sit'; setFrame(FRAMES.dangle); actor.className = 'gp-dragging'; return; }
+    if (pose === 'fall') { state.mode = 'sit'; setFrame(FRAMES.fall); actor.className = 'gp-falling'; return; }
+    if (pose === 'think') { triggerTransientPose('think', FRAMES.think, 'gp-anim-think', 6000); return; }
+    if (pose === 'nom') { triggerTransientPose('nom', FRAMES.nom, 'gp-anim-nom', 6000); return; }
+    if (pose === 'stretch') { triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 6000); return; }
+    if (pose === 'peek') { triggerTransientPose('peek', FRAMES.peek, 'gp-anim-peek', 6000); return; }
+    if (pose === 'shiver') { triggerTransientPose('shiver', FRAMES.shiver, 'gp-anim-shiver', 6000); return; }
+    if (pose === 'pat') { triggerTransientPose('pat', FRAMES.pat, 'gp-anim-pat', 6000); return; }
+    if (pose === 'dizzy') { triggerTransientPose('dizzy', FRAMES.dizzy, 'gp-anim-dizzy', 6000); return; }
+    state.mode = 'sit'; setFrame(FRAMES.sitIdle); actor.className = 'gp-anim-sit';
   };
   window.__geminiPetSetQuota = (payload) => {
     state.quota = payload;
@@ -2551,6 +2838,8 @@
     window.removeEventListener('pointerup', onPointerUp);
     actor.removeEventListener('dblclick', onDoubleClick);
     actor.removeEventListener('mouseenter', onMouseEnter);
+    actor.removeEventListener('mousemove', onActorMouseMove);
+    document.removeEventListener('input', onComposerInput, true);
     document.removeEventListener('click', onDocClick, true);
     window.removeEventListener('keydown', onKeyDown, true);
     settingsBtn.removeEventListener('click', onToggleSettings);
