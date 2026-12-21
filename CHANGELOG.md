@@ -2,6 +2,28 @@
 
 All notable changes to `gemini-pet` are documented in this file.
 
+## [1.6.0] - 2026-12-21
+
+### Added
+- **125 Total Hand-Drawn Frames (5 Outfits × 25 Actions)**: Added 20 cohesive, uniform-height interactive prop frames across all 5 outfits (`default`, `santa`, `cny`, `moon`, `witch`), sliced cleanly into `assets/sprites.json`, `assets/frames/`, and lazy-loaded `sidecars/gemini-pet/packs/*.json` (`25` frames each, zero fallback, heterochromia & hairpin orientation preserved):
+  - `toy_campfire` (warming hands with soft firelight blush)
+  - `toy_kite` (looking up happily holding a kite string)
+  - `toy_pinwheel` (blowing a pastel 4-blade pinwheel)
+  - `toy_leafpile` (joyfully tossing maple & ginkgo leaves)
+- **Draggable Hand-Drawn Interactive Seasonal Props (`#gemini-pet-toy`)**: Polished storybook-style SVGs with warm brown-purple outlines, layered gradients, and micro-animations (Winter crackling campfire with feathered snow melt & warm breathing glow, Spring pastel kite tethered to a wooden peg & sakura, Summer 3D folded origami pinwheel with clovers, Autumn fluffy layered maple/ginkgo leaf pile & mini acorn). Drag horizontally along the composer rim (persisted in `prefs.toyPct`); short-click or right-click **`Play with prop`** walks Gemini-chan beside the prop and plays the matching custom frame + particle burst (+1 XP, 15s cooldown).
+- **Proximity Auto-Interactions & Campfire Warmth**: Sitting near the winter campfire automatically suppresses `shiver`, switches out of shivering, and periodically triggers `toy_campfire` hand-warming (`44%` idle roll) with rising sparks; nearby `spring`/`summer`/`autumn` props also trigger occasional idle interactions (honoring Quiet mode, Still style, and `prefers-reduced-motion`).
+- **Personas & Custom `quotes.json` Import/Export**: 4 built-in personalities (`Default` / `Tsun` / `Sweet` / `Snarky`) plus local JSON `Import` / `Export` (`localStorage['__gemini_pet_quotes_v1']`).
+- **Zero-Asset Web Audio Ambience**: Local synthesized ambient soundscapes (`Off` / `Auto` / `Rain` / `Hearth` / `Purr`) with automatic Quiet-mode muting.
+- **Time-of-Day Sky Vignette (`#gemini-pet-sky`)**: Subtle dawn sun arc, day drifting cloud, dusk rose glow, and night crescent moon + twinkling stars (with occasional shooting star on clear nights).
+- **Gentle Care Reminder (`Off / 45m / 60m`)**: Independent hydration / 20s eye-rest reminder bubble with a clickable **`Done!`** / **`喝了！`** pill awarding `+1` bond XP.
+- **Inline Release Notes Preview**: `main.mjs` parses the top 3 highlights from GitHub Releases `body`, and Settings displays a collapsible **`▸ Notes`** panel inside the update banner.
+
+### Fixed
+- **Facing-Aware Toy Seating & Badge Anchor**: Placed Gemini-chan snugly on the right side of the winter campfire (`52px`) and spring kite so her left-facing hands actually warm by the fire, and tucked `#gemini-pet-badge` closer (`right: 12px; top: 4px`) beside her ear/hairpin instead of floating away over the prop.
+- **Care Timer & Campfire Warmth Clock Bug**: Switched `state.careNextAt` and `state.toyWarmUntil` from `performance.now()` to `Date.now()` to match `tick()`.
+- **Strict Composer Hitbox Clearance**: Positioned `#gemini-pet-toy` so all 4 seasonal click hitboxes stay cleanly above the editor text (`overlapsEditor: false`, `clippedLeft: false`, `dupIds: []`).
+- **Cleanup Hygiene**: Fixed duplicate/stale `cityInputEl` & `bdayInputEl` listener removals and cleanly unmounted all new toy/audio/setting handlers inside `window.__geminiPetCleanup()`.
+
 ## [1.5.0] - 2026-12-21
 
 ### Added

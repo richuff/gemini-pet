@@ -2,7 +2,7 @@ English | [简体中文](README.zh-CN.md)
 
 # Gemini-chan Pet (`gemini-pet`)
 
-A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-right of the Google Antigravity composer. Ships with **105 hand-drawn frames across 5 complete festival outfits (lazy-loaded)**, live **5-hour** and **weekly** quota tracking, typing/send animations, interactive seasonal props, daily fortune speech bubbles, bond achievements, and **spring / summer / autumn / winter** composer themes.
+A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-right of the Google Antigravity composer. Ships with **125 hand-drawn frames across 5 complete festival outfits (lazy-loaded)**, draggable storybook-style **interactive seasonal props** (campfire, kite, pinwheel, leaf pile), live **5-hour** and **weekly** quota tracking, optional live **weather**, **Web Audio ambience**, personas & `quotes.json`, share card export, gentle care reminders, and **spring / summer / autumn / winter** composer themes.
 
 ![Winter frost composer with sitting Gemini-chan](docs/winter-frost.png)
 
@@ -10,13 +10,13 @@ A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-
 
 ## Features
 
-### 1. 105-Frame Chibi Pet Across 5 Full Outfits (Lazy-Loaded)
+### 1. 125-Frame Chibi Pet Across 5 Full Outfits (Lazy-Loaded)
 
-- Every outfit includes **21 cohesive, head-scale normalized WebP frames** (`260×224`, zero fallback, dainty outfit-matched shoes, and preserved heterochromia eyes & star hairpin orientation):
+- Every outfit includes **25 cohesive, head-scale normalized WebP frames** (`260×224`, zero fallback, dainty outfit-matched shoes, and preserved heterochromia eyes & star hairpin orientation):
   - **Default** (classic star-mage purple outfit — embedded for instant boot)
   - **Santa** (`🎄` Dec 18–27 auto) · **Chinese New Year** (`🏮` Jan 20–Feb 20 auto) · **Mid-Autumn** (`🌕` Sep 10–Oct 5 auto) · **Halloween Witch** (`🎃` Oct 25–Nov 1 auto)
-  - Non-default outfits are split into `sidecars/gemini-pet/packs/*.json` and streamed on demand via CDP `__geminiPetBridge`, keeping initial `pet_ui.js` compact (**~619 KB** instead of ~2 MB).
-- **21 full actions per outfit**: `sit_idle`, `sit_blink`, `sit_happy`, `sit_sleep`, `walk_right`, `walk_left`, `sit_pout`, `wave`, `think`, `stretch`, `peek`, `shiver`, `pat`, `nom` (holding the Antigravity icon), `dangle`, `fall`, `dizzy`, `typing_1` / `typing_2` (Chinese IME & rich-text aware), and `send_1` / `send_2` (flying paper plane `✈`).
+  - Non-default outfits are split into `sidecars/gemini-pet/packs/*.json` and streamed on demand via CDP `__geminiPetBridge`.
+- **25 full actions per outfit**: `sit_idle`, `sit_blink`, `sit_happy`, `sit_sleep`, `walk_right`, `walk_left`, `sit_pout`, `wave`, `think`, `stretch`, `peek`, `shiver`, `pat`, `nom` (holding the Antigravity icon), `dangle`, `fall`, `dizzy`, `typing_1` / `typing_2` (Chinese IME & rich-text aware), `send_1` / `send_2` (flying paper plane `✈`), plus **4 seasonal prop interactions**: `toy_campfire`, `toy_kite`, `toy_pinwheel`, and `toy_leafpile`.
 - **3-stage pickup & drop physics**: Head/collar pivot drag with pendulum sway and zero face stretch, gentle gravity fall with star trails, and 3-tier bounce/dizzy landing scaled to drop height.
 
 ### 2. 4-Tab Panel: Minimal Quota, Daily Workbench & Focus Timer
@@ -31,6 +31,8 @@ A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-
 ### 3. Companion Polish, Mini-Game & Custom Skin Packs
 
 - **Bond Tab (`♥ Lv.x`)**: Hero progress card (companion days, daily streak, XP bar), **Lv.3 Rainbow Trail**, **Lv.5 Secret Lines**, 8 achievements with `✓` badges, and **Daily Fortune** (shown inside her unified speech bubble with a dynamic pointer tail).
+- **Draggable Interactive Seasonal Props & Proximity Care**: Hand-drawn SVG **Winter campfire** (layered flames, pebbles, wood rings, feathered snow melt & warm glow), **Spring pastel kite** (tethered to a peg & sakura), **Summer 3D origami pinwheel**, and **Autumn maple/ginkgo leaf pile**. Drag horizontally along the composer rim (`prefs.toyPct`), click to walk over and trigger the matching custom sprite, or watch Gemini-chan passively warm her hands by the fire (auto-suppressing `shiver`!).
+- **Personas, `quotes.json`, Web Audio Ambience & Sky Vignette**: 4 built-in personas (`Default / Tsun / Sweet / Snarky`) with JSON import/export, zero-asset ambient sounds (`Off / Auto / Rain / Hearth / Purr`), time-of-day sky corner vignette (with shooting stars on clear nights), independent **Care reminder** (`Off / 45m / 60m` with clickable `Done!`), and inline **`▸ Notes`** release highlights.
 - **Interactive Treats, Toys & 15s Mini-Game**: Feed **Antigravity icon candy**, toss a **golden star** to chase or a **draggable bouncing purple yarn ball** (`Esc` to clear), play **Catch stars (15s)** from the right-click menu, click seasonal props, enjoy **headpat combos** (6+ = shy dodge!), **typing flow notes** (`♪`/`♫`), subtle **cursor lean**, and outfit-matched particles & birthday/anniversary wishes.
 - **Polaroid Share Card (`📷 Card`)**: Export a `540×720` PNG snapshot of your current outfit, Bond level, streak, achievements, today's recap, and daily fortune right from the **Bond** tab.
 - **Optional Live Weather (`open-meteo`, default `Off`)**: Free, no-API-key city weather lookup with bilingual condition labels (`☀ Clear 15°` / `🌧 Rain 12°` / `❄ Snow -1°`), Chinese city name support, Enter-to-query, loading/error pills, rain streaks/ripples, and auto snow in `Season = Auto`.
@@ -65,7 +67,7 @@ A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-
 
 ### Option 1: Download Release Archive
 
-1. Download `gemini-pet-1.5.0.zip` from [Releases](https://github.com/richuff/gemini-pet/releases).
+1. Download `gemini-pet-1.6.0.zip` from [Releases](https://github.com/richuff/gemini-pet/releases).
 2. Extract it into your plugins directory (Windows: `%USERPROFILE%\.gemini\config\plugins\gemini-pet`; macOS/Linux: `~/.gemini/config/plugins/gemini-pet`).
 3. Enable the plugin:
    ```bash
@@ -87,10 +89,10 @@ powershell -ExecutionPolicy Bypass -File scripts/package-release.ps1
 
 ```text
 gemini-pet/
-├── plugin.json                        # Antigravity plugin manifest (v1.5.0)
+├── plugin.json                        # Antigravity plugin manifest (v1.6.0)
 ├── assets/
 │   ├── logo.png                       # Plugin icon
-│   ├── sprites.json                   # Full 105-frame WebP atlas
+│   ├── sprites.json                   # Full 125-frame WebP atlas
 │   ├── frames/                        # Individual transparent PNG frames
 │   └── sheets/                        # Source green-screen sheets (incl. fest/)
 ├── scripts/
