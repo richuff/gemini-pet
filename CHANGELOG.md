@@ -2,6 +2,27 @@
 
 All notable changes to `gemini-pet` are documented in this file.
 
+## [1.1.0] - 2026-12-21
+
+### Added
+- **17 Unified GPT-Style Chibi Frames**: Expanded from 8 to 17 frames (`256×224`, `321 KB` base64 WebP) with head-size normalization anchored to `sit_idle`, adding 9 cohesive frames:
+  - `dangle` (scruff-lifted kitten with folded airplane ears and drooping star tail)
+  - `fall` (dedicated mid-air falling frame with hair, skirt, and tail swept upward and `> <` expression)
+  - `dizzy` (softly bonked seated head-rub pose with teary heterochromia eyes and floating stars)
+  - `nom` (clean `ω` chomp holding the official Google Antigravity icon gradient)
+  - `think`, `stretch`, `peek`, `shiver`, `pat`
+- **Live Composer & Interaction Triggers**:
+  - `think` reacts to typing inside `#antigravity.agentSidePanelInputBox` and active AI streaming (detecting `.agy-stop-button` / `Cancel (Ctrl+D)`), celebrating with `happy` on completion.
+  - `nom` triggers when sending a message (Enter or Send button) and occasionally while idle.
+  - `pat` triggers when gently stroking across her head (horizontal hover reversals) with floating `♥` particles.
+  - `stretch` plays smoothly when waking up from `sleep`; `peek` rests chin and paws flush on the composer top border; `shiver` hugs her tail during Winter with subtle cold puffs.
+- **English-Default Bilingual i18n (`EN | 中文`)**: Added a Settings (`⚙`) drawer inside the quota bubble to toggle languages live and persist via `localStorage['gemini-pet:lang']` (included from `9cd3cd2`).
+
+### Changed
+- **3-Stage Pickup & Drop Physics**: Replaced the bottom-pivot stretch drag with a head/collar pivot (`center 14%`), removed vertical face distortion (`scale` capped at `1.00–1.03`), softened cartoon gravity (`1580 → 820`) with damping and star trails, lowered the `dizzy` drop threshold (`110px → 65px`), and slowed the landing squash to `0.68s`.
+- **Longer, Cozier Animation Durations**: Increased display time (~1.6–2×) across `nom`, `pat`, `stretch`, `peek`, `shiver`, `dizzy`, `wink`, `wave`, `happy`, and typing `think`.
+- **Character Scale & Chroma Safety**: Increased `PET_H` (`92 → 108`) to keep seated frames crisp and balanced alongside taller standing/dangling frames; tuned `slice_sprites.py` interior chroma threshold (`green_dom > 135`) so the official Antigravity logo's soft green gradient remains 100% solid.
+
 ## [1.0.0] - 2026-12-19
 
 ### Added
