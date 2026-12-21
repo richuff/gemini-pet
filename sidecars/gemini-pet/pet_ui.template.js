@@ -14,12 +14,99 @@
   }
 
   const STORAGE_KEY = '__gemini_pet_prefs_v1';
+  const LANG_STORAGE_KEY = 'gemini-pet:lang';
   const SEASON_ORDER = ['auto', 'spring', 'summer', 'autumn', 'winter', 'off'];
   const SEASON_META = {
-    spring: { label: '春樱', short: '春', icon: '🌸', puff: ['🌸', '❀', '·'], puffColors: ['#f9a8d4', '#fbcfe8', '#fde68a'], fall: ['🌸', '❀', '✿'], fallColors: ['#f9a8d4', '#f472b6', '#fbcfe8'] },
-    summer: { label: '夏草', short: '夏', icon: '🌿', puff: ['✦', '·', '⋆'], puffColors: ['#6ee7b7', '#fde68a', '#bae6fd'], fall: ['✦', '•', '✧'], fallColors: ['#fde047', '#86efac', '#bae6fd'] },
-    autumn: { label: '秋叶', short: '秋', icon: '🍁', puff: ['🍁', '🍂', '·'], puffColors: ['#f97316', '#f59e0b', '#fbbf24'], fall: ['🍁', '🍂', '🍃'], fallColors: ['#ea580c', '#f59e0b', '#dc2626'] },
-    winter: { label: '冬雪', short: '冬', icon: '❄', puff: ['❄', '•', '✧'], puffColors: ['#ffffff', '#dbeafe', '#e0e7ff'], fall: ['❄', '•', '✻'], fallColors: ['#ffffff', '#e0e7ff', '#bfdbfe'] },
+    spring: { label: '春樱', short: '春', shortEn: 'Spr', icon: '🌸', puff: ['🌸', '❀', '·'], puffColors: ['#f9a8d4', '#fbcfe8', '#fde68a'], fall: ['🌸', '❀', '✿'], fallColors: ['#f9a8d4', '#f472b6', '#fbcfe8'] },
+    summer: { label: '夏草', short: '夏', shortEn: 'Sum', icon: '🌿', puff: ['✦', '·', '⋆'], puffColors: ['#6ee7b7', '#fde68a', '#bae6fd'], fall: ['✦', '•', '✧'], fallColors: ['#fde047', '#86efac', '#bae6fd'] },
+    autumn: { label: '秋叶', short: '秋', shortEn: 'Aut', icon: '🍁', puff: ['🍁', '🍂', '·'], puffColors: ['#f97316', '#f59e0b', '#fbbf24'], fall: ['🍁', '🍂', '🍃'], fallColors: ['#ea580c', '#f59e0b', '#dc2626'] },
+    winter: { label: '冬雪', short: '冬', shortEn: 'Win', icon: '❄', puff: ['❄', '•', '✧'], puffColors: ['#ffffff', '#dbeafe', '#e0e7ff'], fall: ['❄', '•', '✻'], fallColors: ['#ffffff', '#e0e7ff', '#bfdbfe'] },
+  };
+  const I18N = {
+    en: {
+      actorTitle: 'Click for 5h / weekly quota · Drag to lift · Double-click to roam/pin',
+      hint: '✦ Check quota',
+      dialogAria: 'Gemini-chan Quota Panel',
+      title: 'Gemini-chan · Quota',
+      settingsAria: 'Settings',
+      closeAria: 'Close',
+      langLabel: 'Language',
+      seasonLabel: 'Season',
+      seasonAuto: 'Auto',
+      seasonOff: 'Off',
+      moveLabel: 'Motion',
+      roam: 'Roam',
+      pin: 'Pin',
+      roaming: 'Roaming',
+      pinned: 'Pinned',
+      refresh: 'Refresh',
+      floorOff: 'Floor Off',
+      seasonTip: 'Cycle seasonal floor (Auto / Spring / Summer / Autumn / Winter / Off)',
+      fiveHour: '5-Hour Quota',
+      weekly: 'Weekly Quota',
+      noBucket: 'No separate bucket',
+      unusedFull: 'Full · Unused',
+      unusedIdle: 'Full · Idle',
+      resetSoon: 'Resets soon',
+      resetDH: (d, h) => `in ${d}d ${h}h`,
+      resetHM: (h, m) => `in ${h}h ${m}m`,
+      resetM: (m) => `in ${m}m`,
+      waitSync: 'Syncing…',
+      justNow: 'Just now',
+      secAgo: (s) => `${s}s ago`,
+      updatedAt: (hm) => `Updated ${hm}`,
+      loadingQuota: 'Reading 5-hour and weekly quota…',
+      noData: 'Quota data unavailable yet',
+      qInit: '“Checking your quota starlight trail ✦”',
+      qErr: '“Hmm… couldn’t reach the quota stream yet—try refresh~”',
+      qEmpty: '“Connected, but no quota buckets returned yet~”',
+      qHigh: '“Plenty of quota left! Ready whenever you are ✦”',
+      qMid: '“Full of energy! Let’s keep coding together ♪”',
+      qLow: '“Treats are getting low… pace yourself a bit~”',
+      qCrit: '“Whoa! Almost empty—take a quick breather!”',
+    },
+    zh: {
+      actorTitle: '单击查看周额度/五小时额度 · 拖拽提起 · 双击切换漫步/固定',
+      hint: '✦ 点我看额度',
+      dialogAria: 'Gemini娘额度看板',
+      title: 'Gemini娘 · 额度',
+      settingsAria: '设置',
+      closeAria: '关闭',
+      langLabel: '语言',
+      seasonLabel: '季节地板',
+      seasonAuto: '自动',
+      seasonOff: '关',
+      moveLabel: '移动模式',
+      roam: '漫步',
+      pin: '固定',
+      roaming: '漫步中',
+      pinned: '已固定',
+      refresh: '刷新',
+      floorOff: '地板关',
+      seasonTip: '切换输入栏季节地板（自动 / 春 / 夏 / 秋 / 冬 / 关）',
+      fiveHour: '五小时额度',
+      weekly: '周额度',
+      noBucket: '暂无独立额度桶',
+      unusedFull: '满额未使用',
+      unusedIdle: '满额 · 待消耗',
+      resetSoon: '即将刷新',
+      resetDH: (d, h) => `${d}d ${h}h 后刷新`,
+      resetHM: (h, m) => `${h}h ${m}m 后刷新`,
+      resetM: (m) => `${m}m 后刷新`,
+      waitSync: '等待同步…',
+      justNow: '刚刚更新',
+      secAgo: (s) => `${s}s 前更新`,
+      updatedAt: (hm) => `${hm} 更新`,
+      loadingQuota: '正在读取五小时额度与周额度…',
+      noData: '暂未获取到额度数据',
+      qInit: '「哼哼~ 正在帮主人查看额度星轨✦」',
+      qErr: '「呜...暂时没抓到额度星轨，点刷新再试试看喵~」',
+      qEmpty: '「已连接上星轨，但当前没读到额度桶数据呢~」',
+      qHigh: '「哼哼~ 额度超充足！哈基米随时满血待命✦」',
+      qMid: '「状态元气满满！继续一起敲代码鸭~♪」',
+      qLow: '「唔…小鱼干快见底啦，稍微省着点用嘛~」',
+      qCrit: '「呜哇！要哈气了！快休息一下等额度刷新呀！」',
+    },
   };
   const detectSeason = () => {
     const m = new Date().getMonth() + 1;
@@ -29,21 +116,31 @@
     return 'winter';
   };
   const loadPrefs = () => {
+    let savedLang = null;
+    try {
+      const l = localStorage.getItem(LANG_STORAGE_KEY);
+      if (l === 'en' || l === 'zh') savedLang = l;
+    } catch (_) {}
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const p = JSON.parse(raw);
+        const lang = savedLang || (p.lang === 'zh' || p.lang === 'en' ? p.lang : 'en');
         return {
           pct: typeof p.pct === 'number' ? Math.max(0.06, Math.min(0.94, p.pct)) : 0.86,
           wander: typeof p.wander === 'boolean' ? p.wander : true,
           season: SEASON_ORDER.includes(p.season) ? p.season : 'auto',
+          lang,
         };
       }
     } catch (_) {}
-    return { pct: 0.86, wander: true, season: 'auto' };
+    return { pct: 0.86, wander: true, season: 'auto', lang: savedLang || 'en' };
   };
   const savePrefs = (p) => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (_) {}
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+      localStorage.setItem(LANG_STORAGE_KEY, p.lang || 'en');
+    } catch (_) {}
   };
 
   // 自动适配帧名：支持未来 Codex 产出的 8 帧（坐姿为主）并无缝回退到当前 4 帧
@@ -797,6 +894,78 @@
     .gp-refreshing .gp-spin { animation: gp-rot 0.7s linear infinite; }
     @keyframes gp-rot { to { transform: rotate(360deg); } }
 
+    .gp-head-btns {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex: 0 0 auto;
+    }
+    .gp-icon-btn {
+      width: 21px;
+      height: 21px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--gp-muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      line-height: 1;
+      padding: 0;
+      transition: background 0.14s, color 0.14s, transform 0.14s;
+    }
+    .gp-icon-btn:hover,
+    .gp-icon-btn.is-active {
+      background: var(--gp-btn-hover);
+      color: var(--gp-chip-fg);
+    }
+    .gp-settings-panel {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 9px;
+      padding: 8px 10px;
+      border-radius: 11px;
+      background: var(--gp-bg-soft);
+      border: 1px solid var(--gp-border);
+    }
+    .gp-settings-panel.is-open { display: flex; }
+    .gp-set-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--gp-muted);
+      font-weight: 600;
+    }
+    .gp-seg {
+      display: inline-flex;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 7px;
+      background: var(--gp-track);
+    }
+    .gp-seg button {
+      border: none;
+      background: transparent;
+      color: var(--gp-muted);
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.14s, color 0.14s;
+    }
+    .gp-seg button.on {
+      background: var(--gp-bg);
+      color: var(--gp-chip-fg);
+      box-shadow: 0 1px 3px rgba(72, 48, 130, 0.14);
+    }
+
     @media (prefers-reduced-motion: reduce) {
       #gemini-pet-sprite,
       #gemini-pet-badge,
@@ -822,13 +991,13 @@
       <div id="gemini-pet-in-particles"></div>
     </div>
     <div id="gemini-pet-floor" aria-hidden="true"></div>
-    <div id="gemini-pet-actor" class="gp-anim-sit" title="单击查看周额度/五小时额度 · 拖拽移动 · 双击切换漫步/固定">
-      <div id="gemini-pet-hint">✦ 点我看额度</div>
+    <div id="gemini-pet-actor" class="gp-anim-sit" title="Click for 5h / weekly quota · Drag to lift · Double-click to roam/pin">
+      <div id="gemini-pet-hint">✦ Check quota</div>
       <div id="gemini-pet-badge">!</div>
       <div id="gemini-pet-shadow"></div>
       <img id="gemini-pet-sprite" alt="Gemini-chan" draggable="false" />
     </div>
-    <div id="gemini-pet-bubble" role="dialog" aria-label="Gemini娘额度看板">
+    <div id="gemini-pet-bubble" role="dialog" aria-label="Gemini-chan Quota Panel">
       <div class="gp-head">
         <div class="gp-title-wrap">
           <svg class="gp-star-icon" viewBox="0 0 24 24" fill="none">
@@ -841,19 +1010,42 @@
             </defs>
             <path d="M12 1.5C12.8 7.5 16.5 11.2 22.5 12C16.5 12.8 12.8 16.5 12 22.5C11.2 16.5 7.5 12.8 1.5 12C7.5 11.2 11.2 7.5 12 1.5Z" fill="url(#gp-star-g)"/>
           </svg>
-          <span class="gp-title">Gemini娘 · 额度</span>
+          <span class="gp-title" id="gp-title">Gemini-chan · Quota</span>
           <span class="gp-plan" id="gp-plan" style="display:none"></span>
         </div>
-        <button class="gp-close" id="gp-close-btn" aria-label="关闭">×</button>
+        <div class="gp-head-btns">
+          <button class="gp-icon-btn" id="gp-settings-btn" aria-label="Settings" title="Settings">⚙</button>
+          <button class="gp-close" id="gp-close-btn" aria-label="Close">×</button>
+        </div>
       </div>
-      <div class="gp-quote" id="gp-quote">「哼哼~ 正在帮主人查看额度星轨✦」</div>
+      <div class="gp-settings-panel" id="gp-settings-panel">
+        <div class="gp-set-row">
+          <span id="gp-set-lang-lbl">Language</span>
+          <div class="gp-seg" id="gp-lang-seg">
+            <button type="button" data-lang="en">EN</button>
+            <button type="button" data-lang="zh">中文</button>
+          </div>
+        </div>
+        <div class="gp-set-row">
+          <span id="gp-set-season-lbl">Season</span>
+          <div class="gp-seg" id="gp-season-seg">
+            <button type="button" data-season="auto" id="gp-ss-auto">Auto</button>
+            <button type="button" data-season="spring">🌸</button>
+            <button type="button" data-season="summer">🌿</button>
+            <button type="button" data-season="autumn">🍁</button>
+            <button type="button" data-season="winter">❄</button>
+            <button type="button" data-season="off" id="gp-ss-off">Off</button>
+          </div>
+        </div>
+      </div>
+      <div class="gp-quote" id="gp-quote"></div>
       <div id="gp-body"></div>
       <div class="gp-foot">
-        <span id="gp-updated">等待同步…</span>
+        <span id="gp-updated">Syncing…</span>
         <div class="gp-actions">
-          <button class="gp-btn" id="gp-season-btn" title="切换输入栏季节地板（自动 / 春 / 夏 / 秋 / 冬 / 关）">❄ 冬</button>
-          <button class="gp-btn" id="gp-wander-btn">漫步中</button>
-          <button class="gp-btn" id="gp-refresh-btn"><span class="gp-spin">↻</span> 刷新</button>
+          <button class="gp-btn" id="gp-season-btn"></button>
+          <button class="gp-btn" id="gp-wander-btn"></button>
+          <button class="gp-btn" id="gp-refresh-btn"><span class="gp-spin">↻</span> <span id="gp-refresh-lbl">Refresh</span></button>
         </div>
       </div>
     </div>
@@ -865,17 +1057,28 @@
   const inParticlesEl = document.getElementById('gemini-pet-in-particles');
   const floorEl = document.getElementById('gemini-pet-floor');
   const actor = document.getElementById('gemini-pet-actor');
+  const hintEl = document.getElementById('gemini-pet-hint');
   const shadow = document.getElementById('gemini-pet-shadow');
   const sprite = document.getElementById('gemini-pet-sprite');
   const badge = document.getElementById('gemini-pet-badge');
   const bubble = document.getElementById('gemini-pet-bubble');
+  const titleEl = document.getElementById('gp-title');
   const planEl = document.getElementById('gp-plan');
+  const settingsBtn = document.getElementById('gp-settings-btn');
+  const settingsPanel = document.getElementById('gp-settings-panel');
+  const setLangLbl = document.getElementById('gp-set-lang-lbl');
+  const setSeasonLbl = document.getElementById('gp-set-season-lbl');
+  const langSeg = document.getElementById('gp-lang-seg');
+  const seasonSeg = document.getElementById('gp-season-seg');
+  const ssAutoBtn = document.getElementById('gp-ss-auto');
+  const ssOffBtn = document.getElementById('gp-ss-off');
   const quoteEl = document.getElementById('gp-quote');
   const bodyEl = document.getElementById('gp-body');
   const updatedEl = document.getElementById('gp-updated');
   const seasonBtn = document.getElementById('gp-season-btn');
   const wanderBtn = document.getElementById('gp-wander-btn');
   const refreshBtn = document.getElementById('gp-refresh-btn');
+  const refreshLbl = document.getElementById('gp-refresh-lbl');
   const closeBtn = document.getElementById('gp-close-btn');
 
   const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1534,34 +1737,40 @@
     return Math.min(...vals);
   }
 
+  function L() {
+    return I18N[state.prefs.lang === 'zh' ? 'zh' : 'en'];
+  }
+
   function fmtCountdown(iso, unused) {
     if (!iso) return '';
     const ts = Date.parse(iso);
     if (!Number.isFinite(ts)) return '';
     const diff = ts - Date.now();
-    if (diff <= 0) return '即将刷新';
+    const tr = L();
+    if (diff <= 0) return tr.resetSoon;
     if (unused) {
       const h = Math.floor(diff / 3_600_000);
-      return h >= 24 ? '满额 · 待消耗' : '满额未消耗';
+      return h >= 24 ? tr.unusedIdle : tr.unusedFull;
     }
     const totalMin = Math.max(1, Math.round(diff / 60_000));
     const d = Math.floor(totalMin / 1440);
     const h = Math.floor((totalMin % 1440) / 60);
     const m = totalMin % 60;
-    if (d > 0) return `${d}d ${h}h 后刷新`;
-    if (h > 0) return `${h}h ${m}m 后刷新`;
-    return `${m}m 后刷新`;
+    if (d > 0) return tr.resetDH(d, h);
+    if (h > 0) return tr.resetHM(h, m);
+    return tr.resetM(m);
   }
 
   function fmtUpdated(ts) {
-    if (!ts) return '等待同步…';
+    const tr = L();
+    if (!ts) return tr.waitSync;
     const diff = Math.max(0, Math.round((Date.now() - ts) / 1000));
-    if (diff < 10) return '刚刚更新';
-    if (diff < 60) return `${diff}s 前更新`;
+    if (diff < 10) return tr.justNow;
+    if (diff < 60) return tr.secAgo(diff);
     const d = new Date(ts);
     const hh = String(d.getHours()).padStart(2, '0');
     const mm = String(d.getMinutes()).padStart(2, '0');
-    return `${hh}:${mm} 更新`;
+    return tr.updatedAt(`${hh}:${mm}`);
   }
 
   function escapeHtml(s) {
@@ -1569,24 +1778,25 @@
   }
 
   function pickQuote(q) {
-    if (!q || !q.ok) {
-      return '「呜...暂时没抓到额度星轨，点刷新再试试看喵~」';
-    }
+    const tr = L();
+    if (!q) return tr.qInit;
+    if (!q.ok) return tr.qErr;
     const min = getTightestPct(q);
-    if (min == null) return '「已连接上星轨，但当前没读到额度桶数据呢~」';
-    if (min >= 75) return '「哼哼~ 额度超充足！哈基米随时满血待命✦」';
-    if (min >= 40) return '「状态元气满满！继续一起敲代码鸭~♪」';
-    if (min >= 18) return '「唔…小鱼干快见底啦，稍微省着点用嘛~」';
-    return '「呜哇！要哈气了！快休息一下等额度刷新呀！」';
+    if (min == null) return tr.qEmpty;
+    if (min >= 75) return tr.qHigh;
+    if (min >= 40) return tr.qMid;
+    if (min >= 18) return tr.qLow;
+    return tr.qCrit;
   }
 
   function renderQuotaRow(label, win) {
+    const tr = L();
     if (!win || typeof win.remainingPct !== 'number') {
       return `
         <div class="gp-row">
           <div class="gp-row-top">
             <span class="gp-row-label">${escapeHtml(label)}</span>
-            <span class="gp-row-reset">暂无独立额度桶</span>
+            <span class="gp-row-reset">${escapeHtml(tr.noBucket)}</span>
           </div>
           <div class="gp-bar-track"><div class="gp-bar-fill" style="width:0%"></div></div>
         </div>
@@ -1595,7 +1805,7 @@
     const pct = Math.max(0, Math.min(100, win.remainingPct));
     const pctText = Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(1)}%`;
     const cls = pct < 15 ? 'is-low' : pct < 35 ? 'is-warn' : '';
-    const resetText = fmtCountdown(win.resetTime, win.unused) || (pct >= 99.9 ? '满额未使用' : '');
+    const resetText = fmtCountdown(win.resetTime, win.unused) || (pct >= 99.9 ? tr.unusedFull : '');
     return `
       <div class="gp-row">
         <div class="gp-row-top">
@@ -1612,20 +1822,44 @@
     `;
   }
 
+  function syncSettingsUI() {
+    const tr = L();
+    const isZh = state.prefs.lang === 'zh';
+    actor.title = tr.actorTitle;
+    hintEl.textContent = tr.hint;
+    bubble.setAttribute('aria-label', tr.dialogAria);
+    titleEl.textContent = tr.title;
+    settingsBtn.setAttribute('aria-label', tr.settingsAria);
+    settingsBtn.title = tr.settingsAria;
+    closeBtn.setAttribute('aria-label', tr.closeAria);
+    seasonBtn.title = tr.seasonTip;
+    setLangLbl.textContent = tr.langLabel;
+    setSeasonLbl.textContent = tr.seasonLabel;
+    ssAutoBtn.textContent = tr.seasonAuto;
+    ssOffBtn.textContent = tr.seasonOff;
+    refreshLbl.textContent = tr.refresh;
+    langSeg.querySelectorAll('button').forEach((b) => {
+      b.classList.toggle('on', b.dataset.lang === (isZh ? 'zh' : 'en'));
+    });
+    seasonSeg.querySelectorAll('button').forEach((b) => {
+      b.classList.toggle('on', b.dataset.season === state.prefs.season);
+    });
+  }
+
   function renderQuota() {
+    const tr = L();
+    const isZh = state.prefs.lang === 'zh';
+    syncSettingsUI();
     const q = state.quota;
     const sPref = state.prefs.season;
     const sActual = getActiveSeason();
     if (sPref === 'off') {
-      seasonBtn.textContent = '地板关';
-    } else if (sPref === 'auto') {
-      const m = SEASON_META[sActual] || SEASON_META.winter;
-      seasonBtn.textContent = `${m.icon} ${m.short}`;
+      seasonBtn.textContent = tr.floorOff;
     } else {
-      const m = SEASON_META[sPref] || SEASON_META.winter;
-      seasonBtn.textContent = `${m.icon} ${m.short}`;
+      const m = SEASON_META[sPref === 'auto' ? sActual : sPref] || SEASON_META.winter;
+      seasonBtn.textContent = `${m.icon} ${isZh ? m.short : m.shortEn}`;
     }
-    wanderBtn.textContent = state.prefs.wander ? '漫步中' : '已固定';
+    wanderBtn.textContent = state.prefs.wander ? tr.roaming : tr.pinned;
     refreshBtn.classList.toggle('gp-refreshing', state.refreshing);
 
     const minPct = getTightestPct(q);
@@ -1647,14 +1881,14 @@
     }
 
     quoteEl.textContent = pickQuote(q);
-    updatedEl.textContent = q ? fmtUpdated(q.updatedAt) : '等待同步…';
+    updatedEl.textContent = q ? fmtUpdated(q.updatedAt) : tr.waitSync;
 
     if (!q) {
-      bodyEl.innerHTML = `<div class="gp-empty">正在读取五小时额度与周额度…</div>`;
+      bodyEl.innerHTML = `<div class="gp-empty">${escapeHtml(tr.loadingQuota)}</div>`;
       return;
     }
     if (!q.ok || !Array.isArray(q.pools) || !q.pools.length) {
-      bodyEl.innerHTML = `<div class="gp-empty">${escapeHtml(q.error || '暂未获取到额度数据')}</div>`;
+      bodyEl.innerHTML = `<div class="gp-empty">${escapeHtml((!isZh && q.error && /[\u4e00-\u9fa5]/.test(q.error)) ? tr.noData : (q.error || tr.noData))}</div>`;
       return;
     }
 
@@ -1667,8 +1901,8 @@
             <div class="gp-pool-head">
               <span class="gp-pool-tag"><span class="${dotCls}"></span>${escapeHtml(p.label)}</span>
             </div>
-            ${renderQuotaRow('五小时额度', p.fiveHour)}
-            ${renderQuotaRow('周额度', p.weekly)}
+            ${renderQuotaRow(tr.fiveHour, p.fiveHour)}
+            ${renderQuotaRow(tr.weekly, p.weekly)}
           </div>
         `;
       })
@@ -2147,7 +2381,7 @@
     savePrefs(state.prefs);
     renderQuota();
     triggerHappy(900);
-    spawnParticle(state.prefs.wander ? '漫步' : '固定', actor.getBoundingClientRect().left + PET_W / 2 - 10, actor.getBoundingClientRect().top - 8, '#7c3aed', {
+    spawnParticle(state.prefs.wander ? L().roam : L().pin, actor.getBoundingClientRect().left + PET_W / 2 - 10, actor.getBoundingClientRect().top - 8, '#7c3aed', {
       dx: 0,
       dy: -22,
       size: 11,
@@ -2218,6 +2452,42 @@
     }
   };
 
+  const onToggleSettings = (e) => {
+    e.stopPropagation();
+    const isOpen = settingsPanel.classList.toggle('is-open');
+    settingsBtn.classList.toggle('is-active', isOpen);
+    requestAnimationFrame(positionBubble);
+  };
+
+  const onSelectLang = (e) => {
+    const btn = e.target.closest('button[data-lang]');
+    if (!btn) return;
+    e.stopPropagation();
+    state.prefs.lang = btn.dataset.lang === 'zh' ? 'zh' : 'en';
+    savePrefs(state.prefs);
+    renderQuota();
+    requestAnimationFrame(positionBubble);
+  };
+
+  const onSelectSeason = (e) => {
+    const btn = e.target.closest('button[data-season]');
+    if (!btn) return;
+    e.stopPropagation();
+    const next = btn.dataset.season;
+    if (!SEASON_ORDER.includes(next)) return;
+    state.prefs.season = next;
+    savePrefs(state.prefs);
+    lastFloorKey = '';
+    lastFrameKey = '';
+    purgeSeasonParticles();
+    nextSeasonDropAt = Date.now() + 200;
+    renderQuota();
+    if (state.boxRect) {
+      const sNow = getActiveSeason();
+      if (sNow) spawnInboxParticle(state.boxRect, sNow, detectDarkMode());
+    }
+  };
+
   actor.addEventListener('pointerdown', onPointerDown);
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerUp);
@@ -2225,12 +2495,22 @@
   actor.addEventListener('mouseenter', onMouseEnter);
   document.addEventListener('click', onDocClick, true);
   window.addEventListener('keydown', onKeyDown, true);
+  settingsBtn.addEventListener('click', onToggleSettings);
+  langSeg.addEventListener('click', onSelectLang);
+  seasonSeg.addEventListener('click', onSelectSeason);
   closeBtn.addEventListener('click', onClose);
   refreshBtn.addEventListener('click', onRefresh);
   wanderBtn.addEventListener('click', onToggleWander);
   seasonBtn.addEventListener('click', onCycleSeason);
 
   window.__geminiPetHash = PET_HASH;
+  window.__geminiPetSetLang = (l) => {
+    if (l !== 'en' && l !== 'zh') return;
+    state.prefs.lang = l;
+    savePrefs(state.prefs);
+    renderQuota();
+    if (state.bubbleOpen) requestAnimationFrame(positionBubble);
+  };
   window.__geminiPetSetSeason = (s) => {
     if (!SEASON_ORDER.includes(s)) return;
     state.prefs.season = s;
@@ -2273,6 +2553,9 @@
     actor.removeEventListener('mouseenter', onMouseEnter);
     document.removeEventListener('click', onDocClick, true);
     window.removeEventListener('keydown', onKeyDown, true);
+    settingsBtn.removeEventListener('click', onToggleSettings);
+    langSeg.removeEventListener('click', onSelectLang);
+    seasonSeg.removeEventListener('click', onSelectSeason);
     closeBtn.removeEventListener('click', onClose);
     refreshBtn.removeEventListener('click', onRefresh);
     wanderBtn.removeEventListener('click', onToggleWander);
@@ -2283,6 +2566,7 @@
     delete window.__geminiPetSetQuota;
     delete window.__geminiPetSetPose;
     delete window.__geminiPetSetSeason;
+    delete window.__geminiPetSetLang;
     delete window.__geminiPetHash;
   };
 
