@@ -2,6 +2,27 @@
 
 All notable changes to `gemini-pet` are documented in this file.
 
+## [1.4.0] - 2026-12-21
+
+### Added
+- **4-Tab Panel (`✦ Quota` | `📝 Daily` | `♥ Lv.x` | `⚙ Set`)**: Moved daily charts and memos onto a dedicated **Daily** tab so the **Quota** tab stays ultra-minimal and instant to scan.
+- **7-Day Quota Burn Chart & Reset Bell**: Aggregates daily quota consumption locally into a 7-bar chart on the **Daily** tab; adds a one-shot **`🔔 Remind on reset`** bell on quota cards below `85%` (chimes & notifies when back to `>=95%`).
+- **Today's Recap (4-Cell Daily Stats)**: Tracks daily `Sent`, `Done`, `Focus` minutes, and `Fed` counts on the **Daily** tab (`localStorage['__gemini_pet_stats_v1']`).
+- **Quick Memo (Max 3 Notes)**: Compact persistent checklist on the **Daily** tab; checking off a note triggers a happy bounce, sparkles, and `+2` bond XP.
+- **Collapsible Quota Pools**: Click any pool card header to collapse/expand (`prefs.collapsedPools`), displaying a sleek single-line summary (e.g. `● Claude / GPT ▸ 100% / 7%`).
+- **15-Second "Catch Stars" Mini-Game**: Launched from the right-click **Play** menu; 10 golden stars fall across the composer as mouse movement steers Gemini-chan to catch them (tracks high score, awards bond XP, press `Esc` to exit).
+- **Festival-Specific Particles & Outfit Accent Tints**: Outfit-matched sparkle bursts (`santa` snow/bells, `cny` lanterns/ingots, `moon` moons/osmanthus, `witch` bats/pumpkins) plus subtle panel accent borders.
+- **Anniversary & Birthday Celebrations**: Optional `MM-DD` Birthday input (with inline validation) plus automatic once-per-day wishes on `7 / 30 / 100 / 365`-day milestones and major festivals.
+- **Custom External Skin Packs (`docs/CUSTOM_SKIN_PACKS.md`)**: `main.mjs` dynamically scans `sidecars/gemini-pet/packs/*.json` on startup, normalizes unprefixed frame keys, supports optional `name`/`nameZh`/`icon`/`autoDates` metadata, and persists custom outfit IDs across restarts.
+- **First-Run 3-Step Tour & Replay**: Gentle skippable speech-bubble onboarding for new users, replayable anytime via the **Guide** link in Settings.
+- **Silent GitHub Update Check**: Opt-out toggle (`Updates`) checking Releases once every 24h; displays only a tiny dot on the **Settings** tab and a link banner inside when a newer version is published.
+- **Model-Switch Ambient Color Temperature**: Softly shifts composer & panel border glow between starlight lilac (`gemini`) and crisp azure (`3p` Claude/GPT).
+- **6-Panel Showcase Image**: Added `docs/v1.4-showcase.png` illustrating Light 4-tab views, Dark Mode, and the grouped right-click menu.
+
+### Fixed
+- **Dark-Mode Contrast Audit**: Fixed host stylesheet overrides so `#gemini-pet-bubble` background, active tab pills, footer buttons, and segmented active toggles remain crisp and high-contrast in dark mode, matching `.gp-open` specificity cleanly.
+- **Input Field Contrast & Validation**: Enforced crisp pure-white (light) / deep-indigo (dark) backgrounds on Quick Memo and Birthday inputs, plus subtle coral error borders for invalid `MM-DD` entries.
+
 ## [1.3.0] - 2026-12-21
 
 ### Added
