@@ -2,6 +2,22 @@
 
 All notable changes to `gemini-pet` are documented in this file.
 
+## [1.5.0] - 2026-12-21
+
+### Added
+- **Polaroid Share Card Export (`📷 Card` / `📷 晒图`)**: Pure Canvas 2D export (`540×720` PNG) inside the **Bond** tab featuring your current outfit sprite, `Lv.x`, companion days, streak, badge count, today's recap, and daily fortune.
+- **Optional Live Weather Integration (`open-meteo`, default `Off`)**: Free, no-API-key weather lookup in **Settings → Appearance** with city input, bilingual WMO condition labels (e.g. `☀ 晴 15°` / `🌧 Rain 12°` / `❄ Snow -1°` with full tooltip), instant loading (`…`) and error (`未找到` / `离线`) pills, **Enter-to-query** (auto-enables toggle), **Chinese city name support** (`language=zh` + `市/省/区/县` suffix fallback), rain streaks/ripples, clear sparkles, cloudy motes, and automatic winter snow when `Season = Auto`.
+- **Typing Flow Note Rhythm**: Sustained typing (`>=12` composer inputs in `10s`) emits floating colorful `♪`/`♫` musical notes above Gemini-chan.
+- **Draggable Bouncing Purple Yarn Ball**: Launched from the right-click **Play** menu (`Toss yarn ball` / `丢毛线球`); features 2D gravity, wall/floor bounce damping, mouse throw velocity, pet auto-kick interaction, 45s TTL, and `Esc` cleanup.
+- **Subtle Cursor Lean / Gaze**: Gentle `±4.2°` lean toward the mouse cursor within `340px` during normal seated idle (honoring `prefers-reduced-motion`).
+- **Meeting / Demo Quiet Mode**: Toggle in both the right-click **Quick** menu and **Settings → Companion**; silences chimes, SFX, non-critical toasts, idle random actions, and wandering.
+- **Independent Behavior Style (`Lively` / `Still`)**: Toggle in **Settings → Appearance** to keep Gemini-chan serene and seated with micro-blinks only.
+
+### Fixed
+- **Sidecar `PET_HASH` Sync**: `main.mjs` now extracts the embedded `PET_HASH` from `pet_ui.js` instead of re-hashing the outer file string, preventing redundant 703 KB script pushes every 3 seconds.
+- **Weather HTTP Diagnostics & Cache Polish**: Increased Open-Meteo timeout to `8000ms`, logged HTTP/network errors clearly in `sidecar.log`, pushed cached `lastWeatherInfo` inside `ensureInjected()`, and allowed `window.__geminiPetSetWeather(null)` to clear cleanly.
+- **Zero-Scroll Settings Fit & Light/Dark Polish**: Tuned `.gp-settings-panel` (`max-height: 528px`) and group padding so all new rows fit cleanly without scrolling (`507 === 507`), tightened the city input (`56px`) with `white-space: nowrap` on the weather pill, boosted light-theme rain streak visibility, and widened the Bond header `📷 Card` gap.
+
 ## [1.4.0] - 2026-12-21
 
 ### Added

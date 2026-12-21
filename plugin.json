@@ -2,8 +2,8 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "gemini-pet",
   "displayName": "Gemini-chan Pet",
-  "version": "1.4.0",
-  "description": "Animated Q-version Gemini-chan (哈基米猫娘) desktop pet for Antigravity — 105 lazy-loaded frames across 5 outfits (+ custom skin packs), 4-tab Quota/Daily/Bond/Settings panel, 7-day burn chart, quick memos, 15s Star Catch mini-game, collapsible pools, dark-mode polish & 4-season composer themes.",
+  "version": "1.5.0",
+  "description": "Animated Q-version Gemini-chan (哈基米猫娘) desktop pet for Antigravity — 105 lazy-loaded frames across 5 outfits (+ custom skin packs), 4-tab Quota/Daily/Bond/Settings panel, Polaroid share card export, optional live Open-Meteo weather (with Chinese city lookup), interactive yarn ball, typing flow notes, cursor lean, quiet mode, Lively/Still style & 4-season themes.",
   "license": "MIT",
   "logo": "assets/logo.png",
   "author": {

@@ -31,14 +31,16 @@ A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-
 ### 3. Companion Polish, Mini-Game & Custom Skin Packs
 
 - **Bond Tab (`♥ Lv.x`)**: Hero progress card (companion days, daily streak, XP bar), **Lv.3 Rainbow Trail**, **Lv.5 Secret Lines**, 8 achievements with `✓` badges, and **Daily Fortune** (shown inside her unified speech bubble with a dynamic pointer tail).
-- **Interactive Treats, Toys & 15s Mini-Game**: Feed **Antigravity icon candy**, toss a **golden star** to chase, play **Catch stars (15s)** from the right-click menu, click seasonal props, enjoy **headpat combos** (6+ = shy dodge!), and get outfit-matched particles & birthday/anniversary wishes.
+- **Interactive Treats, Toys & 15s Mini-Game**: Feed **Antigravity icon candy**, toss a **golden star** to chase or a **draggable bouncing purple yarn ball** (`Esc` to clear), play **Catch stars (15s)** from the right-click menu, click seasonal props, enjoy **headpat combos** (6+ = shy dodge!), **typing flow notes** (`♪`/`♫`), subtle **cursor lean**, and outfit-matched particles & birthday/anniversary wishes.
+- **Polaroid Share Card (`📷 Card`)**: Export a `540×720` PNG snapshot of your current outfit, Bond level, streak, achievements, today's recap, and daily fortune right from the **Bond** tab.
+- **Optional Live Weather (`open-meteo`, default `Off`)**: Free, no-API-key city weather lookup with bilingual condition labels (`☀ Clear 15°` / `🌧 Rain 12°` / `❄ Snow -1°`), Chinese city name support, Enter-to-query, loading/error pills, rain streaks/ripples, and auto snow in `Season = Auto`.
 - **Custom Skin Packs**: Dynamically scans `sidecars/gemini-pet/packs/*.json` with optional `name`/`nameZh`/`icon`/`autoDates`. See [Custom Skin Packs Guide](docs/CUSTOM_SKIN_PACKS.md).
 - **Atmosphere & Idle Care**: Seasonal walking **footprints**, subtle `dawn`/`dusk`/`night` glow, and 5-minute idle auto-sleep with stretch wake-up greeting.
 
 ### 4. Grouped Settings, Light/Dark Polish & Bilingual UI (`EN | 中文`)
 
 - Defaults to **English**; switch live between **EN** and **中文** inside **Settings** (`localStorage['gemini-pet:lang']`).
-- Zero-scroll grouped cards: **Appearance** (Season, Outfit, Size `S/M/L`, Idle Dim), **Companion** (Focus `Off/25m/45m/60m`, Alerts, Quota Aura, Birthday `MM-DD`), and **Audio & Language** (Language, Chime, Mini SFX, Silent GitHub Update Check), plus a skippable **Guide** replay link.
+- Zero-scroll grouped cards: **Appearance** (Season, Outfit, Size `S/M/L`, Idle Dim, Style `Lively/Still`, Weather), **Companion** (Focus `Off/25m/45m/60m`, Alerts, Quota Aura, Birthday `MM-DD`, Quiet mode), and **Audio & Language** (Language, Chime, Mini SFX, Silent GitHub Update Check), plus a skippable **Guide** replay link.
 
 ![Autumn leaves theme preview](docs/autumn-leaves.png)
 
@@ -63,7 +65,7 @@ A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-
 
 ### Option 1: Download Release Archive
 
-1. Download `gemini-pet-1.4.0.zip` from [Releases](https://github.com/richuff/gemini-pet/releases).
+1. Download `gemini-pet-1.5.0.zip` from [Releases](https://github.com/richuff/gemini-pet/releases).
 2. Extract it into your plugins directory (Windows: `%USERPROFILE%\.gemini\config\plugins\gemini-pet`; macOS/Linux: `~/.gemini/config/plugins/gemini-pet`).
 3. Enable the plugin:
    ```bash
@@ -85,7 +87,7 @@ powershell -ExecutionPolicy Bypass -File scripts/package-release.ps1
 
 ```text
 gemini-pet/
-├── plugin.json                        # Antigravity plugin manifest (v1.4.0)
+├── plugin.json                        # Antigravity plugin manifest (v1.5.0)
 ├── assets/
 │   ├── logo.png                       # Plugin icon
 │   ├── sprites.json                   # Full 105-frame WebP atlas
