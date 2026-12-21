@@ -18,8 +18,8 @@ def is_bg_green(r, g, b, bg_rgb, strict=True):
     dist_sq = dr * dr + dg * dg + db * db
     green_dom = g - max(r, b)
     if strict:
-        # Strong chroma green (safe even inside enclosed gaps like legs/sleeves/hair loops)
-        return (green_dom > 55 and g > 135) or (dist_sq < 65 * 65 and green_dom > 25)
+        # Strong chroma green (safe even inside enclosed gaps; keep soft greens like official Antigravity logo intact)
+        return (green_dom > 135 and g > 195) or (dist_sq < 60 * 60 and green_dom > 95)
     # Flood-fill from outer border: allow slightly softer anti-aliased bg edges
     return dist_sq < 95 * 95 and green_dom > 20
 
