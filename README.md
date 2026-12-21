@@ -31,7 +31,8 @@ A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-
 ### 3. Companion Polish, Mini-Game & Custom Skin Packs
 
 - **Bond Tab (`♥ Lv.x`)**: Hero progress card (companion days, daily streak, XP bar), **Lv.3 Rainbow Trail**, **Lv.5 Secret Lines**, 8 achievements with `✓` badges, and **Daily Fortune** (shown inside her unified speech bubble with a dynamic pointer tail).
-- **Draggable Interactive Seasonal Props & Proximity Care**: Hand-drawn SVG **Winter campfire** (layered flames, pebbles, wood rings, feathered snow melt & warm glow), **Spring pastel kite** (tethered to a peg & sakura), **Summer 3D origami pinwheel**, and **Autumn maple/ginkgo leaf pile**. Drag horizontally along the composer rim (`prefs.toyPct`), click to walk over and trigger the matching custom sprite, or watch Gemini-chan passively warm her hands by the fire (auto-suppressing `shiver`!).
+- **Draggable Interactive Seasonal Props & Easter Eggs**: Hand-drawn SVG **Winter campfire**, **Spring pastel kite**, **Summer 3D origami pinwheel**, and **Autumn maple/ginkgo leaf pile**. Drag horizontally along the composer rim (`prefs.toyPct`), watch Gemini-chan passively warm her hands when seated on the right of the fire (auto-suppressing `shiver`), and drag the prop close to the right-hand snowman/lantern/jar/tea cup for hidden **Toy × Prop easter eggs** (+1 XP)!
+- **Mini Pill Mode (`◱`) & Optional Spark Trail**: Collapse into a sleek corner badge (`[avatar] Lv.x · xx%`) from the header or right-click menu; enable **`Spark trail`** in Settings (default `Off`) for subtle seasonal hover & send sparkles.
 - **Personas, `quotes.json`, Web Audio Ambience & Sky Vignette**: 4 built-in personas (`Default / Tsun / Sweet / Snarky`) with JSON import/export, zero-asset ambient sounds (`Off / Auto / Rain / Hearth / Purr`), time-of-day sky corner vignette (with shooting stars on clear nights), independent **Care reminder** (`Off / 45m / 60m` with clickable `Done!`), and inline **`▸ Notes`** release highlights.
 - **Interactive Treats, Toys & 15s Mini-Game**: Feed **Antigravity icon candy**, toss a **golden star** to chase or a **draggable bouncing purple yarn ball** (`Esc` to clear), play **Catch stars (15s)** from the right-click menu, click seasonal props, enjoy **headpat combos** (6+ = shy dodge!), **typing flow notes** (`♪`/`♫`), subtle **cursor lean**, and outfit-matched particles & birthday/anniversary wishes.
 - **Polaroid Share Card (`📷 Card`)**: Export a `540×720` PNG snapshot of your current outfit, Bond level, streak, achievements, today's recap, and daily fortune right from the **Bond** tab.
@@ -67,7 +68,7 @@ A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-
 
 ### Option 1: Download Release Archive
 
-1. Download `gemini-pet-1.6.0.zip` from [Releases](https://github.com/richuff/gemini-pet/releases).
+1. Download `gemini-pet-1.7.0.zip` from [Releases](https://github.com/richuff/gemini-pet/releases).
 2. Extract it into your plugins directory (Windows: `%USERPROFILE%\.gemini\config\plugins\gemini-pet`; macOS/Linux: `~/.gemini/config/plugins/gemini-pet`).
 3. Enable the plugin:
    ```bash
@@ -89,7 +90,7 @@ powershell -ExecutionPolicy Bypass -File scripts/package-release.ps1
 
 ```text
 gemini-pet/
-├── plugin.json                        # Antigravity plugin manifest (v1.6.0)
+├── plugin.json                        # Antigravity plugin manifest (v1.7.0)
 ├── assets/
 │   ├── logo.png                       # Plugin icon
 │   ├── sprites.json                   # Full 125-frame WebP atlas

@@ -2,6 +2,22 @@
 
 All notable changes to `gemini-pet` are documented in this file.
 
+## [1.7.0] - 2026-12-21
+
+### Added
+- **One-Click Mini Pill Mode (`◱` / Right-Click `Mini mode`)**: Folds Gemini-chan, seasonal floor, and props into a sleek translucent corner badge (`[avatar] Lv.x · 9%`) at the top-right of the composer; click anytime to smoothly expand back (`prefs.miniMode`).
+- **Toy × Prop Interaction Easter Eggs**: Drag the left interactive prop close to the right seasonal prop (`<96px`, `16s` cooldown, `+1` bond XP):
+  - **Winter**: Campfire near Snowman → snowman trembles/melts with steam (`gp-prop-melt`) and **`“Whoa! Not too close—I’m melting! 💦”`**
+  - **Spring**: Kite near Sakura Lantern → lantern sways & bursts pink sakura petals
+  - **Summer**: Pinwheel near Firefly Jar → bursts mint-gold fireflies across the composer
+  - **Autumn**: Leaf pile near Tea Cup → warm steam & swirling maple leaves
+- **Optional Composer Spark Trail (`Settings → Appearance → Spark trail`, default `Off`)**: Delicate seasonal trail particles while hovering across the composer (`<=14` cap, `65ms` throttle) plus a 6-spark burst across the top edge when sending a message.
+
+### Fixed
+- **Backwards Campfire / Kite Pose on All Auto-Triggers**: Enforced `state.pct >= state.toyPct - 0.01` across all entry points (click, idle proximity roll, and shiver exit) so left-facing `toy_campfire` / `toy_kite` frames never play with the prop behind Gemini-chan's back (gracefully falls back to cozy `sit_happy` without mirroring heterochromia eyes).
+- **Soft Feathered Dawn / Dusk Sky Glow**: Replaced the flat hard-edged pink oval/circle dusk sun with smooth `<radialGradient>` halos (`#gp-sky-halo` / `#gp-sky-sun`) nudged `10px` higher (`rect.top - 78`).
+- **Snug Low-Quota Badge Anchor**: Tucked `#gemini-pet-badge` further inward (`right: 16px; top: 8px`) right beside Gemini-chan's ear/hairpin.
+
 ## [1.6.0] - 2026-12-21
 
 ### Added
