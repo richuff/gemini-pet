@@ -16,10 +16,54 @@
   const STORAGE_KEY = '__gemini_pet_prefs_v1';
   const BOND_STORAGE_KEY = '__gemini_pet_bond_v1';
   const QHIST_STORAGE_KEY = '__gemini_pet_qhist_v1';
+  const MEMO_STORAGE_KEY = '__gemini_pet_memo_v1';
+  const STATS_STORAGE_KEY = '__gemini_pet_stats_v1';
+  const loadTodayStats = () => {
+    const today = localDateStr();
+    try {
+      const raw = localStorage.getItem(STATS_STORAGE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && p.day === today) {
+          return { day: today, sent: Number(p.sent) || 0, done: Number(p.done) || 0, focusMin: Number(p.focusMin) || 0, fed: Number(p.fed) || 0 };
+        }
+      }
+    } catch (_) {}
+    return { day: today, sent: 0, done: 0, focusMin: 0, fed: 0 };
+  };
+  const saveTodayStats = (s) => {
+    try { localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(s)); } catch (_) {}
+  };
   const LANG_STORAGE_KEY = 'gemini-pet:lang';
   const SEASON_ORDER = ['auto', 'spring', 'summer', 'autumn', 'winter', 'off'];
   const OUTFIT_ORDER = ['auto', 'default', 'santa', 'cny', 'moon', 'witch'];
   const OUTFIT_ICONS = { default: '✦', santa: '🎄', cny: '🏮', moon: '🌕', witch: '🎃' };
+  const OUTFIT_PARTICLES = {
+    santa: { glyphs: ['❄', '🔔', '✦', '⋆'], colors: ['#fef08a', '#f87171', '#e0f2fe', '#ffffff'] },
+    cny: { glyphs: ['🏮', '✦', '💰', '⋆'], colors: ['#facc15', '#ef4444', '#fb923c', '#fde047'] },
+    moon: { glyphs: ['🌕', '✦', '🌼', '⋆'], colors: ['#fef08a', '#e9d5ff', '#fcd34d', '#ffffff'] },
+    witch: { glyphs: ['🦇', '🎃', '✦', '⋆'], colors: ['#a855f7', '#fb923c', '#c084fc', '#fde047'] },
+  };
+  const CUSTOM_PACK_META = {}; // populated dynamically by sidecar __geminiPetSetPackManifest
+  const loadMemos = () => {
+    try {
+      const raw = localStorage.getItem(MEMO_STORAGE_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          return arr.filter((x) => x && typeof x.text === 'string').slice(0, 3).map((x) => ({
+            id: String(x.id || Date.now()),
+            text: x.text.slice(0, 48),
+            done: Boolean(x.done),
+          }));
+        }
+      }
+    } catch (_) {}
+    return [];
+  };
+  const saveMemos = (arr) => {
+    try { localStorage.setItem(MEMO_STORAGE_KEY, JSON.stringify(arr.slice(0, 3))); } catch (_) {}
+  };
   const POMO_ORDER = [0, 25, 45, 60];
   const SCALE_OPTIONS = [0.85, 1, 1.18];
   const IDLE_SLEEP_MS = 300_000;
@@ -53,6 +97,17 @@
       const arr = Array.isArray(hist[p.id]) ? hist[p.id].filter((x) => x && x.t >= cutoff && typeof x.p === 'number') : [];
       const last = arr[arr.length - 1];
       if (!last || now - last.t >= 180_000 || Math.abs(last.p - pct) >= 0.4) {
+        if (last && pct < last.p) {
+          const drop = Math.round((last.p - pct) * 10) / 10;
+          if (drop >= 0.2) {
+            const dk = localDateStr();
+            if (!hist._daily || typeof hist._daily !== 'object') hist._daily = {};
+            hist._daily[dk] = Math.round(((hist._daily[dk] || 0) + drop) * 10) / 10;
+            // keep only last 14 days
+            const keys = Object.keys(hist._daily).sort();
+            while (keys.length > 14) delete hist._daily[keys.shift()];
+          }
+        }
         arr.push({ t: now, p: Math.round(pct * 10) / 10 });
         if (arr.length > 120) arr.splice(0, arr.length - 120);
         hist[p.id] = arr;
@@ -60,6 +115,27 @@
       }
     });
     if (changed) saveQHist(hist);
+  };
+  const buildDailyBarHtml = (hist, isZh) => {
+    const daily = (hist && hist._daily && typeof hist._daily === 'object') ? hist._daily : {};
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(Date.now() - i * 86_400_000);
+      const key = localDateStr(d);
+      days.push({
+        key,
+        lbl: isZh ? ['日', '一', '二', '三', '四', '五', '六'][d.getDay()] : ['S', 'M', 'T', 'W', 'T', 'F', 'S'][d.getDay()],
+        val: Math.round((Number(daily[key]) || 0) * 10) / 10,
+      });
+    }
+    const maxVal = Math.max(10, ...days.map((d) => d.val));
+    const total = Math.round(days.reduce((s, d) => s + d.val, 0) * 10) / 10;
+    const bars = days.map((d, idx) => {
+      const h = d.val > 0 ? Math.max(12, Math.round((d.val / maxVal) * 100)) : 6;
+      const isToday = idx === 6;
+      return `<div class="gp-dbar-col${isToday ? ' is-today' : ''}" title="${d.key}: ${d.val}%"><div class="gp-dbar-fill" style="height:${h}%"></div><span class="gp-dbar-lbl">${d.lbl}</span></div>`;
+    }).join('');
+    return `<div class="gp-daily-card"><div class="gp-daily-head"><span>${isZh ? '7 日消耗趋势' : '7-Day Burn'}</span><span class="gp-daily-sum">${total > 0 ? `-${total}%` : (isZh ? '采集中' : 'Tracking')}</span></div><div class="gp-dbar-row">${bars}</div></div>`;
   };
   const buildSparklineSvg = (points, is3p) => {
     const w = 78;
@@ -288,8 +364,9 @@
       toastGenErr: 'Oops, hit a snag—let’s try again~',
       toastFocusDone: (m) => `Focus ${m}m complete! Stretch & sip water~`,
       tabQuota: 'Quota',
+      tabNotes: 'Daily',
       tabBond: (lv) => `Lv.${lv}`,
-      tabSettings: 'Settings',
+      tabSettings: 'Set',
       grpAppearance: 'Appearance',
       grpCompanion: 'Companion',
       grpSystem: 'Audio & Language',
@@ -300,6 +377,36 @@
       trendSteady: 'Steady',
       bondDayBadge: (d) => `Day ${d}`,
       pomoOffAria: 'Turn off timer',
+      memoTitle: 'Quick Memo',
+      memoPlaceholder: 'Add a short note…',
+      memoAdd: 'Add',
+      memoDoneToast: 'Note checked off! Nice work! +2 XP',
+      bellOff: 'Remind on reset',
+      bellOn: 'Bell armed',
+      birthdayLabel: 'Birthday',
+      updatesLabel: 'Updates',
+      replayTour: 'Guide',
+      updateAvail: (v) => `↑ v${v} available`,
+      toastResetBell: 'Your quota is full again! Let’s roll~ ✦',
+      toastBirthday: 'Happy Birthday!! Wishing you zero bugs & sweet cake! 🎂✦',
+      toastAnniv: (d) => `Happy ${d}-day anniversary together! ♥✦`,
+      toastFestXmas: 'Merry Christmas! Snow & warm starlight~ 🎄❄',
+      toastFestNY: 'Happy New Year! May every build stay green! 🎆✦',
+      toastFestWitch: 'Happy Halloween! Trick or Antigravity candy~ 🎃🍬',
+      tourSkip: 'Skip',
+      tourSteps: [
+        'Click me for 5h / weekly quota & focus timer ✦ (1/3)',
+        'Drag me anywhere to lift & bounce! (2/3)',
+        'Right-click for treats, stars, fortune & outfits~ (3/3)',
+      ],
+      statsTitle: 'Today’s Recap',
+      statSent: 'Sent',
+      statDone: 'Done',
+      statFocus: 'Focus',
+      statFed: 'Fed',
+      menuStarGame: 'Catch stars (15s)',
+      gameHud: (sc, best, sec) => `⭐ ${sc}/10 · ${sec}s${best ? ` (Best ${best})` : ''}`,
+      gameOver: (sc, best, xp) => `Star Catch: ${sc}/10! Best ${best} (+${xp} XP) ✦`,
     },
     zh: {
       actorTitle: '单击查看周额度/五小时额度 · 拖拽提起 · 双击切换漫步/固定',
@@ -415,6 +522,7 @@
       toastGenErr: '唔…卡住啦，再试一次吧~',
       toastFocusDone: (m) => `专注 ${m} 分钟完成！起来伸个懒腰喝口水~`,
       tabQuota: '额度',
+      tabNotes: '日常',
       tabBond: (lv) => `Lv.${lv}`,
       tabSettings: '设置',
       grpAppearance: '外观与装扮',
@@ -427,6 +535,36 @@
       trendSteady: '消耗平稳',
       bondDayBadge: (d) => `第 ${d} 天`,
       pomoOffAria: '关闭专注计时',
+      memoTitle: '迷你便签',
+      memoPlaceholder: '记一句待办…',
+      memoAdd: '添加',
+      memoDoneToast: '完成一条便签！好耶 +2 经验',
+      bellOff: '满血提醒',
+      bellOn: '已设提醒',
+      birthdayLabel: '我的生日',
+      updatesLabel: '检查更新',
+      replayTour: '引导',
+      updateAvail: (v) => `↑ 发现新版本 v${v}`,
+      toastResetBell: '额度满血重置啦！回来继续冲鸭 ✦',
+      toastBirthday: '生日快乐！！祝你全年零 Bug，天天开心！🎂✦',
+      toastAnniv: (d) => `相伴第 ${d} 天纪念日快乐呀！♥✦`,
+      toastFestXmas: '圣诞快乐！雪花和星光都送给你~ 🎄❄',
+      toastFestNY: '新年快乐！祝每一次构建都一路绿灯！🎆✦',
+      toastFestWitch: '万圣节快乐！不给 Antigravity 糖就捣蛋~ 🎃🍬',
+      tourSkip: '跳过',
+      tourSteps: [
+        '点我看 5h / 周额度与专注番茄 ✦ (1/3)',
+        '按住拖动可以把我提起来晃哦！(2/3)',
+        '右键可投喂、丢金星、抽运势与换装~(3/3)',
+      ],
+      statsTitle: '今日战绩',
+      statSent: '发消息',
+      statDone: '已完成',
+      statFocus: '专注分',
+      statFed: '投喂',
+      menuStarGame: '接星星 (15s)',
+      gameHud: (sc, best, sec) => `⭐ ${sc}/10 · ${sec}s${best ? `（最高 ${best}）` : ''}`,
+      gameOver: (sc, best, xp) => `接星星得分 ${sc}/10！最高 ${best}（+${xp} 经验）✦`,
     },
   };
   const detectSeason = () => {
@@ -455,16 +593,23 @@
           sound: Boolean(p.sound),
           alerts: typeof p.alerts === 'boolean' ? p.alerts : true,
           pomo: POMO_ORDER.includes(p.pomo) ? p.pomo : 0,
-          outfit: OUTFIT_ORDER.includes(p.outfit) ? p.outfit : 'auto',
+          outfit: (OUTFIT_ORDER.includes(p.outfit) || (typeof p.outfit === 'string' && /^[a-z0-9_-]{1,24}$/.test(p.outfit))) ? p.outfit : 'auto',
           aura: typeof p.aura === 'boolean' ? p.aura : true,
           hideUntil: typeof p.hideUntil === 'number' ? p.hideUntil : 0,
           scale: SCALE_OPTIONS.includes(p.scale) ? p.scale : 1,
           dimIdle: Boolean(p.dimIdle),
           sfx: Boolean(p.sfx),
+          resetBell: Boolean(p.resetBell),
+          birthday: typeof p.birthday === 'string' && /^\d{2}-\d{2}$/.test(p.birthday) ? p.birthday : '',
+          onboarded: typeof p.onboarded === 'boolean' ? p.onboarded : true,
+          checkUpdates: typeof p.checkUpdates === 'boolean' ? p.checkUpdates : true,
+          collapsedPools: Array.isArray(p.collapsedPools) ? p.collapsedPools.filter((x) => typeof x === 'string') : [],
         };
       }
     } catch (_) {}
-    return { pct: 0.86, wander: true, season: 'auto', lang: savedLang || 'en', sound: false, alerts: true, pomo: 0, outfit: 'auto', aura: true, hideUntil: 0, scale: 1, dimIdle: false, sfx: false };
+    let hasBondHistory = false;
+    try { hasBondHistory = Boolean(localStorage.getItem(BOND_STORAGE_KEY)); } catch (_) {}
+    return { pct: 0.86, wander: true, season: 'auto', lang: savedLang || 'en', sound: false, alerts: true, pomo: 0, outfit: 'auto', aura: true, hideUntil: 0, scale: 1, dimIdle: false, sfx: false, resetBell: false, birthday: '', onboarded: hasBondHistory, checkUpdates: true, collapsedPools: [] };
   };
   const loadBond = () => {
     const today = localDateStr();
@@ -493,11 +638,13 @@
           lastActiveDay: today,
           nightSeen: Boolean(p.nightSeen) || isNightNow,
           outfitsSeen: Array.isArray(p.outfitsSeen) ? p.outfitsSeen.filter((x) => typeof x === 'string') : [],
+          lastCelebratedKey: typeof p.lastCelebratedKey === 'string' ? p.lastCelebratedKey : '',
+          starGameBest: typeof p.starGameBest === 'number' ? p.starGameBest : 0,
         };
       }
     } catch (_) {}
     if (!b) {
-      b = { firstDay: today, xp: 0, pats: 0, feeds: 0, checks: 0, stars: 0, fortunes: 0, fortuneDay: '', streak: 1, lastActiveDay: today, nightSeen: isNightNow, outfitsSeen: [] };
+      b = { firstDay: today, xp: 0, pats: 0, feeds: 0, checks: 0, stars: 0, fortunes: 0, fortuneDay: '', streak: 1, lastActiveDay: today, nightSeen: isNightNow, outfitsSeen: [], lastCelebratedKey: '', starGameBest: 0 };
     }
     try { localStorage.setItem(BOND_STORAGE_KEY, JSON.stringify(b)); } catch (_) {}
     return b;
@@ -511,10 +658,20 @@
     const ms = Date.now() - Date.parse(firstDay + 'T00:00:00');
     return Number.isFinite(ms) ? Math.max(1, Math.floor(ms / 86_400_000) + 1) : 1;
   };
+  const matchAutoRange = (mmdd, start, end) => {
+    if (!start || !end) return false;
+    return start <= end ? (mmdd >= start && mmdd <= end) : (mmdd >= start || mmdd <= end);
+  };
   const detectFestivalHat = () => {
     const d = new Date();
     const m = d.getMonth() + 1;
     const day = d.getDate();
+    const mmdd = `${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    for (const [id, meta] of Object.entries(CUSTOM_PACK_META)) {
+      if (meta && meta.custom && Array.isArray(meta.autoDates)) {
+        if (meta.autoDates.some((r) => matchAutoRange(mmdd, r?.start, r?.end))) return id;
+      }
+    }
     if (m === 12 && day >= 18 && day <= 27) return 'santa';
     if ((m === 1 && day >= 20) || (m === 2 && day <= 20)) return 'cny';
     if ((m === 9 && day >= 10) || (m === 10 && day <= 5)) return 'moon';
@@ -1233,15 +1390,15 @@
     }
 
     /* 额度对话气泡 */
-    #gemini-pet-bubble {
+    #${LAYER_ID} #gemini-pet-bubble {
       position: fixed;
       z-index: 6;
       width: 314px;
       padding: 12px 13px 10px;
       border-radius: 16px;
-      color: var(--gp-fg);
-      background: var(--gp-bg);
-      border: 1px solid var(--gp-border);
+      color: var(--gp-fg) !important;
+      background: var(--gp-bg) !important;
+      border: 1px solid var(--gp-border) !important;
       box-shadow: var(--gp-shadow);
       backdrop-filter: blur(20px) saturate(145%);
       -webkit-backdrop-filter: blur(20px) saturate(145%);
@@ -1252,7 +1409,7 @@
       transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1.25, 0.36, 1);
       box-sizing: border-box;
     }
-    #gemini-pet-bubble.gp-open {
+    #${LAYER_ID} #gemini-pet-bubble.gp-open {
       pointer-events: auto;
       opacity: 1;
       transform: translateY(0) scale(1);
@@ -1279,41 +1436,41 @@
     }
     #${LAYER_ID} .gp-tabs {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 3px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 2.5px;
       padding: 3px;
       border-radius: 10px;
-      background: var(--gp-track);
+      background: var(--gp-track) !important;
       margin-bottom: 9px;
     }
     #${LAYER_ID} .gp-tab {
       border: 1px solid transparent;
       border-radius: 7.5px;
-      background: transparent;
-      color: var(--gp-muted);
+      background: transparent !important;
+      color: var(--gp-muted) !important;
       font-family: inherit;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 600;
-      padding: 4.5px 6px;
+      padding: 4.5px 3px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 4px;
+      gap: 3px;
       transition: background 0.15s, color 0.15s, box-shadow 0.15s, border-color 0.15s;
       white-space: nowrap;
     }
-    #${LAYER_ID} .gp-tab:hover { color: var(--gp-fg); }
+    #${LAYER_ID} .gp-tab:hover { color: var(--gp-fg) !important; }
     #${LAYER_ID} .gp-tab.is-active {
-      background: var(--gp-bg);
-      color: var(--gp-chip-fg);
+      background: var(--gp-bg) !important;
+      color: var(--gp-chip-fg) !important;
       border-color: rgba(139, 108, 224, 0.22);
       box-shadow: 0 2px 6px rgba(72, 48, 130, 0.14);
     }
     #${LAYER_ID}[data-dark="true"] .gp-tab.is-active {
-      background: rgba(139, 92, 246, 0.28);
-      color: #f5f3ff;
-      border-color: rgba(196, 181, 253, 0.30);
+      background: rgba(139, 92, 246, 0.34) !important;
+      color: #f5f3ff !important;
+      border-color: rgba(196, 181, 253, 0.34);
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
     }
     .gp-tab-heart { color: #ec4899; font-size: 10px; }
@@ -1481,7 +1638,7 @@
       transition: width 0.4s linear;
     }
     .gp-pomo-time { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--gp-fg); }
-    .gp-pomo-mini-btn {
+    #${LAYER_ID} .gp-pomo-mini-btn {
       border: none;
       border-radius: 6px;
       padding: 2px 6px;
@@ -1489,10 +1646,10 @@
       font-weight: 600;
       font-family: inherit;
       cursor: pointer;
-      background: var(--gp-btn-bg);
-      color: var(--gp-chip-fg);
+      background: var(--gp-chip-bg) !important;
+      color: var(--gp-chip-fg) !important;
     }
-    .gp-pomo-mini-btn:hover { background: var(--gp-btn-hover); }
+    #${LAYER_ID} .gp-pomo-mini-btn:hover { background: var(--gp-btn-hover) !important; }
     .gp-pool:last-of-type { margin-bottom: 0; }
     .gp-pool-head {
       display: flex;
@@ -1502,6 +1659,21 @@
       font-size: 11px;
       font-weight: 700;
       color: var(--gp-fg);
+      cursor: pointer;
+      user-select: none;
+    }
+    .gp-pool.is-collapsed .gp-pool-head { margin-bottom: 0; }
+    .gp-pool-chevron {
+      font-size: 9px;
+      color: var(--gp-muted);
+      margin-left: 4px;
+      opacity: 0.72;
+    }
+    .gp-pool-summary {
+      font-size: 10px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--gp-muted);
     }
     .gp-pool-tag {
       display: inline-flex;
@@ -1588,21 +1760,21 @@
       align-items: center;
       gap: 4px;
     }
-    .gp-btn {
+    #${LAYER_ID} .gp-btn {
       border: none;
       border-radius: 7px;
       padding: 3px 7px;
       font-size: 10.5px;
       font-weight: 600;
-      color: var(--gp-chip-fg);
-      background: var(--gp-chip-bg);
+      color: var(--gp-chip-fg) !important;
+      background: var(--gp-chip-bg) !important;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 3px;
       transition: background 0.14s, transform 0.12s;
     }
-    .gp-btn:hover { background: var(--gp-btn-hover); }
+    #${LAYER_ID} .gp-btn:hover { background: var(--gp-btn-hover) !important; }
     .gp-btn:active { transform: scale(0.96); }
     .gp-spin { display: inline-block; }
     .gp-refreshing .gp-spin { animation: gp-rot 0.7s linear infinite; }
@@ -1639,7 +1811,7 @@
       display: flex;
       flex-direction: column;
       gap: 5px;
-      max-height: 410px;
+      max-height: 492px;
       overflow-y: auto;
       scrollbar-width: thin;
       padding-right: 1px;
@@ -1694,6 +1866,10 @@
       background: var(--gp-bg);
       color: var(--gp-chip-fg);
       box-shadow: 0 1px 3px rgba(72, 48, 130, 0.14);
+    }
+    #${LAYER_ID}[data-dark="true"] .gp-seg button.on {
+      background: rgba(139, 92, 246, 0.38) !important;
+      color: #ffffff !important;
     }
 
     /* 羁绊与成就面板 */
@@ -1854,6 +2030,276 @@
       color: var(--gp-muted);
       opacity: 0.85;
       text-align: center;
+    }
+
+    /* 模型切换微色温（Gemini = 星轨紫粉，Claude/GPT = 清澈蔚蓝） */
+    #${LAYER_ID}[data-gp-model="3p"] #gemini-pet-bubble {
+      border-color: rgba(59, 130, 246, 0.34);
+      box-shadow: 0 14px 36px rgba(30, 64, 175, 0.14), 0 2px 8px rgba(30, 64, 175, 0.08);
+    }
+    #${LAYER_ID}[data-gp-model="3p"] #gemini-pet-frame[data-season] {
+      filter: drop-shadow(0 -2px 10px rgba(59, 130, 246, 0.22));
+    }
+    #${LAYER_ID}[data-gp-outfit="santa"] #gemini-pet-bubble { border-color: rgba(239, 68, 68, 0.32); }
+    #${LAYER_ID}[data-gp-outfit="cny"] #gemini-pet-bubble { border-color: rgba(245, 158, 11, 0.36); }
+    #${LAYER_ID}[data-gp-outfit="moon"] #gemini-pet-bubble { border-color: rgba(167, 139, 250, 0.42); }
+    #${LAYER_ID}[data-gp-outfit="witch"] #gemini-pet-bubble { border-color: rgba(249, 115, 22, 0.36); }
+
+    /* 设置标签更新小红点 */
+    .gp-upd-dot {
+      display: none;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #f43f5e;
+      box-shadow: 0 0 6px rgba(244, 63, 94, 0.65);
+    }
+    .gp-upd-dot.is-show { display: inline-block; }
+    .gp-upd-banner {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(244, 63, 94, 0.10);
+      border: 1px solid rgba(244, 63, 94, 0.26);
+      color: #e11d48;
+      font-size: 10px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .gp-upd-banner.is-show { display: flex; }
+    #${LAYER_ID}[data-dark="true"] .gp-upd-banner { color: #fda4af; }
+
+    /* 7日消耗柱状图 + 重置铃铛 */
+    .gp-daily-card {
+      margin-top: 0;
+      padding: 8px 10px 9px;
+      border-radius: 11px;
+      background: var(--gp-bg-soft);
+      border: 1px solid rgba(139, 108, 224, 0.14);
+    }
+    .gp-daily-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--gp-muted);
+      margin-bottom: 5px;
+    }
+    .gp-daily-sum { font-variant-numeric: tabular-nums; color: var(--gp-chip-fg); font-weight: 700; }
+    .gp-dbar-row {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      align-items: end;
+      height: 30px;
+    }
+    .gp-dbar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      gap: 2px;
+    }
+    .gp-dbar-fill {
+      width: 100%;
+      max-width: 16px;
+      border-radius: 3px 3px 2px 2px;
+      background: rgba(139, 92, 246, 0.28);
+      min-height: 2px;
+    }
+    .gp-dbar-col.is-today .gp-dbar-fill {
+      background: linear-gradient(180deg, #f472b6, #a855f7);
+    }
+    .gp-dbar-lbl { font-size: 8.5px; color: var(--gp-muted); line-height: 1; }
+    .gp-bell-btn {
+      border: 1px solid var(--gp-border);
+      background: transparent;
+      color: var(--gp-muted);
+      font-size: 9px;
+      font-weight: 600;
+      font-family: inherit;
+      padding: 1px 6px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .gp-bell-btn.is-on {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.42);
+      color: #b45309;
+    }
+    #${LAYER_ID}[data-dark="true"] .gp-bell-btn.is-on { color: #fcd34d; }
+
+    /* 极简3条待办便利贴 */
+    .gp-memo-card {
+      margin-top: 7px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: var(--gp-bg-soft);
+      border: 1px solid rgba(139, 108, 224, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .gp-memo-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--gp-chip-fg);
+    }
+    .gp-memo-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10.5px;
+      color: var(--gp-fg);
+    }
+    .gp-memo-item.is-done span { text-decoration: line-through; opacity: 0.52; }
+    .gp-memo-check {
+      width: 14px;
+      height: 14px;
+      flex: 0 0 14px;
+      border-radius: 4px;
+      border: 1px solid var(--gp-border);
+      background: var(--gp-bg);
+      color: #a855f7;
+      font-size: 9.5px;
+      line-height: 1;
+      padding: 0;
+      cursor: pointer;
+    }
+    .gp-memo-del {
+      border: none;
+      background: transparent;
+      color: var(--gp-muted);
+      font-size: 12px;
+      padding: 0 2px;
+      cursor: pointer;
+      opacity: 0.65;
+    }
+    .gp-memo-del:hover { opacity: 1; color: #f43f5e; }
+    .gp-memo-form { display: flex; gap: 4px; margin-top: 1px; }
+    /* 今日战绩4格卡片（日常标签页） */
+    .gp-stats-card {
+      margin-top: 7px;
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: var(--gp-bg-soft);
+      border: 1px solid rgba(139, 108, 224, 0.14);
+    }
+    .gp-stats-head {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--gp-chip-fg);
+      margin-bottom: 5px;
+    }
+    .gp-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+      text-align: center;
+    }
+    .gp-stat-cell {
+      padding: 4px 2px;
+      border-radius: 7px;
+      background: var(--gp-bg);
+      border: 1px solid rgba(139, 108, 224, 0.10);
+    }
+    .gp-stat-val {
+      font-size: 12px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--gp-fg);
+      line-height: 1.2;
+    }
+    .gp-stat-lbl {
+      font-size: 8.5px;
+      color: var(--gp-muted);
+      margin-top: 1px;
+    }
+
+    /* 15秒接星星小游戏 HUD & 下落金星 */
+    #gemini-pet-game-hud {
+      position: fixed;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--gp-bg);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      box-shadow: 0 6px 18px rgba(245, 158, 11, 0.22);
+      color: var(--gp-fg);
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      z-index: 50;
+      pointer-events: none;
+      display: none;
+      transform: translateX(-50%);
+    }
+    #gemini-pet-game-hud.gp-show { display: block; }
+    .gp-game-star {
+      position: fixed;
+      font-size: 18px;
+      line-height: 1;
+      pointer-events: none;
+      z-index: 47;
+      transform: translate(-50%, -50%);
+      filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.9));
+    }
+
+    #${LAYER_ID} .gp-memo-input {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid var(--gp-border);
+      border-radius: 6px;
+      background-color: #ffffff !important;
+      background: #ffffff !important;
+      color: #2b2144 !important;
+      font-family: inherit;
+      font-size: 10.5px;
+      padding: 2.5px 6px;
+      outline: none;
+    }
+    #${LAYER_ID}[data-dark="true"] .gp-memo-input,
+    #${LAYER_ID}[data-dark="true"] .gp-bday-input {
+      background-color: rgba(18, 16, 34, 0.90) !important;
+      background: rgba(18, 16, 34, 0.90) !important;
+      color: #f3effc !important;
+    }
+    #${LAYER_ID} .gp-memo-input:focus { border-color: #a855f7; }
+    #${LAYER_ID} .gp-bday-input {
+      width: 66px;
+      border: 1px solid var(--gp-border);
+      border-radius: 6px;
+      background-color: #ffffff !important;
+      background: #ffffff !important;
+      color: #2b2144 !important;
+      font-family: inherit;
+      font-size: 10px;
+      padding: 2px 5px;
+      text-align: center;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    #${LAYER_ID} .gp-bday-input.is-invalid {
+      border-color: #f43f5e !important;
+      box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.25);
+    }
+    .gp-tour-skip {
+      margin-left: 6px;
+      border: none;
+      background: transparent;
+      color: var(--gp-muted);
+      font-size: 9.5px;
+      text-decoration: underline;
+      cursor: pointer;
+      padding: 0;
+      font-family: inherit;
     }
 
     /* 静置柔和半透明（鼠标悬停立刻恢复清晰） */
@@ -2186,10 +2632,12 @@
       </div>
     </div>
     <div id="gemini-pet-toast" role="status" aria-live="polite"></div>
+    <div id="gemini-pet-game-hud" aria-live="polite"></div>
     <div id="gemini-pet-menu" role="menu">
       <div class="gp-menu-sec" id="gp-ms-play">Play</div>
       <button type="button" class="gp-menu-item" data-act="feed"><span class="gp-mi-ico"><span class="gp-mini-ag"></span></span><span class="gp-mi-lbl" id="gp-m-feed">Feed Antigravity</span></button>
       <button type="button" class="gp-menu-item" data-act="star"><span class="gp-mi-ico">⭐</span><span class="gp-mi-lbl" id="gp-m-star">Toss golden star</span></button>
+      <button type="button" class="gp-menu-item" data-act="stargame"><span class="gp-mi-ico">🎮</span><span class="gp-mi-lbl" id="gp-m-stargame">Catch stars (15s)</span></button>
       <button type="button" class="gp-menu-item" data-act="fortune"><span class="gp-mi-ico">🎴</span><span class="gp-mi-lbl" id="gp-m-fortune">Daily fortune</span></button>
       <div class="gp-menu-sep"></div>
       <div class="gp-menu-sec" id="gp-ms-quick">Quick</div>
@@ -2226,8 +2674,9 @@
       </div>
       <div class="gp-tabs" id="gp-tabs">
         <button type="button" class="gp-tab is-active" data-tab="quota">✦ <span id="gp-t-quota">Quota</span></button>
+        <button type="button" class="gp-tab" data-tab="notes">📝 <span id="gp-t-notes">Daily</span></button>
         <button type="button" class="gp-tab" data-tab="bond"><span class="gp-tab-heart">♥</span> <span id="gp-t-bond">Lv.1</span></button>
-        <button type="button" class="gp-tab" data-tab="settings">⚙ <span id="gp-t-settings">Settings</span></button>
+        <button type="button" class="gp-tab" data-tab="settings">⚙ <span id="gp-t-settings">Set</span><span class="gp-upd-dot" id="gp-upd-dot"></span></button>
       </div>
       <div class="gp-pomo-bar" id="gp-pomo-bar">
         <span>🍅</span>
@@ -2240,6 +2689,11 @@
       <div class="gp-tab-pane is-active" id="gp-pane-quota">
         <div class="gp-quote" id="gp-quote"></div>
         <div id="gp-body"></div>
+      </div>
+      <div class="gp-tab-pane" id="gp-pane-notes">
+        <div id="gp-daily-wrap"></div>
+        <div id="gp-stats-wrap"></div>
+        <div class="gp-memo-card" id="gp-memo-card"></div>
       </div>
       <div class="gp-tab-pane" id="gp-pane-bond">
         <div class="gp-bond-drawer" id="gp-bond-drawer"></div>
@@ -2311,6 +2765,10 @@
                 <button type="button" data-val="1" class="gp-lbl-on">On</button>
               </div>
             </div>
+            <div class="gp-set-row">
+              <span id="gp-set-bday-lbl">Birthday</span>
+              <input type="text" class="gp-bday-input" id="gp-bday-input" maxlength="5" placeholder="MM-DD" />
+            </div>
           </div>
           <div class="gp-set-group">
             <div class="gp-set-group-title" id="gp-sg-system">Audio & Language</div>
@@ -2335,8 +2793,16 @@
                 <button type="button" data-val="1" class="gp-lbl-on">On</button>
               </div>
             </div>
+            <div class="gp-set-row">
+              <span id="gp-set-upd-lbl">Updates</span>
+              <div class="gp-seg" id="gp-upd-seg">
+                <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+                <button type="button" data-val="1" class="gp-lbl-on">On</button>
+              </div>
+            </div>
           </div>
-          <div class="gp-set-shortcuts" id="gp-set-shortcuts">Dbl-click: Roam · Right-click: Menu · Drag: Lift · Alt+Shift+P: Hide</div>
+          <a class="gp-upd-banner" id="gp-upd-banner" target="_blank" rel="noopener noreferrer"></a>
+          <div class="gp-set-shortcuts"><span id="gp-set-shortcuts">Dbl-click: Roam · Right-click: Menu · Drag: Lift · Alt+Shift+P: Hide</span> · <button type="button" class="gp-tour-skip" id="gp-tour-replay">Guide</button></div>
         </div>
       </div>
       <div class="gp-foot">
@@ -2358,9 +2824,11 @@
   const bondDrawerEl = document.getElementById('gp-bond-drawer');
   const tabsEl = document.getElementById('gp-tabs');
   const tQuotaLbl = document.getElementById('gp-t-quota');
+  const tNotesLbl = document.getElementById('gp-t-notes');
   const tBondLbl = document.getElementById('gp-t-bond');
   const tSettingsLbl = document.getElementById('gp-t-settings');
   const paneQuota = document.getElementById('gp-pane-quota');
+  const paneNotes = document.getElementById('gp-pane-notes');
   const paneBond = document.getElementById('gp-pane-bond');
   const paneSettings = document.getElementById('gp-pane-settings');
   const sgAppearance = document.getElementById('gp-sg-appearance');
@@ -2379,6 +2847,18 @@
   const mSeasonIco = document.getElementById('gp-m-season-ico');
   const mOutfitIco = document.getElementById('gp-m-outfit-ico');
   const feedLbl = document.getElementById('gp-feed-lbl');
+  const dailyWrapEl = document.getElementById('gp-daily-wrap');
+  const statsWrapEl = document.getElementById('gp-stats-wrap');
+  const memoCardEl = document.getElementById('gp-memo-card');
+  const gameHudEl = document.getElementById('gemini-pet-game-hud');
+  const mStarGame = document.getElementById('gp-m-stargame');
+  const updDotEl = document.getElementById('gp-upd-dot');
+  const updBannerEl = document.getElementById('gp-upd-banner');
+  const setBdayLbl = document.getElementById('gp-set-bday-lbl');
+  const bdayInputEl = document.getElementById('gp-bday-input');
+  const setUpdLbl = document.getElementById('gp-set-upd-lbl');
+  const updSeg = document.getElementById('gp-upd-seg');
+  const tourReplayBtn = document.getElementById('gp-tour-replay');
   const setSizeLbl = document.getElementById('gp-set-size-lbl');
   const sizeSeg = document.getElementById('gp-size-seg');
   const szSBtn = document.getElementById('gp-sz-s');
@@ -2448,6 +2928,17 @@
     prefs: loadPrefs(),
     bond: loadBond(),
     qHist: loadQHist(),
+    memos: loadMemos(),
+    todayStats: loadTodayStats(),
+    gameActive: false,
+    gameEndsAt: 0,
+    gameScore: 0,
+    gameSpawned: 0,
+    gameNextSpawnAt: 0,
+    gameStars: [],
+    gameTargetPct: 0.5,
+    updateInfo: null,
+    tourStep: -1,
     pct: 0.87,
     targetPct: 0.87,
     curSink: 20, // 平滑插值：坐姿下脚垂入输入框上沿(~20px)，站/走姿脚踩在地面(~5px)
@@ -3577,10 +4068,75 @@
     closeMenu();
   }
 
+  function bumpStat(field, delta = 1) {
+    const today = localDateStr();
+    if (!state.todayStats || state.todayStats.day !== today) {
+      state.todayStats = { day: today, sent: 0, done: 0, focusMin: 0, fed: 0 };
+    }
+    state.todayStats[field] = (state.todayStats[field] || 0) + delta;
+    saveTodayStats(state.todayStats);
+    if (state.activeTab === 'notes') renderStatsCard();
+  }
+
+  function renderStatsCard() {
+    const tr = L();
+    const s = state.todayStats && state.todayStats.day === localDateStr()
+      ? state.todayStats
+      : { sent: 0, done: 0, focusMin: 0, fed: 0 };
+    statsWrapEl.innerHTML = `<div class="gp-stats-card">
+      <div class="gp-stats-head">✨ ${escapeHtml(tr.statsTitle)}</div>
+      <div class="gp-stats-grid">
+        <div class="gp-stat-cell"><div class="gp-stat-val">${s.sent}</div><div class="gp-stat-lbl">${escapeHtml(tr.statSent)}</div></div>
+        <div class="gp-stat-cell"><div class="gp-stat-val">${s.done}</div><div class="gp-stat-lbl">${escapeHtml(tr.statDone)}</div></div>
+        <div class="gp-stat-cell"><div class="gp-stat-val">${s.focusMin}m</div><div class="gp-stat-lbl">${escapeHtml(tr.statFocus)}</div></div>
+        <div class="gp-stat-cell"><div class="gp-stat-val">${s.fed}</div><div class="gp-stat-lbl">${escapeHtml(tr.statFed)}</div></div>
+      </div>
+    </div>`;
+  }
+
+  function endStarGame(cancelled = false) {
+    if (!state.gameActive) return;
+    state.gameActive = false;
+    state.gameStars.forEach((st) => st.el.remove());
+    state.gameStars = [];
+    gameHudEl.classList.remove('gp-show');
+    if (!cancelled) {
+      const score = state.gameScore;
+      const best = Math.max(score, state.bond.starGameBest || 0);
+      state.bond.starGameBest = best;
+      const xp = Math.min(10, Math.max(1, score));
+      addBondXp('star', xp);
+      triggerHappy(3200);
+      burstSparkles(10);
+      playSfx('star');
+      showToast(L().gameOver(score, best, xp), 5200);
+    }
+    state.mode = 'sit';
+    setFrame(FRAMES.sitIdle);
+  }
+
+  function startStarGame() {
+    if (!state.boxRect) return;
+    closeMenu();
+    if (state.bubbleOpen) setBubbleOpen(false);
+    clearTreat();
+    state.gameActive = true;
+    state.gameScore = 0;
+    state.gameSpawned = 0;
+    state.gameEndsAt = Date.now() + 15_000;
+    state.gameNextSpawnAt = Date.now() + 300;
+    state.gameTargetPct = state.pct;
+    state.gameStars.forEach((st) => st.el.remove());
+    state.gameStars = [];
+    gameHudEl.classList.add('gp-show');
+    playSfx('send');
+  }
+
   function triggerSendAnim() {
     const now = Date.now();
     state.typingUntil = 0;
     state.lastInteractAt = now;
+    bumpStat('sent', 1);
     if (F.send_1 && F.send_2) {
       state.mode = 'send1';
       state.sendStageUntil = now + 460;
@@ -3630,11 +4186,15 @@
     const r = actor.getBoundingClientRect();
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height * 0.28;
-    const glyphs = ['✦', '✧', '♪', '♥', '⋆'];
+    const outfit = getActiveOutfit();
+    const festP = OUTFIT_PARTICLES[outfit];
     const isLv3 = getBondLevel(state.bond.xp) >= 3;
-    const colors = isLv3
-      ? ['#f43f5e', '#fb923c', '#fde047', '#34d399', '#38bdf8', '#a855f7', '#f472b6']
-      : ['#a855f7', '#f472b6', '#60a5fa', '#f59e0b', '#c084fc'];
+    const glyphs = festP ? festP.glyphs : ['✦', '✧', '♪', '♥', '⋆'];
+    const colors = festP
+      ? festP.colors
+      : (isLv3
+        ? ['#f43f5e', '#fb923c', '#fde047', '#34d399', '#38bdf8', '#a855f7', '#f472b6']
+        : ['#a855f7', '#f472b6', '#60a5fa', '#f59e0b', '#c084fc']);
     for (let i = 0; i < count; i++) {
       const ang = -Math.PI * 0.85 + (Math.PI * 0.7 * i) / Math.max(1, count - 1) + (Math.random() * 0.3 - 0.15);
       const dist = 24 + Math.random() * 22;
@@ -3764,14 +4324,157 @@
   }
 
   function setActiveTab(tab) {
-    const valid = tab === 'bond' || tab === 'settings' ? tab : 'quota';
+    const valid = tab === 'notes' || tab === 'bond' || tab === 'settings' ? tab : 'quota';
     state.activeTab = valid;
     tabsEl.querySelectorAll('.gp-tab').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === valid));
     paneQuota.classList.toggle('is-active', valid === 'quota');
+    paneNotes.classList.toggle('is-active', valid === 'notes');
     paneBond.classList.toggle('is-active', valid === 'bond');
     paneSettings.classList.toggle('is-active', valid === 'settings');
     if (valid === 'bond') renderBondDrawer();
+    if (valid === 'notes') {
+      dailyWrapEl.innerHTML = buildDailyBarHtml(state.qHist, state.prefs.lang === 'zh');
+      renderStatsCard();
+      renderMemos();
+    }
     requestAnimationFrame(positionBubble);
+  }
+
+  function renderMemos() {
+    const tr = L();
+    const list = state.memos || [];
+    const itemsHtml = list.map((m) => `
+      <div class="gp-memo-item${m.done ? ' is-done' : ''}">
+        <button type="button" class="gp-memo-check" data-memo-toggle="${escapeHtml(m.id)}">${m.done ? '✓' : ''}</button>
+        <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(m.text)}</span>
+        <button type="button" class="gp-memo-del" data-memo-del="${escapeHtml(m.id)}" aria-label="Delete">×</button>
+      </div>
+    `).join('');
+    const formHtml = list.length < 3
+      ? `<form class="gp-memo-form" id="gp-memo-form"><input type="text" class="gp-memo-input" id="gp-memo-input" maxlength="48" placeholder="${escapeHtml(tr.memoPlaceholder)}" /><button type="submit" class="gp-pomo-mini-btn">${escapeHtml(tr.memoAdd)}</button></form>`
+      : '';
+    memoCardEl.innerHTML = `<div class="gp-memo-head"><span>📝 ${escapeHtml(tr.memoTitle)}</span><span style="opacity:0.7;font-weight:600">${list.length}/3</span></div>${itemsHtml}${formHtml}`;
+    const form = document.getElementById('gp-memo-form');
+    if (form) {
+      form.onsubmit = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const inp = document.getElementById('gp-memo-input');
+        const txt = (inp?.value || '').trim().slice(0, 48);
+        if (!txt || state.memos.length >= 3) return;
+        state.memos.push({ id: String(Date.now()), text: txt, done: false });
+        saveMemos(state.memos);
+        renderMemos();
+        requestAnimationFrame(positionBubble);
+      };
+    }
+    memoCardEl.querySelectorAll('[data-memo-toggle]').forEach((btn) => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        const id = btn.getAttribute('data-memo-toggle');
+        const item = state.memos.find((x) => x.id === id);
+        if (!item) return;
+        item.done = !item.done;
+        saveMemos(state.memos);
+        renderMemos();
+        if (item.done) {
+          addBondXp('memo', 2);
+          triggerHappy(2200);
+          burstSparkles(6);
+          playSfx('star');
+          showToast(L().memoDoneToast, 2800);
+        }
+      };
+    });
+    memoCardEl.querySelectorAll('[data-memo-del]').forEach((btn) => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        const id = btn.getAttribute('data-memo-del');
+        state.memos = state.memos.filter((x) => x.id !== id);
+        saveMemos(state.memos);
+        renderMemos();
+        requestAnimationFrame(positionBubble);
+      };
+    });
+  }
+
+  function rebuildOutfitSeg() {
+    const prev = outfitSeg.querySelectorAll('button[data-outfit]');
+    const existing = new Set(Array.from(prev).map((b) => b.dataset.outfit));
+    for (const k of OUTFIT_ORDER) {
+      if (existing.has(k)) continue;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.outfit = k;
+      btn.textContent = OUTFIT_ICONS[k] || '🎀';
+      const meta = CUSTOM_PACK_META[k];
+      if (meta) btn.title = state.prefs.lang === 'zh' ? meta.nameZh : meta.name;
+      outfitSeg.appendChild(btn);
+    }
+  }
+
+  function showTourStep(step) {
+    const tr = L();
+    if (step < 0 || step >= tr.tourSteps.length) {
+      state.tourStep = -1;
+      state.prefs.onboarded = true;
+      savePrefs(state.prefs);
+      hideToast();
+      return;
+    }
+    state.tourStep = step;
+    toastEl.classList.remove('gp-is-fortune');
+    toastEl.innerHTML = `<span>${escapeHtml(tr.tourSteps[step])}</span><button type="button" class="gp-tour-skip" id="gp-tour-skip-btn">${escapeHtml(tr.tourSkip)}</button>`;
+    toastEl.classList.add('gp-show');
+    positionToast();
+    requestAnimationFrame(positionToast);
+    window.clearTimeout(state.toastTimer);
+    const skipBtn = document.getElementById('gp-tour-skip-btn');
+    if (skipBtn) {
+      skipBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        state.tourStep = -1;
+        state.prefs.onboarded = true;
+        savePrefs(state.prefs);
+        hideToast();
+      };
+    }
+  }
+
+  function checkSpecialDates() {
+    const d = new Date();
+    const today = localDateStr(d);
+    const mmdd = today.slice(5);
+    const days = getBondDays(state.bond.firstDay);
+    let key = '';
+    let msg = '';
+    const tr = L();
+    if (state.prefs.birthday && state.prefs.birthday === mmdd) {
+      key = `${today}:bday`;
+      msg = tr.toastBirthday;
+    } else if ([7, 30, 100, 365].includes(days)) {
+      key = `${today}:anniv${days}`;
+      msg = tr.toastAnniv(days);
+    } else if (mmdd === '12-25') {
+      key = `${today}:xmas`;
+      msg = tr.toastFestXmas;
+    } else if (mmdd === '01-01') {
+      key = `${today}:ny`;
+      msg = tr.toastFestNY;
+    } else if (mmdd === '10-31') {
+      key = `${today}:witch`;
+      msg = tr.toastFestWitch;
+    }
+    if (key && state.bond.lastCelebratedKey !== key) {
+      state.bond.lastCelebratedKey = key;
+      saveBond(state.bond);
+      triggerHappy(4200);
+      burstSparkles(12);
+      playSfx('star');
+      showToast(msg, 6500);
+      return true;
+    }
+    return false;
   }
 
   function syncSettingsUI() {
@@ -3786,6 +4489,7 @@
     closeBtn.setAttribute('aria-label', tr.closeAria);
     seasonBtn.title = tr.seasonTip;
     tQuotaLbl.textContent = tr.tabQuota;
+    tNotesLbl.textContent = tr.tabNotes;
     tBondLbl.textContent = tr.tabBond(getBondLevel(state.bond.xp));
     tSettingsLbl.textContent = tr.tabSettings;
     sgAppearance.textContent = tr.grpAppearance;
@@ -3806,6 +4510,20 @@
     setDimLbl.textContent = tr.dimLabel;
     setSfxLbl.textContent = tr.sfxLabel;
     setShortcutsEl.textContent = tr.shortcutsHint;
+    setBdayLbl.textContent = tr.birthdayLabel;
+    if (document.activeElement !== bdayInputEl) bdayInputEl.value = state.prefs.birthday || '';
+    setUpdLbl.textContent = tr.updatesLabel;
+    tourReplayBtn.textContent = tr.replayTour;
+    updSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.val === '1') === Boolean(state.prefs.checkUpdates)));
+    const showUpd = Boolean(state.prefs.checkUpdates && state.updateInfo && state.updateInfo.hasUpdate);
+    updDotEl.classList.toggle('is-show', showUpd);
+    updBannerEl.classList.toggle('is-show', showUpd);
+    if (showUpd) {
+      updBannerEl.textContent = tr.updateAvail(state.updateInfo.latest);
+      updBannerEl.href = state.updateInfo.url;
+    }
+    layer.dataset.gpOutfit = getActiveOutfit();
+    rebuildOutfitSeg();
     ssAutoBtn.textContent = tr.seasonAuto;
     ssOffBtn.textContent = tr.seasonOff;
     feedBtn.title = tr.menuFeed;
@@ -3814,6 +4532,7 @@
     msQuick.textContent = tr.menuSecQuick;
     mFeed.textContent = tr.menuFeed;
     mStar.textContent = tr.menuStar;
+    mStarGame.textContent = tr.menuStarGame;
     mFortune.textContent = tr.menuFortune;
     mWander.textContent = tr.menuMotion;
     mWanderV.textContent = state.prefs.wander ? tr.roaming : tr.pinned;
@@ -3910,8 +4629,19 @@
         const dotCls = is3p ? 'gp-dot is-3p' : 'gp-dot';
         const isActivePool = Boolean(state.activeModelFamily && state.activeModelFamily !== 'unknown' && ((is3p && state.activeModelFamily === '3p') || (!is3p && state.activeModelFamily === 'gemini')));
         const activeBadge = isActivePool ? `<span class="gp-active-pill">${escapeHtml(tr.activePool)}</span>` : '';
+        const collapsed = Array.isArray(state.prefs.collapsedPools) && state.prefs.collapsedPools.includes(p.id);
+        const h5p = getWinPct(p.fiveHour);
+        const wkp = getWinPct(p.weekly);
+        const sumParts = [];
+        if (h5p != null) sumParts.push(`${Math.round(h5p)}%`);
+        if (wkp != null) sumParts.push(`${Math.round(wkp)}%`);
+        const summaryHtml = collapsed ? `<span class="gp-pool-summary">${sumParts.join(' / ')}</span>` : '';
         const pts = state.qHist[p.id] || [];
         const targetWin = p.fiveHour || p.weekly;
+        const winPct = getWinPct(targetWin);
+        const bellBtn = !collapsed && ((winPct != null && winPct < 85 && !is3p) || (winPct != null && winPct < 85 && isActivePool))
+          ? `<button type="button" class="gp-bell-btn${state.prefs.resetBell ? ' is-on' : ''}" data-gp-bell="1">🔔 ${escapeHtml(state.prefs.resetBell ? tr.bellOn : tr.bellOff)}</button>`
+          : '';
         const spark = buildSparklineSvg(pts, is3p);
         const eta = estimateBurnEta(pts, targetWin);
         const etaHtml = eta
@@ -3921,17 +4651,42 @@
           ? `<div class="gp-trend-row">${spark}${etaHtml}</div>`
           : '';
         return `
-          <div class="gp-pool${is3p ? ' is-3p' : ''}${isActivePool ? ' is-active-pool' : ''}">
-            <div class="gp-pool-head">
-              <span class="gp-pool-tag"><span class="${dotCls}"></span>${escapeHtml(p.label)}${activeBadge}</span>
+          <div class="gp-pool${is3p ? ' is-3p' : ''}${isActivePool ? ' is-active-pool' : ''}${collapsed ? ' is-collapsed' : ''}">
+            <div class="gp-pool-head" data-gp-pool-toggle="${escapeHtml(p.id)}">
+              <span class="gp-pool-tag"><span class="${dotCls}"></span>${escapeHtml(p.label)}${activeBadge}<span class="gp-pool-chevron">${collapsed ? '▸' : '▾'}</span></span>
+              ${collapsed ? summaryHtml : bellBtn}
             </div>
-            ${renderQuotaRow(tr.fiveHour, p.fiveHour)}
-            ${renderQuotaRow(tr.weekly, p.weekly)}
-            ${trendHtml}
+            ${collapsed ? '' : `${renderQuotaRow(tr.fiveHour, p.fiveHour)}${renderQuotaRow(tr.weekly, p.weekly)}${trendHtml}`}
           </div>
         `;
       })
       .join('');
+    bodyEl.querySelectorAll('[data-gp-pool-toggle]').forEach((hdr) => {
+      hdr.onclick = (ev) => {
+        if (ev.target.closest('[data-gp-bell]')) return;
+        ev.stopPropagation();
+        const pid = hdr.getAttribute('data-gp-pool-toggle');
+        if (!Array.isArray(state.prefs.collapsedPools)) state.prefs.collapsedPools = [];
+        const idx = state.prefs.collapsedPools.indexOf(pid);
+        if (idx >= 0) state.prefs.collapsedPools.splice(idx, 1);
+        else state.prefs.collapsedPools.push(pid);
+        savePrefs(state.prefs);
+        renderQuota();
+        requestAnimationFrame(positionBubble);
+      };
+    });
+    bodyEl.querySelectorAll('[data-gp-bell]').forEach((btn) => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        state.prefs.resetBell = !state.prefs.resetBell;
+        savePrefs(state.prefs);
+        if (state.prefs.resetBell) playSfx('pat');
+        renderQuota();
+      };
+    });
+    dailyWrapEl.innerHTML = buildDailyBarHtml(state.qHist, isZh);
+    renderStatsCard();
+    renderMemos();
   }
 
   function requestBridge(cmd) {
@@ -4206,6 +4961,7 @@
       state.pomoLastTickAt = now;
       state.pomoRemainMs -= elapsed;
       if (state.pomoRemainMs <= 0) {
+        bumpStat('focusMin', state.prefs.pomo);
         state.pomoRemainMs = state.prefs.pomo * 60_000;
         state.pomoRunning = false;
         triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 3600);
@@ -4235,6 +4991,58 @@
       const sNow = getActiveSeason();
       nextSeasonDropAt = now + (sNow === 'winter' ? 520 + Math.random() * 440 : 920 + Math.random() * 820);
       spawnSeasonDrop(r, isDark);
+    }
+
+    // 15 秒接星星小游戏循环
+    if (state.gameActive && r) {
+      const remSec = Math.max(0, Math.ceil((state.gameEndsAt - now) / 1000));
+      gameHudEl.textContent = L().gameHud(state.gameScore, state.bond.starGameBest || 0, remSec);
+      gameHudEl.style.left = `${Math.round(r.left + r.width / 2)}px`;
+      gameHudEl.style.top = `${Math.max(12, Math.round(r.top - 155))}px`;
+      if (now >= state.gameEndsAt) {
+        endStarGame(false);
+      } else {
+        if (state.gameSpawned < 10 && now >= state.gameNextSpawnAt) {
+          state.gameSpawned += 1;
+          state.gameNextSpawnAt = now + 1280;
+          const pctX = 0.12 + Math.random() * 0.76;
+          const el = document.createElement('span');
+          el.className = 'gp-game-star';
+          el.textContent = '⭐';
+          el.style.left = `${Math.round(r.left + r.width * pctX)}px`;
+          el.style.top = `${Math.round(r.top - 140)}px`;
+          layer.appendChild(el);
+          state.gameStars.push({ el, pctX, y: -140, vy: 76 + Math.random() * 34 });
+        }
+        const diff = state.gameTargetPct - state.pct;
+        if (Math.abs(diff) > 0.008) {
+          const stepPct = Math.min(Math.abs(diff), (340 / Math.max(240, r.width)) * dt);
+          const dir = diff > 0 ? 1 : -1;
+          state.pct += dir * stepPct;
+          setFrame(dir > 0 ? FRAMES.walkRight : FRAMES.walkLeft);
+        }
+        positionActor(-2, 0, 1, 1);
+        const catchHalf = 0.085;
+        for (let i = state.gameStars.length - 1; i >= 0; i--) {
+          const st = state.gameStars[i];
+          st.y += st.vy * dt;
+          st.el.style.left = `${Math.round(r.left + r.width * st.pctX)}px`;
+          st.el.style.top = `${Math.round(r.top + st.y)}px`;
+          if (st.y >= -62 && st.y <= 8 && Math.abs(st.pctX - state.pct) <= catchHalf) {
+            st.el.remove();
+            state.gameStars.splice(i, 1);
+            state.gameScore += 1;
+            playSfx('star');
+            burstSparkles(4);
+          } else if (st.y > 26) {
+            st.el.remove();
+            state.gameStars.splice(i, 1);
+          }
+        }
+      }
+      positionBubble();
+      rafId = requestAnimationFrame(tick);
+      return;
     }
 
     if (state.dragging) {
@@ -4356,6 +5164,7 @@
         const prevFam = state.activeModelFamily;
         state.activeModelFamily = mInfo.family;
         state.activeModelName = mInfo.raw;
+        layer.dataset.gpModel = mInfo.family;
         if (prevFam && prevFam !== mInfo.family) {
           if (mInfo.family === 'gemini') {
             triggerHappy(2600);
@@ -4396,6 +5205,7 @@
           }
           if (durMs >= 15_000) playChime();
           if (durMs >= 25_000) showToast(L().toastGenDone, 3200);
+          bumpStat('done', 1);
         }
       }
     }
@@ -4558,6 +5368,7 @@
             triggerTransientPose('nom', FRAMES.nom, 'gp-anim-nom', 4200);
             burstSparkles(6);
             addBondXp('feed', 2);
+            bumpStat('fed', 1);
             playSfx('eat');
             showToast(L().toastFed, 2800);
           }
@@ -4856,6 +5667,10 @@
   };
 
   const onPointerMove = (e) => {
+    if (state.gameActive && state.boxRect) {
+      const nextG = (e.clientX - state.boxRect.left) / Math.max(120, state.boxRect.width);
+      state.gameTargetPct = Math.max(0.08, Math.min(0.92, nextG));
+    }
     if (!state.dragging || !state.boxRect) return;
     const dx = e.clientX - state.dragStartX;
     const dy = e.clientY - state.dragStartY;
@@ -5082,6 +5897,7 @@
       return;
     }
     if (e.key === 'Escape') {
+      if (state.gameActive) endStarGame(true);
       if (state.menuOpen) closeMenu();
       if (state.bubbleOpen) setBubbleOpen(false);
       return;
@@ -5220,6 +6036,7 @@
     const act = btn.dataset.act;
     if (act === 'feed') { dropTreat(); return; }
     if (act === 'star') { dropStar(); return; }
+    if (act === 'stargame') { startStarGame(); return; }
     if (act === 'fortune') { drawDailyFortune(false); return; }
     if (act === 'wander') { onToggleWander(e); return; }
     if (act === 'pose') {
@@ -5332,6 +6149,32 @@
   const unbindAura = bindToggleSeg(auraSeg, 'aura');
   const unbindDim = bindToggleSeg(dimSeg, 'dimIdle');
   const unbindSfx = bindToggleSeg(sfxSeg, 'sfx', () => { if (state.prefs.sfx) playSfx('star'); });
+  const unbindUpd = bindToggleSeg(updSeg, 'checkUpdates', () => {
+    if (state.prefs.checkUpdates) requestBridge('checkUpdate');
+    syncSettingsUI();
+  });
+  const onBdayChange = () => {
+    const v = (bdayInputEl.value || '').trim();
+    const ok = !v || /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v);
+    bdayInputEl.classList.toggle('is-invalid', !ok);
+    if (ok) {
+      state.prefs.birthday = v;
+      savePrefs(state.prefs);
+    }
+  };
+  const onTourReplay = (e) => {
+    e.stopPropagation();
+    setBubbleOpen(false);
+    showTourStep(0);
+  };
+  const onToastClick = (e) => {
+    if (e.target && e.target.id === 'gp-tour-skip-btn') return;
+    if (state.tourStep >= 0) {
+      showTourStep(state.tourStep + 1);
+      return;
+    }
+    hideToast();
+  };
   const onSelectSize = (e) => {
     const btn = e.target.closest('button[data-scale]');
     if (!btn) return;
@@ -5356,7 +6199,9 @@
   actor.addEventListener('mousemove', onActorMouseMove);
   actor.addEventListener('contextmenu', onContextMenu);
   propEl.addEventListener('click', onPropClick);
-  toastEl.addEventListener('click', hideToast);
+  toastEl.addEventListener('click', onToastClick);
+  bdayInputEl.addEventListener('change', onBdayChange);
+  tourReplayBtn.addEventListener('click', onTourReplay);
   menuEl.addEventListener('click', onMenuClick);
   recallBtn.addEventListener('click', onRecall);
   feedBtn.addEventListener('click', onFeedBtn);
@@ -5377,6 +6222,24 @@
   wanderBtn.addEventListener('click', onToggleWander);
   seasonBtn.addEventListener('click', onCycleSeason);
 
+  window.__geminiPetSetPackManifest = (list) => {
+    if (!Array.isArray(list)) return;
+    list.forEach((item) => {
+      if (!item || !item.id || !/^[a-z0-9_-]+$/.test(item.id)) return;
+      if (!OUTFIT_ORDER.includes(item.id)) OUTFIT_ORDER.push(item.id);
+      if (!AVAILABLE_OUTFITS.includes(item.id)) AVAILABLE_OUTFITS.push(item.id);
+      if (item.icon) OUTFIT_ICONS[item.id] = item.icon;
+      CUSTOM_PACK_META[item.id] = item;
+    });
+    rebuildOutfitSeg();
+    syncSettingsUI();
+    ensurePackLoaded(getActiveOutfit());
+  };
+  window.__geminiPetSetUpdate = (info) => {
+    if (!info || typeof info.latest !== 'string') return;
+    state.updateInfo = info;
+    syncSettingsUI();
+  };
   window.__geminiPetLoadPack = (outfit, pack) => {
     if (!outfit || !pack || !pack.frames) return;
     Object.entries(pack.frames).forEach(([k, src]) => {
@@ -5453,6 +6316,13 @@
     const min = getTightestPct(payload);
     recordQuotaSamples(state.qHist, payload);
     if (min != null) {
+      if (prev != null && prev < 85 && min >= 95 && state.prefs.resetBell) {
+        state.prefs.resetBell = false;
+        savePrefs(state.prefs);
+        showToast(L().toastResetBell, 5600);
+        playChime();
+        burstSparkles(10);
+      }
       if (state.prefs.alerts && prev != null) {
         if (prev < 60 && min >= 95) {
           state.alertedLow20 = false;
@@ -5478,6 +6348,7 @@
   window.__geminiPetCleanup = () => {
     cancelAnimationFrame(rafId);
     window.clearTimeout(state.toastTimer);
+    if (state.gameActive) endStarGame(true);
     actor.removeEventListener('pointerdown', onPointerDown);
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
@@ -5487,7 +6358,9 @@
     actor.removeEventListener('mousemove', onActorMouseMove);
     actor.removeEventListener('contextmenu', onContextMenu);
     propEl.removeEventListener('click', onPropClick);
-    toastEl.removeEventListener('click', hideToast);
+    toastEl.removeEventListener('click', onToastClick);
+    bdayInputEl.removeEventListener('change', onBdayChange);
+    tourReplayBtn.removeEventListener('click', onTourReplay);
     menuEl.removeEventListener('click', onMenuClick);
     recallBtn.removeEventListener('click', onRecall);
     feedBtn.removeEventListener('click', onFeedBtn);
@@ -5502,6 +6375,7 @@
     unbindAura();
     unbindDim();
     unbindSfx();
+    unbindUpd();
     sizeSeg.removeEventListener('click', onSelectSize);
     document.removeEventListener('input', onComposerInput, true);
     document.removeEventListener('beforeinput', onComposerInput, true);
@@ -5524,11 +6398,18 @@
     delete window.__geminiPetSetLang;
     delete window.__geminiPetSetOutfit;
     delete window.__geminiPetLoadPack;
+    delete window.__geminiPetSetPackManifest;
+    delete window.__geminiPetSetUpdate;
     delete window.__geminiPetHash;
   };
 
   if (state.prefs.pomo > 0) resetPomoTimer(false);
   renderQuota();
   ensurePackLoaded(getActiveOutfit());
+  window.setTimeout(() => {
+    if (!actor.isConnected) return;
+    const celebrated = checkSpecialDates();
+    if (!celebrated && !state.prefs.onboarded) showTourStep(0);
+  }, 2400);
   rafId = requestAnimationFrame(tick);
 })();

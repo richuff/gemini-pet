@@ -9,7 +9,7 @@
  *   3. 通过 CDP Runtime.addBinding('__geminiPetBridge') 接收 UI 点击刷新请求，即时推送最新额度
  */
 
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
@@ -22,6 +22,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const UI_SCRIPT_PATH = path.join(__dirname, 'pet_ui.js');
 const PACKS_DIR = path.join(__dirname, 'packs');
+const PLUGIN_JSON_PATH = path.resolve(__dirname, '..', '..', 'plugin.json');
+const UPDATE_CHECK_INTERVAL_MS = 24 * 3_600_000;
 const LOCK_PORT = 58129;
 const POLL_QUOTA_MS = 60_000;
 const REFRESH_MIN_GAP_MS = 2_500;
@@ -542,12 +544,126 @@ function loadUiScript() {
   }
 }
 
+function getCurrentVersion() {
+  try {
+    const manifest = JSON.parse(readFileSync(PLUGIN_JSON_PATH, 'utf8'));
+    return typeof manifest.version === 'string' ? manifest.version : '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
+
+function compareSemver(a, b) {
+  const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  }
+  return 0;
+}
+
+let lastUpdateInfo = null;
+let lastUpdateCheckAt = 0;
+
+function fetchLatestRelease() {
+  return new Promise((resolve) => {
+    const req = https.get(
+      {
+        hostname: 'api.github.com',
+        path: '/repos/richuff/gemini-pet/releases/latest',
+        headers: { 'User-Agent': 'gemini-pet-sidecar', Accept: 'application/vnd.github+json' },
+        timeout: 5000,
+      },
+      (res) => {
+        let body = '';
+        res.on('data', (c) => { body += c; if (body.length > 65_536) req.destroy(); });
+        res.on('end', () => {
+          if (res.statusCode !== 200) { resolve(null); return; }
+          try {
+            const json = JSON.parse(body);
+            const latest = String(json.tag_name || '').replace(/^v/i, '');
+            const current = getCurrentVersion();
+            if (!latest) { resolve(null); return; }
+            const url = typeof json.html_url === 'string' && json.html_url.startsWith('https://github.com/richuff/gemini-pet/')
+              ? json.html_url
+              : 'https://github.com/richuff/gemini-pet/releases';
+            resolve({ current, latest, hasUpdate: compareSemver(latest, current) > 0, url });
+          } catch {
+            resolve(null);
+          }
+        });
+        res.on('error', () => resolve(null));
+      },
+    );
+    req.on('timeout', () => { req.destroy(); resolve(null); });
+    req.on('error', () => resolve(null));
+  });
+}
+
+async function checkUpdateIfDue(force = false) {
+  const now = Date.now();
+  if (!force && lastUpdateInfo && now - lastUpdateCheckAt < UPDATE_CHECK_INTERVAL_MS) return lastUpdateInfo;
+  lastUpdateCheckAt = now;
+  const info = await fetchLatestRelease();
+  if (info) {
+    lastUpdateInfo = info;
+    if (info.hasUpdate) LOG(`[Update] New version available: v${info.latest} (current v${info.current})`);
+  }
+  return lastUpdateInfo;
+}
+
+function scanCustomPacks() {
+  if (!existsSync(PACKS_DIR)) return [];
+  const builtIns = {
+    santa: { icon: '🎄', name: 'Santa', nameZh: '圣诞' },
+    cny: { icon: '🏮', name: 'CNY', nameZh: '新年' },
+    moon: { icon: '🌕', name: 'Mid-Autumn', nameZh: '中秋' },
+    witch: { icon: '🎃', name: 'Witch', nameZh: '万圣' },
+  };
+  const list = [];
+  try {
+    for (const file of readdirSync(PACKS_DIR)) {
+      if (!/^[a-z0-9_-]+\.json$/i.test(file)) continue;
+      const outfit = file.slice(0, -5);
+      if (!/^[a-z0-9_-]+$/.test(outfit)) continue;
+      try {
+        const parsed = JSON.parse(readFileSync(path.join(PACKS_DIR, file), 'utf8'));
+        const frames = parsed?.frames || {};
+        if (!frames[`${outfit}_sit_idle`] && !frames.sit_idle) continue;
+        const meta = builtIns[outfit] || {};
+        list.push({
+          id: outfit,
+          icon: typeof parsed.icon === 'string' ? parsed.icon.slice(0, 4) : (meta.icon || '🎀'),
+          name: typeof parsed.name === 'string' ? parsed.name.slice(0, 20) : (meta.name || outfit),
+          nameZh: typeof parsed.nameZh === 'string' ? parsed.nameZh.slice(0, 16) : (meta.nameZh || meta.name || outfit),
+          autoDates: Array.isArray(parsed.autoDates) ? parsed.autoDates.slice(0, 6) : null,
+          custom: !builtIns[outfit],
+        });
+      } catch {
+        /* skip malformed pack */
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return list;
+}
+
 function loadPackJson(outfit) {
   if (!/^[a-z0-9_-]+$/.test(outfit)) return null;
   try {
     const p = path.join(PACKS_DIR, `${outfit}.json`);
     if (!existsSync(p)) return null;
-    return readFileSync(p, 'utf8');
+    const raw = readFileSync(p, 'utf8');
+    // Normalize unprefixed custom pack frame keys cleanly into <outfit>_<frame>
+    const parsed = JSON.parse(raw);
+    const frames = parsed?.frames || {};
+    const normalized = {};
+    for (const [k, v] of Object.entries(frames)) {
+      const key = k.startsWith(`${outfit}_`) ? k : `${outfit}_${k}`;
+      normalized[key] = v;
+    }
+    return JSON.stringify({ ...parsed, outfit, frames: normalized });
   } catch (err) {
     LOG(`[Pack] Failed to read ${outfit}:`, err.message);
     return null;
@@ -611,6 +727,23 @@ class PageSession {
     });
   }
 
+  async pushPackManifest() {
+    if (!this.ws || this.ws.readyState !== 1) return;
+    const list = scanCustomPacks();
+    await this.send('Runtime.evaluate', {
+      expression: `window.__geminiPetSetPackManifest && window.__geminiPetSetPackManifest(${JSON.stringify(list)})`,
+      returnByValue: false,
+    });
+  }
+
+  async pushUpdateInfo(info = lastUpdateInfo) {
+    if (!info || !this.ws || this.ws.readyState !== 1) return;
+    await this.send('Runtime.evaluate', {
+      expression: `window.__geminiPetSetUpdate && window.__geminiPetSetUpdate(${JSON.stringify(info)})`,
+      returnByValue: false,
+    });
+  }
+
   async ensureInjected() {
     if (this.busy || this.closed || !cachedUi) return;
     this.busy = true;
@@ -626,7 +759,9 @@ class PageSession {
           expression: cachedUi.code,
           returnByValue: false,
         });
+        await this.pushPackManifest();
         await this.pushQuota(lastQuotaPayload);
+        if (lastUpdateInfo) await this.pushUpdateInfo(lastUpdateInfo);
       }
     } finally {
       this.busy = false;
@@ -673,6 +808,11 @@ class PageSession {
               returnByValue: false,
             });
           }
+        } else if (cmd === 'refreshPacks') {
+          await this.pushPackManifest();
+        } else if (cmd === 'checkUpdate') {
+          const info = await checkUpdateIfDue(true);
+          if (info) await this.pushUpdateInfo(info);
         }
       }
       if (msg.method === 'Page.frameNavigated' || msg.method === 'Page.loadEventFired') {
@@ -755,6 +895,12 @@ async function main() {
   refreshUiCache();
   await fetchQuotaNow(true);
   await scanTargets();
+  setTimeout(async () => {
+    const info = await checkUpdateIfDue(false);
+    if (info) {
+      for (const s of sessions.values()) s.pushUpdateInfo(info);
+    }
+  }, 6000);
 
   setInterval(async () => {
     const changed = refreshUiCache();
