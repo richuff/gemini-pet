@@ -15,13 +15,109 @@
 
   const STORAGE_KEY = '__gemini_pet_prefs_v1';
   const BOND_STORAGE_KEY = '__gemini_pet_bond_v1';
+  const QHIST_STORAGE_KEY = '__gemini_pet_qhist_v1';
   const LANG_STORAGE_KEY = 'gemini-pet:lang';
   const SEASON_ORDER = ['auto', 'spring', 'summer', 'autumn', 'winter', 'off'];
   const OUTFIT_ORDER = ['auto', 'default', 'santa', 'cny', 'moon', 'witch'];
   const OUTFIT_ICONS = { default: '✦', santa: '🎄', cny: '🏮', moon: '🌕', witch: '🎃' };
-  const POMO_ORDER = [0, 45, 60];
+  const POMO_ORDER = [0, 25, 45, 60];
   const SCALE_OPTIONS = [0.85, 1, 1.18];
   const IDLE_SLEEP_MS = 300_000;
+  const loadQHist = () => {
+    try {
+      const raw = localStorage.getItem(QHIST_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch (_) {}
+    return {};
+  };
+  const saveQHist = (h) => {
+    try { localStorage.setItem(QHIST_STORAGE_KEY, JSON.stringify(h)); } catch (_) {}
+  };
+  const getWinPct = (w) => {
+    if (!w) return null;
+    if (typeof w.remainingPct === 'number') return w.remainingPct;
+    if (typeof w.pct === 'number') return w.pct;
+    return null;
+  };
+  const recordQuotaSamples = (hist, payload) => {
+    if (!payload || !payload.ok || !Array.isArray(payload.pools)) return;
+    const now = Date.now();
+    const cutoff = now - 7 * 86_400_000;
+    let changed = false;
+    payload.pools.forEach((p) => {
+      const pct = getWinPct(p.fiveHour) ?? getWinPct(p.weekly);
+      if (pct == null || !Number.isFinite(pct)) return;
+      const arr = Array.isArray(hist[p.id]) ? hist[p.id].filter((x) => x && x.t >= cutoff && typeof x.p === 'number') : [];
+      const last = arr[arr.length - 1];
+      if (!last || now - last.t >= 180_000 || Math.abs(last.p - pct) >= 0.4) {
+        arr.push({ t: now, p: Math.round(pct * 10) / 10 });
+        if (arr.length > 120) arr.splice(0, arr.length - 120);
+        hist[p.id] = arr;
+        changed = true;
+      }
+    });
+    if (changed) saveQHist(hist);
+  };
+  const buildSparklineSvg = (points, is3p) => {
+    const w = 78;
+    const h = 15;
+    const color = is3p ? '#60a5fa' : '#a855f7';
+    if (!Array.isArray(points) || points.length === 0) return '';
+    if (points.length === 1) {
+      const y = h - 2 - (Math.max(0, Math.min(100, points[0].p)) / 100) * (h - 4);
+      return `<svg class="gp-spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><line x1="2" y1="${y.toFixed(1)}" x2="${w - 4}" y2="${y.toFixed(1)}" stroke="${color}" stroke-width="1.2" stroke-dasharray="2 3" opacity="0.45"/><circle cx="${w - 3}" cy="${y.toFixed(1)}" r="2" fill="${color}"/></svg>`;
+    }
+    const recent = points.slice(-24);
+    const tMin = recent[0].t;
+    const tSpan = Math.max(1, recent[recent.length - 1].t - tMin);
+    const coords = recent.map((pt) => {
+      const x = recent.length > 1 ? 2 + ((pt.t - tMin) / tSpan) * (w - 6) : w - 3;
+      const y = h - 2 - (Math.max(0, Math.min(100, pt.p)) / 100) * (h - 4);
+      return [x, y];
+    });
+    const d = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c[0].toFixed(1)} ${c[1].toFixed(1)}`).join(' ');
+    const area = `${d} L${coords[coords.length - 1][0].toFixed(1)} ${h} L${coords[0][0].toFixed(1)} ${h} Z`;
+    const last = coords[coords.length - 1];
+    return `<svg class="gp-spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><path d="${area}" fill="${color}" opacity="0.14"/><path d="${d}" fill="none" stroke="${color}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2" fill="${color}"/></svg>`;
+  };
+  const estimateBurnEta = (points, win) => {
+    const winPct = getWinPct(win);
+    if (!Array.isArray(points) || points.length < 2 || winPct == null) return null;
+    const cur = points[points.length - 1];
+    const now = cur.t;
+    let start = null;
+    for (let i = points.length - 2; i >= 0; i--) {
+      const pt = points[i];
+      if (now - pt.t > 9_000_000) break;
+      if (pt.p + 1.5 < cur.p) break;
+      if (pt.p > cur.p) start = pt;
+    }
+    if (!start) return null;
+    const drop = start.p - cur.p;
+    const dtHours = (cur.t - start.t) / 3_600_000;
+    if (drop < 1.2 || dtHours < 0.03) return null;
+    const rate = drop / dtHours;
+    if (rate < 1.0) return null;
+    const etaMs = (winPct / rate) * 3_600_000;
+    if (!Number.isFinite(etaMs) || etaMs <= 0 || etaMs > 48 * 3_600_000) return null;
+    const resetMs = win.resetTime ? Date.parse(win.resetTime) - Date.now() : Infinity;
+    return { etaMs, warn: Number.isFinite(resetMs) && resetMs > 0 && etaMs < resetMs };
+  };
+  const fmtEtaShort = (ms) => {
+    const mins = Math.max(1, Math.round(ms / 60_000));
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return h > 0 ? `${h}h ${m}m` : `${m}m`;
+  };
+  const fmtMmSs = (ms) => {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  };
   const localDateStr = (d = new Date()) => {
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -121,16 +217,16 @@
       qCrit: '“Whoa! Almost empty—take a quick breather!”',
       soundLabel: 'Chime',
       alertsLabel: 'Alerts',
-      pomoLabel: 'Break',
+      pomoLabel: 'Focus',
       outfitLabel: 'Outfit',
-      menuOutfit: 'Cycle outfit',
+      menuOutfit: 'Outfit',
       auraLabel: 'Quota Aura',
       on: 'On',
       off: 'Off',
       feedBtn: 'Feed',
       menuFeed: 'Feed Antigravity',
-      menuPose: 'Preview pose',
-      menuPomo: 'Break timer',
+      menuPose: 'Next pose',
+      menuPomo: 'Focus timer',
       menuSeason: 'Cycle season',
       menuHide: 'Hide 1 hour',
       menuSettings: 'Settings',
@@ -179,6 +275,31 @@
       fortuneDo: 'Do',
       fortuneAvoid: 'Avoid',
       fortuneLucky: 'Lucky',
+      activePool: 'ACTIVE',
+      etaLeft: (t) => `~${t} left`,
+      etaWarn: (t) => `~${t} · runs out early`,
+      pomoStart: 'Start',
+      pomoPause: 'Pause',
+      pomoReset: 'Reset',
+      toastModelGemini: 'Yay~ back to Gemini! ✦',
+      toastModel3p: (name) => `Ooh… peeking at ${name}? Hmph~`,
+      toastGenDone: 'All done! ✦',
+      toastGenStop: 'Paused! Take your time~',
+      toastGenErr: 'Oops, hit a snag—let’s try again~',
+      toastFocusDone: (m) => `Focus ${m}m complete! Stretch & sip water~`,
+      tabQuota: 'Quota',
+      tabBond: (lv) => `Lv.${lv}`,
+      tabSettings: 'Settings',
+      grpAppearance: 'Appearance',
+      grpCompanion: 'Companion',
+      grpSystem: 'Audio & Language',
+      menuSecPlay: 'Play',
+      menuSecQuick: 'Quick',
+      menuMotion: 'Motion',
+      trendTrack: 'Tracking trend…',
+      trendSteady: 'Steady',
+      bondDayBadge: (d) => `Day ${d}`,
+      pomoOffAria: 'Turn off timer',
     },
     zh: {
       actorTitle: '单击查看周额度/五小时额度 · 拖拽提起 · 双击切换漫步/固定',
@@ -223,16 +344,16 @@
       qCrit: '「呜哇！要哈气了！快休息一下等额度刷新呀！」',
       soundLabel: '提示音',
       alertsLabel: '提醒',
-      pomoLabel: '休息',
+      pomoLabel: '专注番茄',
       outfitLabel: '服饰',
-      menuOutfit: '切换服饰',
+      menuOutfit: '节日服饰',
       auraLabel: '额度光晕',
       on: '开',
       off: '关',
       feedBtn: '投喂',
       menuFeed: '投喂 Antigravity',
-      menuPose: '切换动作预览',
-      menuPomo: '久坐提醒',
+      menuPose: '换个动作',
+      menuPomo: '专注番茄',
       menuSeason: '切换季节地板',
       menuHide: '隐身 1 小时',
       menuSettings: '打开设置',
@@ -281,6 +402,31 @@
       fortuneDo: '宜',
       fortuneAvoid: '忌',
       fortuneLucky: '幸运色',
+      activePool: '当前',
+      etaLeft: (t) => `约还能用 ${t}`,
+      etaWarn: (t) => `约 ${t} 后见底`,
+      pomoStart: '开始',
+      pomoPause: '暂停',
+      pomoReset: '重置',
+      toastModelGemini: '耶~ 回来找 Gemini娘 啦！✦',
+      toastModel3p: (name) => `唔…去偷看 ${name} 啦？哼~`,
+      toastGenDone: '搞定啦！✦',
+      toastGenStop: '先暂停啦，整理好思路再继续~',
+      toastGenErr: '唔…卡住啦，再试一次吧~',
+      toastFocusDone: (m) => `专注 ${m} 分钟完成！起来伸个懒腰喝口水~`,
+      tabQuota: '额度',
+      tabBond: (lv) => `Lv.${lv}`,
+      tabSettings: '设置',
+      grpAppearance: '外观与装扮',
+      grpCompanion: '陪伴与专注',
+      grpSystem: '声音与语言',
+      menuSecPlay: '互动玩耍',
+      menuSecQuick: '快捷切换',
+      menuMotion: '移动模式',
+      trendTrack: '记录趋势中…',
+      trendSteady: '消耗平稳',
+      bondDayBadge: (d) => `第 ${d} 天`,
+      pomoOffAria: '关闭专注计时',
     },
   };
   const detectSeason = () => {
@@ -1090,15 +1236,15 @@
     #gemini-pet-bubble {
       position: fixed;
       z-index: 6;
-      width: 306px;
-      padding: 13px 14px 11px;
+      width: 314px;
+      padding: 12px 13px 10px;
       border-radius: 16px;
       color: var(--gp-fg);
       background: var(--gp-bg);
       border: 1px solid var(--gp-border);
       box-shadow: var(--gp-shadow);
-      backdrop-filter: blur(18px) saturate(140%);
-      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      backdrop-filter: blur(20px) saturate(145%);
+      -webkit-backdrop-filter: blur(20px) saturate(145%);
       pointer-events: none;
       opacity: 0;
       transform: translateY(8px) scale(0.95);
@@ -1129,14 +1275,50 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
-    .gp-meta-row {
-      display: flex;
+    #${LAYER_ID} .gp-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 3px;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--gp-track);
+      margin-bottom: 9px;
+    }
+    #${LAYER_ID} .gp-tab {
+      border: 1px solid transparent;
+      border-radius: 7.5px;
+      background: transparent;
+      color: var(--gp-muted);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4.5px 6px;
+      cursor: pointer;
+      display: inline-flex;
       align-items: center;
-      gap: 6px;
-      margin: 0 0 8px;
+      justify-content: center;
+      gap: 4px;
+      transition: background 0.15s, color 0.15s, box-shadow 0.15s, border-color 0.15s;
+      white-space: nowrap;
     }
+    #${LAYER_ID} .gp-tab:hover { color: var(--gp-fg); }
+    #${LAYER_ID} .gp-tab.is-active {
+      background: var(--gp-bg);
+      color: var(--gp-chip-fg);
+      border-color: rgba(139, 108, 224, 0.22);
+      box-shadow: 0 2px 6px rgba(72, 48, 130, 0.14);
+    }
+    #${LAYER_ID}[data-dark="true"] .gp-tab.is-active {
+      background: rgba(139, 92, 246, 0.28);
+      color: #f5f3ff;
+      border-color: rgba(196, 181, 253, 0.30);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+    }
+    .gp-tab-heart { color: #ec4899; font-size: 10px; }
+    .gp-tab-pane { display: none; }
+    .gp-tab-pane.is-active { display: block; }
     .gp-title-wrap {
       display: flex;
       align-items: center;
@@ -1211,7 +1393,106 @@
       border-radius: 11px;
       background: var(--gp-bg-soft);
       margin-bottom: 7px;
+      border: 1px solid rgba(139, 108, 224, 0.14);
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
+    .gp-pool.is-active-pool {
+      border-color: rgba(168, 85, 247, 0.48);
+      box-shadow: 0 0 0 1px rgba(168, 85, 247, 0.14), 0 4px 12px rgba(139, 92, 246, 0.12);
+    }
+    .gp-pool.is-active-pool.is-3p {
+      border-color: rgba(59, 130, 246, 0.48);
+      box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.14), 0 4px 12px rgba(59, 130, 246, 0.12);
+    }
+    .gp-active-pill {
+      font-size: 8.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: rgba(168, 85, 247, 0.15);
+      color: var(--gp-chip-fg);
+      margin-left: 5px;
+    }
+    .gp-pool.is-3p .gp-active-pill {
+      background: rgba(59, 130, 246, 0.15);
+      color: #2563eb;
+    }
+    #${LAYER_ID}[data-dark="true"] .gp-pool.is-3p .gp-active-pill { color: #93c5fd; }
+    .gp-trend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 5px;
+      padding-top: 4px;
+      border-top: 1px dashed rgba(139, 108, 224, 0.16);
+      font-size: 9.5px;
+      color: var(--gp-muted);
+    }
+    .gp-spark { display: block; flex: 0 0 auto; overflow: visible; }
+    .gp-eta { font-size: 9.5px; font-weight: 600; white-space: nowrap; }
+    .gp-eta.is-warn { color: #e11d48; }
+    #${LAYER_ID}[data-dark="true"] .gp-eta.is-warn { color: #fb7185; }
+    .gp-pomo-chip {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1.5px 6.5px;
+      border-radius: 999px;
+      background: rgba(249, 115, 22, 0.12);
+      color: #c2410c;
+      border: 1px solid rgba(249, 115, 22, 0.28);
+      white-space: nowrap;
+      cursor: pointer;
+      font-family: inherit;
+      font-variant-numeric: tabular-nums;
+      display: none;
+    }
+    .gp-pomo-chip.is-visible { display: inline-flex; align-items: center; gap: 3px; }
+    .gp-pomo-chip.is-paused { opacity: 0.68; }
+    #${LAYER_ID}[data-dark="true"] .gp-pomo-chip {
+      background: rgba(251, 146, 60, 0.18);
+      color: #fdba74;
+      border-color: rgba(251, 146, 60, 0.34);
+    }
+    .gp-pomo-bar {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      padding: 5px 8px;
+      border-radius: 10px;
+      background: var(--gp-bg-soft);
+      border: 1px solid rgba(249, 115, 22, 0.24);
+      font-size: 10px;
+    }
+    .gp-pomo-bar.is-visible { display: flex; }
+    .gp-pomo-track {
+      flex: 1;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--gp-track);
+      overflow: hidden;
+    }
+    .gp-pomo-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #fb923c, #f43f5e);
+      transition: width 0.4s linear;
+    }
+    .gp-pomo-time { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--gp-fg); }
+    .gp-pomo-mini-btn {
+      border: none;
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 9.5px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      background: var(--gp-btn-bg);
+      color: var(--gp-chip-fg);
+    }
+    .gp-pomo-mini-btn:hover { background: var(--gp-btn-hover); }
     .gp-pool:last-of-type { margin-bottom: 0; }
     .gp-pool-head {
       display: flex;
@@ -1355,27 +1636,40 @@
       color: var(--gp-chip-fg);
     }
     .gp-settings-panel {
-      display: none;
+      display: flex;
       flex-direction: column;
-      gap: 3px;
-      margin-bottom: 7px;
-      padding: 6px 9px;
-      border-radius: 11px;
-      background: var(--gp-bg-soft);
-      border: 1px solid var(--gp-border);
-      max-height: 312px;
+      gap: 5px;
+      max-height: 410px;
       overflow-y: auto;
       scrollbar-width: thin;
+      padding-right: 1px;
     }
-    .gp-settings-panel.is-open { display: flex; }
+    .gp-set-group {
+      display: flex;
+      flex-direction: column;
+      gap: 3.5px;
+      padding: 6px 8.5px;
+      border-radius: 10px;
+      background: var(--gp-bg-soft);
+      border: 1px solid rgba(139, 108, 224, 0.15);
+    }
+    .gp-set-group-title {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--gp-chip-fg);
+      opacity: 0.78;
+      margin-bottom: 1px;
+    }
     .gp-set-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       font-size: 11px;
-      color: var(--gp-muted);
-      font-weight: 600;
+      color: var(--gp-fg);
+      font-weight: 500;
     }
     .gp-seg {
       display: inline-flex;
@@ -1391,7 +1685,7 @@
       font-family: inherit;
       font-size: 10px;
       font-weight: 600;
-      padding: 2px 7px;
+      padding: 2.5px 6.5px;
       border-radius: 5px;
       cursor: pointer;
       transition: background 0.14s, color 0.14s;
@@ -1402,56 +1696,40 @@
       box-shadow: 0 1px 3px rgba(72, 48, 130, 0.14);
     }
 
-    /* 好感度小徽章（可点击展开羁绊/成就/运势抽屉） */
-    .gp-bond-chip {
-      font-size: 9.5px;
-      font-weight: 700;
-      padding: 1.5px 7px;
-      border-radius: 999px;
-      background: rgba(244, 114, 182, 0.14);
-      color: #db2777;
-      border: 1px solid rgba(244, 114, 182, 0.24);
-      white-space: nowrap;
-      cursor: pointer;
-      font-family: inherit;
-      transition: transform 0.12s, background 0.14s, border-color 0.14s;
-    }
-    .gp-bond-chip:hover,
-    .gp-bond-chip.is-open {
-      background: rgba(244, 114, 182, 0.24);
-      border-color: rgba(244, 114, 182, 0.48);
-      transform: translateY(-0.5px);
-    }
-    #${LAYER_ID}[data-dark="true"] .gp-bond-chip {
-      background: rgba(244, 114, 182, 0.20);
-      color: #f9a8d4;
-      border-color: rgba(244, 114, 182, 0.32);
-    }
+    /* 羁绊与成就面板 */
     .gp-bond-drawer {
-      display: none;
+      display: flex;
       flex-direction: column;
-      gap: 6px;
-      margin-bottom: 7px;
-      padding: 7px 9px;
-      border-radius: 11px;
-      background: var(--gp-bg-soft);
-      border: 1px solid var(--gp-border);
+      gap: 8px;
       font-size: 10.5px;
       color: var(--gp-fg);
-      max-height: 312px;
-      overflow-y: auto;
-      scrollbar-width: thin;
     }
-    .gp-bond-drawer.is-open { display: flex; }
+    .gp-bd-hero {
+      padding: 9px 10px;
+      border-radius: 11px;
+      background: var(--gp-bg-soft);
+      border: 1px solid rgba(244, 114, 182, 0.24);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
     .gp-bd-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-weight: 700;
-      color: var(--gp-chip-fg);
+      gap: 6px;
     }
+    .gp-bd-lv {
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 1.5px 8px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(244, 114, 182, 0.2), rgba(168, 85, 247, 0.2));
+      color: #db2777;
+    }
+    #${LAYER_ID}[data-dark="true"] .gp-bd-lv { color: #f9a8d4; }
     .gp-bd-streak {
-      font-size: 9.5px;
+      font-size: 10px;
       font-weight: 600;
       color: var(--gp-muted);
     }
@@ -1503,13 +1781,13 @@
       display: flex;
       align-items: center;
       gap: 5px;
-      padding: 3px 6px;
+      padding: 3.5px 6px;
       border-radius: 7px;
       background: var(--gp-bg);
-      border: 1px solid transparent;
+      border: 1px solid rgba(139, 108, 224, 0.10);
       font-size: 9.5px;
       color: var(--gp-muted);
-      opacity: 0.55;
+      opacity: 0.58;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -1731,36 +2009,45 @@
       text-align: right;
     }
 
-    /* 右键快捷菜单 */
+    /* 右键快捷菜单（标准左图标 + 中文字 + 右状态胶囊分组菜单） */
     #gemini-pet-menu {
       position: fixed;
-      min-width: 158px;
-      padding: 5px;
-      border-radius: 12px;
+      min-width: 204px;
+      padding: 6px;
+      border-radius: 13px;
       background: var(--gp-bg);
       border: 1px solid var(--gp-border);
       box-shadow: var(--gp-shadow);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(20px) saturate(145%);
+      -webkit-backdrop-filter: blur(20px) saturate(145%);
       z-index: 52;
       pointer-events: none;
       opacity: 0;
       transform: scale(0.94);
       transform-origin: bottom right;
       transition: opacity 0.14s ease, transform 0.14s ease;
+      box-sizing: border-box;
     }
     #gemini-pet-menu.gp-open {
       opacity: 1;
       transform: scale(1);
       pointer-events: auto;
     }
+    .gp-menu-sec {
+      padding: 3px 8px 2px;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--gp-muted);
+      opacity: 0.72;
+    }
     .gp-menu-item {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       width: 100%;
-      padding: 6px 9px;
+      padding: 5.5px 8px;
       border: 0;
       border-radius: 8px;
       background: transparent;
@@ -1770,11 +2057,36 @@
       font-weight: 500;
       text-align: left;
       cursor: pointer;
-      transition: background 0.12s;
+      transition: background 0.12s, color 0.12s;
     }
     .gp-menu-item:hover { background: var(--gp-btn-hover); color: var(--gp-chip-fg); }
-    .gp-menu-sep { height: 1px; margin: 4px 6px; background: var(--gp-border); opacity: 0.65; }
-    .gp-menu-hint { font-size: 10px; color: var(--gp-muted); }
+    .gp-mi-ico {
+      width: 16px;
+      flex: 0 0 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12.5px;
+      line-height: 1;
+    }
+    .gp-mi-lbl { flex: 1; min-width: 0; white-space: nowrap; }
+    .gp-menu-sep { height: 1px; margin: 5px 6px; background: var(--gp-border); opacity: 0.65; }
+    .gp-menu-hint {
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--gp-muted);
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--gp-track);
+      white-space: nowrap;
+    }
+    .gp-menu-kbd {
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--gp-muted);
+      opacity: 0.78;
+      white-space: nowrap;
+    }
 
     .gp-mini-ag {
       display: inline-block;
@@ -1875,16 +2187,20 @@
     </div>
     <div id="gemini-pet-toast" role="status" aria-live="polite"></div>
     <div id="gemini-pet-menu" role="menu">
-      <button type="button" class="gp-menu-item" data-act="feed"><span id="gp-m-feed">Feed Antigravity</span><span class="gp-mini-ag"></span></button>
-      <button type="button" class="gp-menu-item" data-act="star"><span id="gp-m-star">Toss golden star</span><span>⭐</span></button>
-      <button type="button" class="gp-menu-item" data-act="fortune"><span id="gp-m-fortune">Daily fortune</span><span>🎴</span></button>
-      <button type="button" class="gp-menu-item" data-act="pose"><span id="gp-m-pose">Preview pose</span><span class="gp-menu-hint" id="gp-m-pose-v">↻</span></button>
-      <button type="button" class="gp-menu-item" data-act="pomo"><span id="gp-m-pomo">Break timer</span><span class="gp-menu-hint" id="gp-m-pomo-v">Off</span></button>
-      <button type="button" class="gp-menu-item" data-act="season"><span id="gp-m-season">Cycle season</span><span class="gp-menu-hint" id="gp-m-season-v">Auto</span></button>
-      <button type="button" class="gp-menu-item" data-act="outfit"><span id="gp-m-outfit">Cycle outfit</span><span class="gp-menu-hint" id="gp-m-outfit-v">Auto</span></button>
+      <div class="gp-menu-sec" id="gp-ms-play">Play</div>
+      <button type="button" class="gp-menu-item" data-act="feed"><span class="gp-mi-ico"><span class="gp-mini-ag"></span></span><span class="gp-mi-lbl" id="gp-m-feed">Feed Antigravity</span></button>
+      <button type="button" class="gp-menu-item" data-act="star"><span class="gp-mi-ico">⭐</span><span class="gp-mi-lbl" id="gp-m-star">Toss golden star</span></button>
+      <button type="button" class="gp-menu-item" data-act="fortune"><span class="gp-mi-ico">🎴</span><span class="gp-mi-lbl" id="gp-m-fortune">Daily fortune</span></button>
       <div class="gp-menu-sep"></div>
-      <button type="button" class="gp-menu-item" data-act="settings"><span id="gp-m-settings">Settings</span><span>⚙</span></button>
-      <button type="button" class="gp-menu-item" data-act="hide"><span id="gp-m-hide">Hide 1 hour</span><span>☾</span></button>
+      <div class="gp-menu-sec" id="gp-ms-quick">Quick</div>
+      <button type="button" class="gp-menu-item" data-act="wander"><span class="gp-mi-ico">🐾</span><span class="gp-mi-lbl" id="gp-m-wander">Motion</span><span class="gp-menu-hint" id="gp-m-wander-v">Roam</span></button>
+      <button type="button" class="gp-menu-item" data-act="pomo"><span class="gp-mi-ico">🍅</span><span class="gp-mi-lbl" id="gp-m-pomo">Focus timer</span><span class="gp-menu-hint" id="gp-m-pomo-v">Off</span></button>
+      <button type="button" class="gp-menu-item" data-act="season"><span class="gp-mi-ico" id="gp-m-season-ico">❄</span><span class="gp-mi-lbl" id="gp-m-season">Season</span><span class="gp-menu-hint" id="gp-m-season-v">Auto</span></button>
+      <button type="button" class="gp-menu-item" data-act="outfit"><span class="gp-mi-ico" id="gp-m-outfit-ico">🎄</span><span class="gp-mi-lbl" id="gp-m-outfit">Outfit</span><span class="gp-menu-hint" id="gp-m-outfit-v">Auto</span></button>
+      <button type="button" class="gp-menu-item" data-act="pose"><span class="gp-mi-ico">✨</span><span class="gp-mi-lbl" id="gp-m-pose">Next pose</span><span class="gp-menu-hint" id="gp-m-pose-v">↻</span></button>
+      <div class="gp-menu-sep"></div>
+      <button type="button" class="gp-menu-item" data-act="settings"><span class="gp-mi-ico">⚙</span><span class="gp-mi-lbl" id="gp-m-settings">Settings</span></button>
+      <button type="button" class="gp-menu-item" data-act="hide"><span class="gp-mi-ico">☾</span><span class="gp-mi-lbl" id="gp-m-hide">Hide 1 hour</span><span class="gp-menu-kbd">Alt+Shift+P</span></button>
     </div>
     <button type="button" id="gemini-pet-recall">✦ Call Gemini-chan</button>
     <div id="gemini-pet-bubble" role="dialog" aria-label="Gemini-chan Quota Panel">
@@ -1900,110 +2216,135 @@
             </defs>
             <path d="M12 1.5C12.8 7.5 16.5 11.2 22.5 12C16.5 12.8 12.8 16.5 12 22.5C11.2 16.5 7.5 12.8 1.5 12C7.5 11.2 11.2 7.5 12 1.5Z" fill="url(#gp-star-g)"/>
           </svg>
-          <span class="gp-title" id="gp-title">Gemini-chan · Quota</span>
+          <span class="gp-title" id="gp-title">Gemini-chan</span>
+          <span class="gp-plan" id="gp-plan" style="display:none"></span>
         </div>
         <div class="gp-head-btns">
-          <button class="gp-icon-btn" id="gp-settings-btn" aria-label="Settings" title="Settings">⚙</button>
+          <button class="gp-icon-btn" id="gp-refresh-btn" aria-label="Refresh" title="Refresh"><span class="gp-spin">↻</span></button>
           <button class="gp-close" id="gp-close-btn" aria-label="Close">×</button>
         </div>
       </div>
-      <div class="gp-meta-row">
-        <span class="gp-plan" id="gp-plan" style="display:none"></span>
-        <button type="button" class="gp-bond-chip" id="gp-bond-chip" title="Bond & Achievements">♥ Lv.1 · D1</button>
+      <div class="gp-tabs" id="gp-tabs">
+        <button type="button" class="gp-tab is-active" data-tab="quota">✦ <span id="gp-t-quota">Quota</span></button>
+        <button type="button" class="gp-tab" data-tab="bond"><span class="gp-tab-heart">♥</span> <span id="gp-t-bond">Lv.1</span></button>
+        <button type="button" class="gp-tab" data-tab="settings">⚙ <span id="gp-t-settings">Settings</span></button>
       </div>
-      <div class="gp-bond-drawer" id="gp-bond-drawer"></div>
-      <div class="gp-settings-panel" id="gp-settings-panel">
-        <div class="gp-set-row">
-          <span id="gp-set-lang-lbl">Language</span>
-          <div class="gp-seg" id="gp-lang-seg">
-            <button type="button" data-lang="en">EN</button>
-            <button type="button" data-lang="zh">中文</button>
-          </div>
-        </div>
-        <div class="gp-set-row">
-          <span id="gp-set-season-lbl">Season</span>
-          <div class="gp-seg" id="gp-season-seg">
-            <button type="button" data-season="auto" id="gp-ss-auto">Auto</button>
-            <button type="button" data-season="spring">🌸</button>
-            <button type="button" data-season="summer">🌿</button>
-            <button type="button" data-season="autumn">🍁</button>
-            <button type="button" data-season="winter">❄</button>
-            <button type="button" data-season="off" id="gp-ss-off">Off</button>
-          </div>
-        </div>
-        <div class="gp-set-row">
-          <span id="gp-set-sound-lbl">Chime</span>
-          <div class="gp-seg" id="gp-sound-seg">
-            <button type="button" data-val="0" class="gp-lbl-off">Off</button>
-            <button type="button" data-val="1" class="gp-lbl-on">On</button>
-          </div>
-        </div>
-        <div class="gp-set-row">
-          <span id="gp-set-alerts-lbl">Alerts</span>
-          <div class="gp-seg" id="gp-alerts-seg">
-            <button type="button" data-val="0" class="gp-lbl-off">Off</button>
-            <button type="button" data-val="1" class="gp-lbl-on">On</button>
-          </div>
-        </div>
-        <div class="gp-set-row">
-          <span id="gp-set-pomo-lbl">Break</span>
-          <div class="gp-seg" id="gp-pomo-seg">
-            <button type="button" data-val="0" class="gp-lbl-off">Off</button>
-            <button type="button" data-val="45">45m</button>
-            <button type="button" data-val="60">60m</button>
-          </div>
-        </div>
-        <div class="gp-set-row">
-          <span id="gp-set-outfit-lbl">Outfit</span>
-          <div class="gp-seg" id="gp-outfit-seg">
-            <button type="button" data-outfit="auto" id="gp-of-auto">Auto</button>
-            <button type="button" data-outfit="default">✦</button>
-            <button type="button" data-outfit="santa">🎄</button>
-            <button type="button" data-outfit="cny">🏮</button>
-            <button type="button" data-outfit="moon">🌕</button>
-            <button type="button" data-outfit="witch" style="display:none">🎃</button>
-          </div>
-        </div>
-        <div class="gp-set-row">
-          <span id="gp-set-aura-lbl">Quota Aura</span>
-          <div class="gp-seg" id="gp-aura-seg">
-            <button type="button" data-val="0" class="gp-lbl-off">Off</button>
-            <button type="button" data-val="1" class="gp-lbl-on">On</button>
-          </div>
-        </div>
-        <div class="gp-set-row">
-          <span id="gp-set-size-lbl">Size</span>
-          <div class="gp-seg" id="gp-size-seg">
-            <button type="button" data-scale="0.85" id="gp-sz-s">S</button>
-            <button type="button" data-scale="1" id="gp-sz-m">M</button>
-            <button type="button" data-scale="1.18" id="gp-sz-l">L</button>
-          </div>
-        </div>
-        <div class="gp-set-row">
-          <span id="gp-set-dim-lbl">Idle Dim</span>
-          <div class="gp-seg" id="gp-dim-seg">
-            <button type="button" data-val="0" class="gp-lbl-off">Off</button>
-            <button type="button" data-val="1" class="gp-lbl-on">On</button>
-          </div>
-        </div>
-        <div class="gp-set-row">
-          <span id="gp-set-sfx-lbl">Mini SFX</span>
-          <div class="gp-seg" id="gp-sfx-seg">
-            <button type="button" data-val="0" class="gp-lbl-off">Off</button>
-            <button type="button" data-val="1" class="gp-lbl-on">On</button>
-          </div>
-        </div>
-        <div class="gp-set-shortcuts" id="gp-set-shortcuts">Dbl-click: Roam · Right-click: Menu · Drag: Lift · Alt+Shift+P: Hide</div>
+      <div class="gp-pomo-bar" id="gp-pomo-bar">
+        <span>🍅</span>
+        <div class="gp-pomo-track"><div class="gp-pomo-fill" id="gp-pomo-fill" style="width:100%"></div></div>
+        <span class="gp-pomo-time" id="gp-pomo-time">25:00</span>
+        <button type="button" class="gp-pomo-mini-btn" id="gp-pomo-toggle">Pause</button>
+        <button type="button" class="gp-pomo-mini-btn" id="gp-pomo-reset" title="Reset">↻</button>
+        <button type="button" class="gp-pomo-mini-btn" id="gp-pomo-off" title="Off">×</button>
       </div>
-      <div class="gp-quote" id="gp-quote"></div>
-      <div id="gp-body"></div>
+      <div class="gp-tab-pane is-active" id="gp-pane-quota">
+        <div class="gp-quote" id="gp-quote"></div>
+        <div id="gp-body"></div>
+      </div>
+      <div class="gp-tab-pane" id="gp-pane-bond">
+        <div class="gp-bond-drawer" id="gp-bond-drawer"></div>
+      </div>
+      <div class="gp-tab-pane" id="gp-pane-settings">
+        <div class="gp-settings-panel" id="gp-settings-panel">
+          <div class="gp-set-group">
+            <div class="gp-set-group-title" id="gp-sg-appearance">Appearance</div>
+            <div class="gp-set-row">
+              <span id="gp-set-season-lbl">Season</span>
+              <div class="gp-seg" id="gp-season-seg">
+                <button type="button" data-season="auto" id="gp-ss-auto">Auto</button>
+                <button type="button" data-season="spring">🌸</button>
+                <button type="button" data-season="summer">🌿</button>
+                <button type="button" data-season="autumn">🍁</button>
+                <button type="button" data-season="winter">❄</button>
+                <button type="button" data-season="off" id="gp-ss-off">Off</button>
+              </div>
+            </div>
+            <div class="gp-set-row">
+              <span id="gp-set-outfit-lbl">Outfit</span>
+              <div class="gp-seg" id="gp-outfit-seg">
+                <button type="button" data-outfit="auto" id="gp-of-auto">Auto</button>
+                <button type="button" data-outfit="default">✦</button>
+                <button type="button" data-outfit="santa">🎄</button>
+                <button type="button" data-outfit="cny">🏮</button>
+                <button type="button" data-outfit="moon">🌕</button>
+                <button type="button" data-outfit="witch" style="display:none">🎃</button>
+              </div>
+            </div>
+            <div class="gp-set-row">
+              <span id="gp-set-size-lbl">Size</span>
+              <div class="gp-seg" id="gp-size-seg">
+                <button type="button" data-scale="0.85" id="gp-sz-s">S</button>
+                <button type="button" data-scale="1" id="gp-sz-m">M</button>
+                <button type="button" data-scale="1.18" id="gp-sz-l">L</button>
+              </div>
+            </div>
+            <div class="gp-set-row">
+              <span id="gp-set-dim-lbl">Idle Dim</span>
+              <div class="gp-seg" id="gp-dim-seg">
+                <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+                <button type="button" data-val="1" class="gp-lbl-on">On</button>
+              </div>
+            </div>
+          </div>
+          <div class="gp-set-group">
+            <div class="gp-set-group-title" id="gp-sg-companion">Companion</div>
+            <div class="gp-set-row">
+              <span id="gp-set-pomo-lbl">Focus</span>
+              <div class="gp-seg" id="gp-pomo-seg">
+                <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+                <button type="button" data-val="25">25m</button>
+                <button type="button" data-val="45">45m</button>
+                <button type="button" data-val="60">60m</button>
+              </div>
+            </div>
+            <div class="gp-set-row">
+              <span id="gp-set-alerts-lbl">Alerts</span>
+              <div class="gp-seg" id="gp-alerts-seg">
+                <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+                <button type="button" data-val="1" class="gp-lbl-on">On</button>
+              </div>
+            </div>
+            <div class="gp-set-row">
+              <span id="gp-set-aura-lbl">Quota Aura</span>
+              <div class="gp-seg" id="gp-aura-seg">
+                <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+                <button type="button" data-val="1" class="gp-lbl-on">On</button>
+              </div>
+            </div>
+          </div>
+          <div class="gp-set-group">
+            <div class="gp-set-group-title" id="gp-sg-system">Audio & Language</div>
+            <div class="gp-set-row">
+              <span id="gp-set-lang-lbl">Language</span>
+              <div class="gp-seg" id="gp-lang-seg">
+                <button type="button" data-lang="en">EN</button>
+                <button type="button" data-lang="zh">中文</button>
+              </div>
+            </div>
+            <div class="gp-set-row">
+              <span id="gp-set-sound-lbl">Chime</span>
+              <div class="gp-seg" id="gp-sound-seg">
+                <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+                <button type="button" data-val="1" class="gp-lbl-on">On</button>
+              </div>
+            </div>
+            <div class="gp-set-row">
+              <span id="gp-set-sfx-lbl">Mini SFX</span>
+              <div class="gp-seg" id="gp-sfx-seg">
+                <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+                <button type="button" data-val="1" class="gp-lbl-on">On</button>
+              </div>
+            </div>
+          </div>
+          <div class="gp-set-shortcuts" id="gp-set-shortcuts">Dbl-click: Roam · Right-click: Menu · Drag: Lift · Alt+Shift+P: Hide</div>
+        </div>
+      </div>
       <div class="gp-foot">
         <span id="gp-updated">Syncing…</span>
         <div class="gp-actions">
-          <button class="gp-btn" id="gp-feed-btn" aria-label="Feed"><span class="gp-mini-ag"></span></button>
+          <button class="gp-btn" id="gp-feed-btn" aria-label="Feed"><span class="gp-mini-ag"></span> <span id="gp-feed-lbl">Feed</span></button>
           <button class="gp-btn" id="gp-season-btn"></button>
           <button class="gp-btn" id="gp-wander-btn"></button>
-          <button class="gp-btn" id="gp-refresh-btn"><span class="gp-spin">↻</span> <span id="gp-refresh-lbl">Refresh</span></button>
         </div>
       </div>
     </div>
@@ -2014,8 +2355,30 @@
   const toastEl = document.getElementById('gemini-pet-toast');
   const menuEl = document.getElementById('gemini-pet-menu');
   const recallBtn = document.getElementById('gemini-pet-recall');
-  const bondChipEl = document.getElementById('gp-bond-chip');
   const bondDrawerEl = document.getElementById('gp-bond-drawer');
+  const tabsEl = document.getElementById('gp-tabs');
+  const tQuotaLbl = document.getElementById('gp-t-quota');
+  const tBondLbl = document.getElementById('gp-t-bond');
+  const tSettingsLbl = document.getElementById('gp-t-settings');
+  const paneQuota = document.getElementById('gp-pane-quota');
+  const paneBond = document.getElementById('gp-pane-bond');
+  const paneSettings = document.getElementById('gp-pane-settings');
+  const sgAppearance = document.getElementById('gp-sg-appearance');
+  const sgCompanion = document.getElementById('gp-sg-companion');
+  const sgSystem = document.getElementById('gp-sg-system');
+  const pomoBarEl = document.getElementById('gp-pomo-bar');
+  const pomoFillEl = document.getElementById('gp-pomo-fill');
+  const pomoTimeEl = document.getElementById('gp-pomo-time');
+  const pomoToggleBtn = document.getElementById('gp-pomo-toggle');
+  const pomoResetBtn = document.getElementById('gp-pomo-reset');
+  const pomoOffBtn = document.getElementById('gp-pomo-off');
+  const msPlay = document.getElementById('gp-ms-play');
+  const msQuick = document.getElementById('gp-ms-quick');
+  const mWander = document.getElementById('gp-m-wander');
+  const mWanderV = document.getElementById('gp-m-wander-v');
+  const mSeasonIco = document.getElementById('gp-m-season-ico');
+  const mOutfitIco = document.getElementById('gp-m-outfit-ico');
+  const feedLbl = document.getElementById('gp-feed-lbl');
   const setSizeLbl = document.getElementById('gp-set-size-lbl');
   const sizeSeg = document.getElementById('gp-size-seg');
   const szSBtn = document.getElementById('gp-sz-s');
@@ -2041,7 +2404,6 @@
   const bubble = document.getElementById('gemini-pet-bubble');
   const titleEl = document.getElementById('gp-title');
   const planEl = document.getElementById('gp-plan');
-  const settingsBtn = document.getElementById('gp-settings-btn');
   const settingsPanel = document.getElementById('gp-settings-panel');
   const setLangLbl = document.getElementById('gp-set-lang-lbl');
   const setSeasonLbl = document.getElementById('gp-set-season-lbl');
@@ -2078,7 +2440,6 @@
   const seasonBtn = document.getElementById('gp-season-btn');
   const wanderBtn = document.getElementById('gp-wander-btn');
   const refreshBtn = document.getElementById('gp-refresh-btn');
-  const refreshLbl = document.getElementById('gp-refresh-lbl');
   const closeBtn = document.getElementById('gp-close-btn');
 
   const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2086,12 +2447,14 @@
   const state = {
     prefs: loadPrefs(),
     bond: loadBond(),
+    qHist: loadQHist(),
     pct: 0.87,
     targetPct: 0.87,
     curSink: 20, // 平滑插值：坐姿下脚垂入输入框上沿(~20px)，站/走姿脚踩在地面(~5px)
     mode: 'sit', // sit | wink | walk | wave | happy | sleep | drag | fall | land | think | nom | stretch | peek | shiver | pat | dizzy | typing | send1 | send2
     facing: 'idle',
     bubbleOpen: false,
+    activeTab: 'quota',
     menuOpen: false,
     quota: null,
     refreshing: false,
@@ -2114,11 +2477,21 @@
     lastGenCheckAt: 0,
     isGenerating: false,
     genStartedAt: 0,
+    userCancelledAt: 0,
+    lastErrCheckAt: 0,
+    lastErrSig: '',
+    lastErrToastAt: 0,
+    activeModelFamily: null,
+    activeModelName: '',
     prevQuotaMin: null,
     alertedLow20: false,
     alertedLow10: false,
     lateNightShown: false,
     pomoStartedAt: Date.now(),
+    pomoRunning: false,
+    pomoRemainMs: 0,
+    pomoLastTickAt: Date.now(),
+    pomoUiUpdatedAt: 0,
     toastTimer: 0,
     treatActive: false,
     treatKind: 'candy', // candy | star
@@ -3032,7 +3405,7 @@
     saveBond(state.bond);
     const nextLv = getBondLevel(state.bond.xp);
     syncSettingsUI();
-    if (bondDrawerEl.classList.contains('is-open')) renderBondDrawer();
+    if (state.activeTab === 'bond') renderBondDrawer();
     if (nextLv > prevLv) {
       showToast(L().toastLvUp(nextLv), 4500);
       burstSparkles(9);
@@ -3044,31 +3417,37 @@
     const tr = L();
     const isZh = state.prefs.lang === 'zh';
     const lv = getBondLevel(state.bond.xp);
+    const days = getBondDays(state.bond.firstDay);
     const curFloor = getBondLevelXp(lv);
     const nextNeed = getBondLevelXp(lv + 1);
     const pct = lv >= 10 ? 100 : Math.max(4, Math.min(100, Math.round(((state.bond.xp - curFloor) / Math.max(1, nextNeed - curFloor)) * 100)));
     const xpTxt = lv >= 10 ? tr.bondMax : tr.bondNext(state.bond.xp - curFloor, nextNeed - curFloor);
     const achHtml = ACHIEVEMENTS.map((a) => {
       const earned = a.check(state.bond);
-      return `<div class="gp-ach${earned ? ' is-earned' : ''}"><span>${a.icon}</span><span>${escapeHtml(isZh ? a.zh : a.en)}</span></div>`;
+      return `<div class="gp-ach${earned ? ' is-earned' : ''}"><span>${a.icon}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis">${escapeHtml(isZh ? a.zh : a.en)}</span>${earned ? '<span style="color:#a855f7;font-size:9px">✓</span>' : ''}</div>`;
     }).join('');
     const today = localDateStr();
     const drawnToday = state.bond.fortuneDay === today;
     const f = getDailyFortune();
     const fortuneHtml = drawnToday
       ? `<div class="gp-fortune-card">
-          <div class="gp-fortune-top"><span>${escapeHtml(tr.fortuneDrawn)}</span><span class="gp-fortune-tier">${escapeHtml(isZh ? f.tierZh : f.tierEn)}</span></div>
+          <div class="gp-fortune-top"><span>🎴 ${escapeHtml(tr.fortuneDrawn)}</span><span class="gp-fortune-tier">${escapeHtml(isZh ? f.tierZh : f.tierEn)}</span></div>
           <div><b>${escapeHtml(tr.fortuneDo)}:</b> ${escapeHtml(isZh ? f.doZh : f.doEn)}</div>
           <div><b>${escapeHtml(tr.fortuneAvoid)}:</b> ${escapeHtml(isZh ? f.noZh : f.noEn)}</div>
           <div><b>${escapeHtml(tr.fortuneLucky)}:</b> <span class="gp-fortune-dot" style="background:${f.color}"></span>${escapeHtml(isZh ? f.cZh : f.cEn)}</div>
         </div>`
       : `<button type="button" class="gp-fortune-btn" id="gp-fortune-draw-btn">🎴 ${escapeHtml(tr.fortuneBtn)}</button>`;
     bondDrawerEl.innerHTML = `
-      <div class="gp-bd-head"><span>${escapeHtml(tr.bondTitle)}</span><span class="gp-bd-streak">🔥 ${escapeHtml(tr.bondStreak(state.bond.streak || 1))}</span></div>
-      <div class="gp-bd-xp-row"><div class="gp-bd-xp-track"><div class="gp-bd-xp-fill" style="width:${pct}%"></div></div><span class="gp-bd-xp-txt">${escapeHtml(xpTxt)}</span></div>
-      <div class="gp-bd-perks">
-        <span class="gp-perk-pill${lv >= 3 ? ' is-unlocked' : ''}">🌈 ${escapeHtml(tr.perkTrail)}</span>
-        <span class="gp-perk-pill${lv >= 5 ? ' is-unlocked' : ''}">💬 ${escapeHtml(tr.perkCrown)}</span>
+      <div class="gp-bd-hero">
+        <div class="gp-bd-head">
+          <span class="gp-bd-lv">♥ Lv.${lv}</span>
+          <span class="gp-bd-streak">${escapeHtml(tr.bondDayBadge(days))} · 🔥 ${escapeHtml(tr.bondStreak(state.bond.streak || 1))}</span>
+        </div>
+        <div class="gp-bd-xp-row"><div class="gp-bd-xp-track"><div class="gp-bd-xp-fill" style="width:${pct}%"></div></div><span class="gp-bd-xp-txt">${escapeHtml(xpTxt)}</span></div>
+        <div class="gp-bd-perks">
+          <span class="gp-perk-pill${lv >= 3 ? ' is-unlocked' : ''}">🌈 ${escapeHtml(tr.perkTrail)}</span>
+          <span class="gp-perk-pill${lv >= 5 ? ' is-unlocked' : ''}">💬 ${escapeHtml(tr.perkCrown)}</span>
+        </div>
       </div>
       <div class="gp-ach-grid">${achHtml}</div>
       ${fortuneHtml}
@@ -3384,17 +3763,34 @@
     `;
   }
 
+  function setActiveTab(tab) {
+    const valid = tab === 'bond' || tab === 'settings' ? tab : 'quota';
+    state.activeTab = valid;
+    tabsEl.querySelectorAll('.gp-tab').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === valid));
+    paneQuota.classList.toggle('is-active', valid === 'quota');
+    paneBond.classList.toggle('is-active', valid === 'bond');
+    paneSettings.classList.toggle('is-active', valid === 'settings');
+    if (valid === 'bond') renderBondDrawer();
+    requestAnimationFrame(positionBubble);
+  }
+
   function syncSettingsUI() {
     const tr = L();
     const isZh = state.prefs.lang === 'zh';
     actor.title = tr.actorTitle;
     hintEl.textContent = tr.hint;
     bubble.setAttribute('aria-label', tr.dialogAria);
-    titleEl.textContent = tr.title;
-    settingsBtn.setAttribute('aria-label', tr.settingsAria);
-    settingsBtn.title = tr.settingsAria;
+    titleEl.textContent = isZh ? 'Gemini娘' : 'Gemini-chan';
+    refreshBtn.setAttribute('aria-label', tr.refresh);
+    refreshBtn.title = tr.refresh;
     closeBtn.setAttribute('aria-label', tr.closeAria);
     seasonBtn.title = tr.seasonTip;
+    tQuotaLbl.textContent = tr.tabQuota;
+    tBondLbl.textContent = tr.tabBond(getBondLevel(state.bond.xp));
+    tSettingsLbl.textContent = tr.tabSettings;
+    sgAppearance.textContent = tr.grpAppearance;
+    sgCompanion.textContent = tr.grpCompanion;
+    sgSystem.textContent = tr.grpSystem;
     setLangLbl.textContent = tr.langLabel;
     setSeasonLbl.textContent = tr.seasonLabel;
     setSoundLbl.textContent = tr.soundLabel;
@@ -3412,23 +3808,31 @@
     setShortcutsEl.textContent = tr.shortcutsHint;
     ssAutoBtn.textContent = tr.seasonAuto;
     ssOffBtn.textContent = tr.seasonOff;
-    feedBtn.title = tr.feedBtn;
+    feedBtn.title = tr.menuFeed;
+    feedLbl.textContent = tr.feedBtn;
+    msPlay.textContent = tr.menuSecPlay;
+    msQuick.textContent = tr.menuSecQuick;
     mFeed.textContent = tr.menuFeed;
     mStar.textContent = tr.menuStar;
     mFortune.textContent = tr.menuFortune;
+    mWander.textContent = tr.menuMotion;
+    mWanderV.textContent = state.prefs.wander ? tr.roaming : tr.pinned;
     mPose.textContent = tr.menuPose;
     mPomo.textContent = tr.menuPomo;
     mPomoV.textContent = state.prefs.pomo ? tr.pomoMin(state.prefs.pomo) : tr.off;
-    mSeason.textContent = tr.menuSeason;
+    mSeason.textContent = tr.seasonLabel;
     const sPref = state.prefs.season;
-    mSeasonV.textContent = sPref === 'off' ? tr.seasonOff : sPref === 'auto' ? tr.seasonAuto : (SEASON_META[sPref]?.icon || sPref);
-    mOutfit.textContent = tr.menuOutfit;
+    const sAct = getActiveSeason();
+    mSeasonIco.textContent = sPref === 'off' ? '🚫' : (SEASON_META[sPref === 'auto' ? sAct : sPref]?.icon || '❄');
+    mSeasonV.textContent = sPref === 'off' ? tr.seasonOff : sPref === 'auto' ? tr.seasonAuto : (isZh ? (SEASON_META[sPref]?.short || sPref) : (SEASON_META[sPref]?.shortEn || sPref));
+    mOutfit.textContent = tr.outfitLabel;
     const oPref = state.prefs.outfit || 'auto';
+    const oAct = getActiveOutfit();
+    mOutfitIco.textContent = OUTFIT_ICONS[oPref === 'auto' ? oAct : oPref] || '✦';
     mOutfitV.textContent = oPref === 'auto' ? tr.seasonAuto : (OUTFIT_ICONS[oPref] || oPref);
     mSettings.textContent = tr.menuSettings;
     mHide.textContent = tr.menuHide;
     recallBtn.textContent = tr.recallText;
-    bondChipEl.textContent = tr.bondChip(getBondLevel(state.bond.xp), getBondDays(state.bond.firstDay));
     layer.querySelectorAll('.gp-lbl-off').forEach((el) => { el.textContent = tr.off; });
     layer.querySelectorAll('.gp-lbl-on').forEach((el) => { el.textContent = tr.on; });
     soundSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.val === '1') === Boolean(state.prefs.sound)));
@@ -3443,9 +3847,9 @@
     sizeSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.scale) === getPetScale()));
     dimSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.val === '1') === Boolean(state.prefs.dimIdle)));
     sfxSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.val === '1') === Boolean(state.prefs.sfx)));
-    if (bondDrawerEl.classList.contains('is-open')) renderBondDrawer();
+    if (state.activeTab === 'bond') renderBondDrawer();
+    syncPomoUI();
     applyActorSize();
-    refreshLbl.textContent = tr.refresh;
     langSeg.querySelectorAll('button').forEach((b) => {
       b.classList.toggle('on', b.dataset.lang === (isZh ? 'zh' : 'en'));
     });
@@ -3504,13 +3908,26 @@
       .map((p) => {
         const is3p = p.id === '3p';
         const dotCls = is3p ? 'gp-dot is-3p' : 'gp-dot';
+        const isActivePool = Boolean(state.activeModelFamily && state.activeModelFamily !== 'unknown' && ((is3p && state.activeModelFamily === '3p') || (!is3p && state.activeModelFamily === 'gemini')));
+        const activeBadge = isActivePool ? `<span class="gp-active-pill">${escapeHtml(tr.activePool)}</span>` : '';
+        const pts = state.qHist[p.id] || [];
+        const targetWin = p.fiveHour || p.weekly;
+        const spark = buildSparklineSvg(pts, is3p);
+        const eta = estimateBurnEta(pts, targetWin);
+        const etaHtml = eta
+          ? `<span class="gp-eta${eta.warn ? ' is-warn' : ''}">${escapeHtml(eta.warn ? tr.etaWarn(fmtEtaShort(eta.etaMs)) : tr.etaLeft(fmtEtaShort(eta.etaMs)))}</span>`
+          : `<span class="gp-eta" style="opacity:0.72">${escapeHtml(pts.length >= 2 ? tr.trendSteady : tr.trendTrack)}</span>`;
+        const trendHtml = (spark || etaHtml)
+          ? `<div class="gp-trend-row">${spark}${etaHtml}</div>`
+          : '';
         return `
-          <div class="gp-pool">
+          <div class="gp-pool${is3p ? ' is-3p' : ''}${isActivePool ? ' is-active-pool' : ''}">
             <div class="gp-pool-head">
-              <span class="gp-pool-tag"><span class="${dotCls}"></span>${escapeHtml(p.label)}</span>
+              <span class="gp-pool-tag"><span class="${dotCls}"></span>${escapeHtml(p.label)}${activeBadge}</span>
             </div>
             ${renderQuotaRow(tr.fiveHour, p.fiveHour)}
             ${renderQuotaRow(tr.weekly, p.weekly)}
+            ${trendHtml}
           </div>
         `;
       })
@@ -3605,6 +4022,63 @@
 
   function isPeekFrame(name) {
     return Boolean(F.peek) && name === FRAMES.peek;
+  }
+
+  function detectActiveModel(boxEl) {
+    if (!boxEl) return null;
+    const btn = boxEl.querySelector('[data-testid="model-selector-trigger"]');
+    if (!btn) return null;
+    const raw = (btn.innerText || btn.textContent || btn.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ');
+    if (!raw) return null;
+    let family = 'unknown';
+    if (/gemini/i.test(raw)) family = 'gemini';
+    else if (/claude|gpt|\bo[134]\b|sonnet|opus|haiku|codex/i.test(raw)) family = '3p';
+    return { raw: raw.slice(0, 48), family };
+  }
+
+  function detectChatError() {
+    const candidates = document.querySelectorAll('[role="alert"], .text-destructive');
+    for (const el of candidates) {
+      if (layer.contains(el)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 40 || r.height < 14) continue;
+      const txt = (el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 120);
+      if (txt && /error|failed|retry|rate limit|quota exceeded|出错|失败|重试|限流/i.test(txt)) {
+        return txt;
+      }
+    }
+    return '';
+  }
+
+  function resetPomoTimer(autoStart = false) {
+    const mins = state.prefs.pomo || 0;
+    state.pomoRemainMs = mins * 60_000;
+    state.pomoRunning = Boolean(mins > 0 && autoStart);
+    state.pomoLastTickAt = Date.now();
+    state.pomoStartedAt = Date.now();
+    syncPomoUI();
+  }
+
+  function syncPomoUI() {
+    const mins = state.prefs.pomo || 0;
+    const tr = L();
+    if (!mins) {
+      pomoBarEl.classList.remove('is-visible');
+      mPomoV.textContent = tr.off;
+      return;
+    }
+    const totalMs = mins * 60_000;
+    if (state.pomoRemainMs <= 0 && !state.pomoRunning) state.pomoRemainMs = totalMs;
+    const remain = Math.max(0, state.pomoRemainMs);
+    const formatted = fmtMmSs(remain);
+    const pct = Math.max(0, Math.min(100, (remain / Math.max(1, totalMs)) * 100));
+    pomoBarEl.classList.add('is-visible');
+    pomoFillEl.style.width = `${pct.toFixed(1)}%`;
+    pomoTimeEl.textContent = formatted;
+    pomoToggleBtn.textContent = state.pomoRunning ? tr.pomoPause : tr.pomoStart;
+    pomoResetBtn.title = tr.pomoReset;
+    pomoOffBtn.title = tr.pomoOffAria;
+    mPomoV.textContent = state.pomoRunning ? formatted : tr.pomoMin(mins);
   }
 
   function isComposerGenerating(boxEl) {
@@ -3726,14 +4200,26 @@
     if (toastEl.classList.contains('gp-show')) positionToast();
     if (state.bubbleOpen) bubble.classList.add('gp-open');
 
-    // 久坐/喝水提醒 + 深夜陪伴提醒
-    if (state.prefs.pomo > 0 && now - state.pomoStartedAt >= state.prefs.pomo * 60_000) {
-      state.pomoStartedAt = now;
-      if (state.prefs.alerts) {
+    // 专注番茄钟倒计时（支持开始/暂停/重置，结束自动伸懒腰提醒）
+    if (state.prefs.pomo > 0 && state.pomoRunning) {
+      const elapsed = Math.min(2000, Math.max(0, now - state.pomoLastTickAt));
+      state.pomoLastTickAt = now;
+      state.pomoRemainMs -= elapsed;
+      if (state.pomoRemainMs <= 0) {
+        state.pomoRemainMs = state.prefs.pomo * 60_000;
+        state.pomoRunning = false;
         triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 3600);
-        showToast(L().toastBreak(state.prefs.pomo), 5500);
-        playChime();
+        if (state.prefs.alerts) {
+          showToast(L().toastFocusDone(state.prefs.pomo), 6000);
+          playChime();
+        }
+        syncPomoUI();
+      } else if (now - state.pomoUiUpdatedAt >= 900) {
+        state.pomoUiUpdatedAt = now;
+        syncPomoUI();
       }
+    } else {
+      state.pomoLastTickAt = now;
     }
     if (!state.lateNightShown && state.prefs.alerts) {
       const hr = new Date().getHours();
@@ -3862,9 +4348,28 @@
       return;
     }
 
-    // 低频检测 AI 是否正在生成回复（约每 450ms 一次）
+    // 低频检测 AI 是否正在生成回复 + 模型切换联动彩蛋（约每 450ms 一次）
     if (now - state.lastGenCheckAt > 450) {
       state.lastGenCheckAt = now;
+      const mInfo = detectActiveModel(boxEl);
+      if (mInfo && mInfo.family !== 'unknown') {
+        const prevFam = state.activeModelFamily;
+        state.activeModelFamily = mInfo.family;
+        state.activeModelName = mInfo.raw;
+        if (prevFam && prevFam !== mInfo.family) {
+          if (mInfo.family === 'gemini') {
+            triggerHappy(2600);
+            playSfx('star');
+            showToast(L().toastModelGemini, 3400);
+          } else {
+            triggerTransientPose('peek', FRAMES.peek, 'gp-anim-peek', 3200);
+            playSfx('pout');
+            const shortName = /claude/i.test(mInfo.raw) ? 'Claude' : (/gpt|codex|\bo[134]/i.test(mInfo.raw) ? 'GPT' : mInfo.raw);
+            showToast(L().toastModel3p(shortName), 3600);
+          }
+          if (state.bubbleOpen) renderQuota();
+        }
+      }
       const wasGen = state.isGenerating;
       state.isGenerating = isComposerGenerating(boxEl);
       if (!wasGen && state.isGenerating) {
@@ -3876,12 +4381,37 @@
       } else if (wasGen && !state.isGenerating) {
         const durMs = state.genStartedAt ? (now - state.genStartedAt) : 0;
         state.genStartedAt = 0;
-        if (!state.bubbleOpen) {
-          state.lastInteractAt = now;
-          triggerHappy(3000);
-          burstSparkles(8);
+        const wasCancelled = state.userCancelledAt > 0 && (now - state.userCancelledAt) < 3500;
+        if (wasCancelled) {
+          state.userCancelledAt = 0;
+          if (!state.bubbleOpen) {
+            triggerTransientPose('sit', FRAMES.sitPout, 'gp-anim-low', 2800);
+          }
+          showToast(L().toastGenStop, 3200);
+        } else {
+          if (!state.bubbleOpen) {
+            state.lastInteractAt = now;
+            triggerHappy(3000);
+            burstSparkles(8);
+          }
+          if (durMs >= 15_000) playChime();
+          if (durMs >= 25_000) showToast(L().toastGenDone, 3200);
         }
-        if (durMs >= 15_000) playChime();
+      }
+    }
+    // 低频检测可见报错/重试提示（约每 2s 一次，28s 冷却不刷屏）
+    if (now - state.lastErrCheckAt > 2000 && now - state.lastErrToastAt > 28_000 && state.prefs.alerts) {
+      state.lastErrCheckAt = now;
+      const errSig = detectChatError();
+      if (errSig && errSig !== state.lastErrSig) {
+        state.lastErrSig = errSig;
+        state.lastErrToastAt = now;
+        if (!state.bubbleOpen && !state.dragging) {
+          triggerTransientPose('sit', FRAMES.sitPout, 'gp-anim-low', 3000);
+        }
+        showToast(L().toastGenErr, 4000);
+      } else if (!errSig) {
+        state.lastErrSig = '';
       }
     }
 
@@ -4248,7 +4778,7 @@
               });
             }
           }, 960);
-        } else if (state.prefs.wander && roll < 0.34) {
+        } else if (state.prefs.wander && roll < (state.pomoRunning ? 0.16 : 0.34)) {
           // 约 14%～34% 概率起身小跑一段再坐下
           const span = state.maxPct - state.minPct;
           let next = state.minPct + Math.random() * span;
@@ -4517,6 +5047,8 @@
         const lbl = `${btn.getAttribute('aria-label') || ''} ${btn.getAttribute('title') || ''}`.toLowerCase();
         if (/\bsend\b|submit|发送/.test(lbl) && !state.dragging) {
           triggerSendAnim();
+        } else if (btn.classList.contains('agy-stop-button') || /cancel|stop|停止|取消/.test(lbl)) {
+          state.userCancelledAt = Date.now();
         }
       }
     }
@@ -4539,6 +5071,10 @@
     const now = Date.now();
     const wasSleep = state.mode === 'sleep';
     state.lastActivityAt = now;
+    if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'd' && state.isGenerating) {
+      state.userCancelledAt = now;
+      return;
+    }
     if (e.altKey && e.shiftKey && e.key.toLowerCase() === 'p') {
       e.preventDefault();
       state.prefs.hideUntil = state.prefs.hideUntil > now ? 0 : (now + 3_600_000);
@@ -4608,27 +5144,11 @@
     }
   };
 
-  const onToggleSettings = (e) => {
+  const onTabClick = (e) => {
+    const btn = e.target.closest('button[data-tab]');
+    if (!btn) return;
     e.stopPropagation();
-    const isOpen = settingsPanel.classList.toggle('is-open');
-    settingsBtn.classList.toggle('is-active', isOpen);
-    if (isOpen) {
-      bondDrawerEl.classList.remove('is-open');
-      bondChipEl.classList.remove('is-open');
-    }
-    requestAnimationFrame(positionBubble);
-  };
-
-  const onToggleBondDrawer = (e) => {
-    e.stopPropagation();
-    const isOpen = bondDrawerEl.classList.toggle('is-open');
-    bondChipEl.classList.toggle('is-open', isOpen);
-    if (isOpen) {
-      settingsPanel.classList.remove('is-open');
-      settingsBtn.classList.remove('is-active');
-      renderBondDrawer();
-    }
-    requestAnimationFrame(positionBubble);
+    setActiveTab(btn.dataset.tab);
   };
 
   const onSelectLang = (e) => {
@@ -4701,6 +5221,7 @@
     if (act === 'feed') { dropTreat(); return; }
     if (act === 'star') { dropStar(); return; }
     if (act === 'fortune') { drawDailyFortune(false); return; }
+    if (act === 'wander') { onToggleWander(e); return; }
     if (act === 'pose') {
       const poses = ['sit', 'wave', 'nom', 'pat', 'think', 'peek', 'stretch', 'shiver', 'dizzy', 'typing', 'send', 'fall', 'dangle'];
       const p = poses[state.poseCycleIdx % poses.length];
@@ -4712,8 +5233,8 @@
     if (act === 'pomo') {
       const next = POMO_ORDER[(POMO_ORDER.indexOf(state.prefs.pomo || 0) + 1) % POMO_ORDER.length];
       state.prefs.pomo = next;
-      state.pomoStartedAt = Date.now();
       savePrefs(state.prefs);
+      resetPomoTimer(next > 0);
       syncSettingsUI();
       return;
     }
@@ -4733,9 +5254,7 @@
     if (act === 'settings') {
       closeMenu();
       setBubbleOpen(true);
-      settingsPanel.classList.add('is-open');
-      settingsBtn.classList.add('is-active');
-      requestAnimationFrame(positionBubble);
+      setActiveTab('settings');
       return;
     }
     if (act === 'hide') {
@@ -4773,7 +5292,27 @@
   };
   const unbindSound = bindToggleSeg(soundSeg, 'sound', () => { if (state.prefs.sound) playChime(); });
   const unbindAlerts = bindToggleSeg(alertsSeg, 'alerts');
-  const unbindPomo = bindToggleSeg(pomoSeg, 'pomo', () => { state.pomoStartedAt = Date.now(); });
+  const unbindPomo = bindToggleSeg(pomoSeg, 'pomo', () => { resetPomoTimer((state.prefs.pomo || 0) > 0); });
+  const onPomoToggle = (e) => {
+    e.stopPropagation();
+    if (!state.prefs.pomo) return;
+    if (state.pomoRemainMs <= 0) state.pomoRemainMs = state.prefs.pomo * 60_000;
+    state.pomoRunning = !state.pomoRunning;
+    state.pomoLastTickAt = Date.now();
+    syncPomoUI();
+  };
+  const onPomoReset = (e) => {
+    e.stopPropagation();
+    resetPomoTimer(false);
+  };
+  const onPomoOff = (e) => {
+    e.stopPropagation();
+    state.prefs.pomo = 0;
+    savePrefs(state.prefs);
+    resetPomoTimer(false);
+    syncSettingsUI();
+    requestAnimationFrame(positionBubble);
+  };
   const onSelectOutfit = (e) => {
     const btn = e.target.closest('button[data-outfit]');
     if (!btn) return;
@@ -4821,14 +5360,16 @@
   menuEl.addEventListener('click', onMenuClick);
   recallBtn.addEventListener('click', onRecall);
   feedBtn.addEventListener('click', onFeedBtn);
-  bondChipEl.addEventListener('click', onToggleBondDrawer);
+  tabsEl.addEventListener('click', onTabClick);
+  pomoToggleBtn.addEventListener('click', onPomoToggle);
+  pomoResetBtn.addEventListener('click', onPomoReset);
+  pomoOffBtn.addEventListener('click', onPomoOff);
   document.addEventListener('input', onComposerInput, true);
   document.addEventListener('beforeinput', onComposerInput, true);
   document.addEventListener('compositionupdate', onComposerInput, true);
   document.addEventListener('pointerdown', onDocPointerDown, true);
   document.addEventListener('click', onDocClick, true);
   window.addEventListener('keydown', onKeyDown, true);
-  settingsBtn.addEventListener('click', onToggleSettings);
   langSeg.addEventListener('click', onSelectLang);
   seasonSeg.addEventListener('click', onSelectSeason);
   closeBtn.addEventListener('click', onClose);
@@ -4910,6 +5451,7 @@
     state.quota = payload;
     state.refreshing = false;
     const min = getTightestPct(payload);
+    recordQuotaSamples(state.qHist, payload);
     if (min != null) {
       if (state.prefs.alerts && prev != null) {
         if (prev < 60 && min >= 95) {
@@ -4949,7 +5491,10 @@
     menuEl.removeEventListener('click', onMenuClick);
     recallBtn.removeEventListener('click', onRecall);
     feedBtn.removeEventListener('click', onFeedBtn);
-    bondChipEl.removeEventListener('click', onToggleBondDrawer);
+    tabsEl.removeEventListener('click', onTabClick);
+    pomoToggleBtn.removeEventListener('click', onPomoToggle);
+    pomoResetBtn.removeEventListener('click', onPomoReset);
+    pomoOffBtn.removeEventListener('click', onPomoOff);
     unbindSound();
     unbindAlerts();
     unbindPomo();
@@ -4964,7 +5509,6 @@
     document.removeEventListener('pointerdown', onDocPointerDown, true);
     document.removeEventListener('click', onDocClick, true);
     window.removeEventListener('keydown', onKeyDown, true);
-    settingsBtn.removeEventListener('click', onToggleSettings);
     langSeg.removeEventListener('click', onSelectLang);
     seasonSeg.removeEventListener('click', onSelectSeason);
     closeBtn.removeEventListener('click', onClose);
@@ -4983,6 +5527,7 @@
     delete window.__geminiPetHash;
   };
 
+  if (state.prefs.pomo > 0) resetPomoTimer(false);
   renderQuota();
   ensurePackLoaded(getActiveOutfit());
   rafId = requestAnimationFrame(tick);
