@@ -19,22 +19,25 @@ A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-
 - **21 full actions per outfit**: `sit_idle`, `sit_blink`, `sit_happy`, `sit_sleep`, `walk_right`, `walk_left`, `sit_pout`, `wave`, `think`, `stretch`, `peek`, `shiver`, `pat`, `nom` (holding the Antigravity icon), `dangle`, `fall`, `dizzy`, `typing_1` / `typing_2` (Chinese IME & rich-text aware), and `send_1` / `send_2` (flying paper plane `✈`).
 - **3-stage pickup & drop physics**: Head/collar pivot drag with pendulum sway and zero face stretch, gentle gravity fall with star trails, and 3-tier bounce/dizzy landing scaled to drop height.
 
-### 2. Live 5-Hour & Weekly Quota Bubble + Assistant Alerts
+### 2. 3-Tab Panel: Live Quota, Sparklines & Focus Timer
 
-- Reads live **5-hour** and **weekly** quota pools via host-injected loopback `ANTIGRAVITY_LS_ADDRESS` and `ANTIGRAVITY_CSRF_TOKEN` (`RetrieveUserQuotaSummary`, falling back to `GetUserStatus`) — no extra listening port.
-- Proactive alerts inside her **unified speech bubble** (dynamic tail pointing at her head, click to dismiss): low quota `<20%` / `<10%`, reset celebration, optional long-task chime (`>=15s`), break/hydration timer (`Off / 45m / 60m`), and late-night care lines.
+- **Top-level 3-tab switcher (`✦ Quota` | `♥ Lv.x` | `⚙ Settings`)**: Keeps the popup compact and prevents stacked drawers from overflowing the screen. Move-in-place `↻ Refresh` sits in the header next to `× Close`, while footer buttons (`Feed` / Season / Roam-Pin) remain easy to reach.
+- **Live 5-Hour & Weekly Quota**: Reads host-injected loopback `ANTIGRAVITY_LS_ADDRESS` and `ANTIGRAVITY_CSRF_TOKEN` (`RetrieveUserQuotaSummary`, falling back to `GetUserStatus`) — no extra listening port.
+- **Model-Switch Highlight & Reactions**: Detects `[data-testid="model-selector-trigger"]`, highlights the active pool card (`ACTIVE`), and reacts playfully when switching between Gemini and Claude/GPT.
+- **Trend Sparklines & Burn-Rate ETA**: Logs rolling quota snapshots locally (`localStorage`) to render compact SVG sparklines and estimated remaining runtime (warns in coral if projected to deplete before reset).
+- **Visual Focus Timer (`Off / 25m / 45m / 60m`)**: Slim live countdown bar with Pause/Reset/Off; calms idle wandering while focusing and stretches + chimes at `00:00`.
+- **Finer Chat State Awareness**: Distinguishes manual Stop / `Ctrl+D` cancel from completion, celebrates long tasks (`>=15s` chime, `>=25s` line), and responds softly to visible error prompts (`28s` cooldown).
 
-### 3. Companion Polish & Right-Click Menu
+### 3. Companion Polish & Grouped Right-Click Menu
 
-- **Bond Level & Achievements**: Click the `♥ Lv.x · Dx` chip inside the quota bubble to inspect XP progress, daily streak, **Lv.3 Rainbow Trail**, **Lv.5 Secret Lines**, and 8 collectible achievements.
-- **Daily Fortune**: Draw a daily coding omen (`SSR / SR / R / N`, Do/Avoid, lucky color) straight inside her **unified speech bubble** (+5 XP on first daily draw).
+- **Bond Tab (`♥ Lv.x`)**: Hero progress card (companion days, daily streak, XP bar), **Lv.3 Rainbow Trail**, **Lv.5 Secret Lines**, 8 achievements with `✓` badges, and **Daily Fortune** (shown right inside her unified speech bubble with a dynamic pointer tail).
 - **Interactive Treats & Toys**: Feed **Antigravity icon candy**, toss a glowing **golden star** to chase, click seasonal props (snowman, sakura lantern, firefly jar, steaming tea cup), and enjoy **headpat combos** (3–5 rapid pats = heart rain; 6+ = shy dodge!).
 - **Atmosphere & Idle Care**: Seasonal walking **footprints** (crisp icy-blue impressions on winter snow), subtle `dawn`/`dusk`/`night` ambient lighting, and 5-minute idle auto-sleep with stretch wake-up greeting.
 
-### 4. Personalization & Bilingual UI (`EN | 中文`)
+### 4. Grouped Settings & Bilingual UI (`EN | 中文`)
 
-- Defaults to **English**; switch live between **EN** and **中文** inside `⚙` Settings (`localStorage['gemini-pet:lang']`).
-- Toggle **Season** (`Auto / Spring / Summer / Autumn / Winter / Off`), **Outfit** (`Auto / Default / Santa / CNY / Moon / Witch`), **Size** (`S 85% / M 100% / L 118%`), **Idle Dim**, **Quota Aura**, **Chime**, **Mini SFX** (synthesized Web Audio, default off), **Alerts**, and **Break Timer**.
+- Defaults to **English**; switch live between **EN** and **中文** inside the **Settings** tab (`localStorage['gemini-pet:lang']`).
+- Cleanly grouped zero-scroll cards: **Appearance** (Season, Outfit, Size `S/M/L`, Idle Dim), **Companion** (Focus `Off/25m/45m/60m`, Alerts, Quota Aura), and **Audio & Language** (Language, Chime, Mini SFX).
 
 ![Autumn leaves theme preview](docs/autumn-leaves.png)
 
@@ -43,7 +46,7 @@ A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-
 | Action | Effect |
 | :--- | :--- |
 | **Click** | Open/close the quota bubble with happy star bounce |
-| **Right-click** | Open quick menu (Feed Antigravity, Toss star, Daily fortune, Preview pose, Break timer, Season, Outfit, Settings, Hide 1h) |
+| **Right-click** | Open grouped quick menu (Play: Feed / Toss star / Daily fortune · Quick: Motion / Focus timer / Season / Outfit / Next pose · Settings / Hide 1h) |
 | **Stroke head** | Trigger `pat` animation, floating hearts, and combo bonuses |
 | **Hold & drag** | Pick up (`dangle` pendulum sway); release to fall & bounce back onto the rim |
 | **Double-click** | Toggle `Roaming` / `Pinned` |
@@ -59,7 +62,7 @@ A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-
 
 ### Option 1: Download Release Archive
 
-1. Download `gemini-pet-1.2.0.zip` from [Releases](https://github.com/richuff/gemini-pet/releases).
+1. Download `gemini-pet-1.3.0.zip` from [Releases](https://github.com/richuff/gemini-pet/releases).
 2. Extract it into your plugins directory (Windows: `%USERPROFILE%\.gemini\config\plugins\gemini-pet`; macOS/Linux: `~/.gemini/config/plugins/gemini-pet`).
 3. Enable the plugin:
    ```bash
@@ -81,7 +84,7 @@ powershell -ExecutionPolicy Bypass -File scripts/package-release.ps1
 
 ```text
 gemini-pet/
-├── plugin.json                        # Antigravity plugin manifest (v1.2.0)
+├── plugin.json                        # Antigravity plugin manifest (v1.3.0)
 ├── assets/
 │   ├── logo.png                       # Plugin icon
 │   ├── sprites.json                   # Full 105-frame WebP atlas
@@ -95,7 +98,7 @@ gemini-pet/
     ├── sidecar.json                   # Sidecar launch config
     ├── main.mjs                       # ConnectRPC quota fetch + CDP injection & lazy pack bridge
     ├── pet_ui.template.js             # UI, physics, speech bubble, themes & features source
-    ├── pet_ui.js                      # Compact boot bundle (~619 KB)
+    ├── pet_ui.js                      # Compact boot bundle (~643 KB)
     └── packs/                         # On-demand outfit packs (santa/cny/moon/witch)
 ```
 

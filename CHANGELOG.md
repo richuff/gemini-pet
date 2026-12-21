@@ -2,6 +2,20 @@
 
 All notable changes to `gemini-pet` are documented in this file.
 
+## [1.3.0] - 2026-12-21
+
+### Added
+- **Model-Switch Reactions & Active Pool Highlight**: Reads `[data-testid="model-selector-trigger"]` directly from the composer toolbar; highlights the active quota pool card (`ACTIVE` / `当前` pill + subtle glow border) and reacts when switching between **Gemini** (happy bounce) and **Claude / GPT** (cheeky peek + playful speech line).
+- **Quota Trend Sparklines & Burn-Rate ETA**: Persists rolling snapshots per model pool (`localStorage['__gemini_pet_qhist_v1']`, up to 120 points / 7 days, using real `remainingPct` values), rendering lightweight inline SVG sparklines and dynamic status/ETA (`Tracking trend…` / `Steady` / `~Xh Xm left`, warning coral if projected to deplete before reset).
+- **Visual Focus Timer (`Off / 25m / 45m / 60m`)**: Slim live focus bar inside the panel with progress fill, `MM:SS` countdown, `Pause/Start`, `Reset`, and one-click `×` Off; reduces random wandering while actively focusing and triggers `stretch` + speech bubble + chime when complete.
+- **Finer Chat State Awareness**: Distinguishes manual cancellation (Stop button / `Ctrl+D`) from normal completion (`sit_pout` + reassuring line instead of completion chime), adds `All done! ✦` for tasks `>=25s`, and performs debounced visible error detection (`28s` cooldown) with comforting feedback.
+
+### Changed
+- **3-Tab Panel Redesign (`✦ Quota` | `♥ Lv.x` | `⚙ Settings`)**: Replaced the stacked expanding drawers with a compact segmented tab switcher so the bubble stays comfortably sized (`410–517px`) without pushing cards off-screen; moved `↻ Refresh` to the top-right header alongside `×` Close, widened footer action buttons (`Feed` / Season / Roam-Pin), and removed duplicate timer chips.
+- **Grouped Settings Cards (Zero-Scroll Fit)**: Organized Settings into **Appearance**, **Companion**, and **Audio & Language** cards with full single-screen visibility (`387px`), plus unified borders and `✓` checkmarks on earned achievements inside the Bond hero layout.
+- **Standard Grouped Right-Click Menu**: Upgraded to a clean `icon | label | status pill / shortcut` desktop layout grouped into **Play** (Feed Antigravity, Toss golden star, Daily fortune), **Quick** (Motion toggle, Focus timer, Season, Outfit, Next pose), and **Controls** (Settings, Hide 1h `Alt+Shift+P`).
+- Fixed CSS specificity for the active tab pill so host `[role="tab"]` rules never wash out its white active background.
+
 ## [1.2.0] - 2026-12-21
 
 ### Added
