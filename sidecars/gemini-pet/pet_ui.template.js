@@ -445,6 +445,13 @@
       careDoneToast: 'Good job staying hydrated! +1 XP ♥',
       updNotesToggle: '▸ Notes',
       updNotesHide: '▾ Hide',
+      menuMini: 'Mini mode',
+      miniAria: 'Mini badge mode',
+      trailLabel: 'Spark trail',
+      eggWinter: 'Whoa! Not too close—I’m melting! 💦',
+      eggSpring: 'Oops, the kite brushed the lantern~ 🌸',
+      eggSummer: 'The pinwheel blew the fireflies out! ✦',
+      eggAutumn: 'Cozy tea & autumn leaves~ ♨',
     },
     zh: {
       actorTitle: '单击查看周额度/五小时额度 · 拖拽提起 · 双击切换漫步/固定',
@@ -641,6 +648,13 @@
       careDoneToast: '乖乖补充水分啦！羁绊 +1 ♥',
       updNotesToggle: '▸ 更新亮点',
       updNotesHide: '▾ 收起',
+      menuMini: '迷你态',
+      miniAria: '切换迷你角标态',
+      trailLabel: '输入星轨',
+      eggWinter: '别烤太近啦，小雪人要化掉啦！💦',
+      eggSpring: '哎呀，风筝擦到樱花灯笼啦~ 🌸',
+      eggSummer: '呼呼~ 风车把萤火虫吹出来咯！✦',
+      eggAutumn: '落叶配热茶，秋日绝配呀~ ♨',
     },
   };
   const detectSeason = () => {
@@ -688,12 +702,14 @@
           ambient: ['off', 'auto', 'rain', 'hearth', 'purr'].includes(p.ambient) ? p.ambient : 'off',
           careMin: [0, 45, 60].includes(p.careMin) ? p.careMin : 0,
           toyPct: typeof p.toyPct === 'number' && Number.isFinite(p.toyPct) ? Math.max(0.03, Math.min(0.88, p.toyPct)) : null,
+          miniMode: Boolean(p.miniMode),
+          cursorTrail: Boolean(p.cursorTrail),
         };
       }
     } catch (_) {}
     let hasBondHistory = false;
     try { hasBondHistory = Boolean(localStorage.getItem(BOND_STORAGE_KEY)); } catch (_) {}
-    return { pct: 0.86, wander: true, season: 'auto', lang: savedLang || 'en', sound: false, alerts: true, pomo: 0, outfit: 'auto', aura: true, hideUntil: 0, scale: 1, dimIdle: false, sfx: false, resetBell: false, birthday: '', onboarded: hasBondHistory, checkUpdates: true, collapsedPools: [], weatherEnabled: false, weatherCity: '', quiet: false, stillMode: false, persona: 'default', ambient: 'off', careMin: 0, toyPct: null };
+    return { pct: 0.86, wander: true, season: 'auto', lang: savedLang || 'en', sound: false, alerts: true, pomo: 0, outfit: 'auto', aura: true, hideUntil: 0, scale: 1, dimIdle: false, sfx: false, resetBell: false, birthday: '', onboarded: hasBondHistory, checkUpdates: true, collapsedPools: [], weatherEnabled: false, weatherCity: '', quiet: false, stillMode: false, persona: 'default', ambient: 'off', careMin: 0, toyPct: null, miniMode: false, cursorTrail: false };
   };
   const loadBond = () => {
     const today = localDateStr();
@@ -1433,8 +1449,8 @@
     /* 低额度小角标 */
     #gemini-pet-badge {
       position: absolute;
-      right: 12px;
-      top: 4px;
+      right: 16px;
+      top: 8px;
       z-index: 4;
       height: 16px;
       padding: 0 5px;
@@ -2754,6 +2770,57 @@
     }
     #gemini-pet-prop:hover { transform: scale(1.1); }
     #gemini-pet-prop.gp-prop-bounce { animation: gp-prop-wiggle 0.62s cubic-bezier(0.28, 1.4, 0.48, 1) 1; }
+    #gemini-pet-prop.gp-prop-melt { animation: gp-prop-melt-anim 1.4s ease-in-out 1; }
+    @keyframes gp-prop-melt-anim {
+      0% { transform: scale(1, 1) translateY(0); opacity: 1; }
+      28% { transform: scale(1.08, 0.88) translateX(-1.5px) translateY(2px); opacity: 0.92; }
+      56% { transform: scale(1.12, 0.82) translateX(1.5px) translateY(3px); opacity: 0.86; }
+      100% { transform: scale(1, 1) translateY(0); opacity: 1; }
+    }
+    /* 迷你头像角标态 */
+    #gemini-pet-mini {
+      position: fixed;
+      z-index: 6;
+      display: none;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px 3px 4px;
+      border-radius: 999px;
+      border: 1px solid rgba(139, 108, 224, 0.36);
+      background: rgba(255, 252, 255, 0.90);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #4c1d95;
+      font-size: 10.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 4px 14px rgba(91, 61, 158, 0.16);
+      cursor: pointer;
+      pointer-events: auto;
+      user-select: none;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    #gemini-pet-mini.is-show { display: inline-flex; }
+    #gemini-pet-mini:hover { transform: translateY(-1px) scale(1.04); box-shadow: 0 6px 18px rgba(91, 61, 158, 0.24); }
+    #gemini-pet-mini img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; object-position: center top; background: #ede9fe; }
+    #${LAYER_ID}[data-dark="true"] #gemini-pet-mini {
+      background: rgba(30, 26, 46, 0.90);
+      border-color: rgba(167, 139, 250, 0.34);
+      color: #f3effc;
+    }
+    /* 输入微星光拖尾粒子 */
+    .gp-trail-dot {
+      position: fixed;
+      pointer-events: none;
+      z-index: 5;
+      font-size: 10px;
+      line-height: 1;
+      animation: gp-trail-fade 0.72s ease-out forwards;
+    }
+    @keyframes gp-trail-fade {
+      0% { opacity: 0.92; transform: translate(-50%, -50%) scale(1.05); }
+      100% { opacity: 0; transform: translate(calc(-50% + var(--tdx, 0px)), calc(-50% + var(--tdy, -14px))) scale(0.35); }
+    }
     @keyframes gp-prop-wiggle {
       0%, 100% { transform: rotate(0deg) scale(1); }
       22% { transform: rotate(-11deg) scale(1.12, 0.94) translateY(-3px); }
@@ -3010,6 +3077,7 @@
     <div class="gp-toy-warmglow" id="gemini-pet-toy-glow" aria-hidden="true" data-ag-no-i18n="1"></div>
     <div id="gemini-pet-toy" role="button" tabindex="-1" aria-label="Interactive seasonal prop" data-ag-no-i18n="1"></div>
     <div id="gemini-pet-prop" role="button" tabindex="-1" aria-label="Seasonal prop" data-ag-no-i18n="1"></div>
+    <button type="button" id="gemini-pet-mini" aria-label="Expand Gemini-chan" data-ag-no-i18n="1"><img id="gp-mini-avatar" alt="" draggable="false" /><span id="gp-mini-txt">Lv.1</span></button>
     <div id="gemini-pet-actor" class="gp-anim-sit" title="Click for 5h / weekly quota · Drag to lift · Double-click to roam/pin">
       <div id="gemini-pet-hint">✦ Check quota</div>
       <div id="gemini-pet-badge">!</div>
@@ -3033,6 +3101,7 @@
       <div class="gp-menu-sec" id="gp-ms-quick">Quick</div>
       <button type="button" class="gp-menu-item" data-act="wander"><span class="gp-mi-ico">🐾</span><span class="gp-mi-lbl" id="gp-m-wander">Motion</span><span class="gp-menu-hint" id="gp-m-wander-v">Roam</span></button>
       <button type="button" class="gp-menu-item" data-act="quiet"><span class="gp-mi-ico">🔇</span><span class="gp-mi-lbl" id="gp-m-quiet">Quiet mode</span><span class="gp-menu-hint" id="gp-m-quiet-v">Off</span></button>
+      <button type="button" class="gp-menu-item" data-act="mini"><span class="gp-mi-ico">🫧</span><span class="gp-mi-lbl" id="gp-m-mini">Mini mode</span><span class="gp-menu-hint" id="gp-m-mini-v">Off</span></button>
       <button type="button" class="gp-menu-item" data-act="pomo"><span class="gp-mi-ico">🍅</span><span class="gp-mi-lbl" id="gp-m-pomo">Focus timer</span><span class="gp-menu-hint" id="gp-m-pomo-v">Off</span></button>
       <button type="button" class="gp-menu-item" data-act="season"><span class="gp-mi-ico" id="gp-m-season-ico">❄</span><span class="gp-mi-lbl" id="gp-m-season">Season</span><span class="gp-menu-hint" id="gp-m-season-v">Auto</span></button>
       <button type="button" class="gp-menu-item" data-act="outfit"><span class="gp-mi-ico" id="gp-m-outfit-ico">🎄</span><span class="gp-mi-lbl" id="gp-m-outfit">Outfit</span><span class="gp-menu-hint" id="gp-m-outfit-v">Auto</span></button>
@@ -3059,6 +3128,7 @@
           <span class="gp-plan" id="gp-plan" style="display:none"></span>
         </div>
         <div class="gp-head-btns">
+          <button class="gp-icon-btn" id="gp-mini-btn" aria-label="Mini mode" title="Mini mode">◱</button>
           <button class="gp-icon-btn" id="gp-refresh-btn" aria-label="Refresh" title="Refresh"><span class="gp-spin">↻</span></button>
           <button class="gp-close" id="gp-close-btn" aria-label="Close">×</button>
         </div>
@@ -3135,6 +3205,13 @@
               <div class="gp-seg" id="gp-behav-seg">
                 <button type="button" data-val="0" id="gp-bh-lively">Lively</button>
                 <button type="button" data-val="1" id="gp-bh-still">Still</button>
+              </div>
+            </div>
+            <div class="gp-set-row">
+              <span id="gp-set-trail-lbl">Spark trail</span>
+              <div class="gp-seg" id="gp-trail-seg">
+                <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+                <button type="button" data-val="1" class="gp-lbl-on">On</button>
               </div>
             </div>
             <div class="gp-set-row">
@@ -3329,6 +3406,14 @@
   const mYarn = document.getElementById('gp-m-yarn');
   const mQuiet = document.getElementById('gp-m-quiet');
   const mQuietV = document.getElementById('gp-m-quiet-v');
+  const mMini = document.getElementById('gp-m-mini');
+  const mMiniV = document.getElementById('gp-m-mini-v');
+  const miniPillEl = document.getElementById('gemini-pet-mini');
+  const miniAvatarEl = document.getElementById('gp-mini-avatar');
+  const miniTxtEl = document.getElementById('gp-mini-txt');
+  const miniBtn = document.getElementById('gp-mini-btn');
+  const setTrailLbl = document.getElementById('gp-set-trail-lbl');
+  const trailSeg = document.getElementById('gp-trail-seg');
   const setBehavLbl = document.getElementById('gp-set-behav-lbl');
   const behavSeg = document.getElementById('gp-behav-seg');
   const bhLivelyBtn = document.getElementById('gp-bh-lively');
@@ -3437,6 +3522,9 @@
     careNextAt: 0,
     careShowing: false,
     updNotesOpen: false,
+    propEggAt: 0,
+    lastTrailAt: 0,
+    activeTrails: 0,
     cursorX: null,
     cursorY: null,
     cursorLean: 0,
@@ -4369,12 +4457,24 @@
       </svg>`;
     }
     if (period === 'dawn' || period === 'dusk') {
-      const col = period === 'dawn' ? '#fdba74' : '#fb7185';
-      const glow = period === 'dawn' ? '#fef08a' : '#f59e0b';
+      const col = period === 'dawn' ? '#fdba74' : '#fda4af';
+      const glow = period === 'dawn' ? '#fef08a' : '#fbbf24';
       return `<svg viewBox="0 0 110 44" aria-hidden="true">
-        <ellipse cx="78" cy="34" rx="28" ry="16" fill="${col}" opacity="0.22"/>
-        <circle cx="78" cy="30" r="10" fill="${glow}" opacity="0.78"/>
-        <path class="gp-cloud" d="M18 26 H44 A6 6 0 0 0 43 16 A8 8 0 0 0 28 15 A6 6 0 0 0 18 26 Z" fill="${col}" opacity="0.34"/>
+        <defs>
+          <radialGradient id="gp-sky-halo" cx="50%" cy="55%" r="50%">
+            <stop offset="0%" stop-color="${glow}" stop-opacity="0.45"/>
+            <stop offset="48%" stop-color="${col}" stop-opacity="0.20"/>
+            <stop offset="100%" stop-color="${col}" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="gp-sky-sun" cx="50%" cy="40%" r="55%">
+            <stop offset="0%" stop-color="#fef9c3" stop-opacity="0.95"/>
+            <stop offset="65%" stop-color="${glow}" stop-opacity="0.82"/>
+            <stop offset="100%" stop-color="${col}" stop-opacity="0.45"/>
+          </radialGradient>
+        </defs>
+        <ellipse cx="78" cy="24" rx="34" ry="20" fill="url(#gp-sky-halo)"/>
+        <circle cx="78" cy="22" r="7.5" fill="url(#gp-sky-sun)"/>
+        <path class="gp-cloud" d="M18 24 H44 A6 6 0 0 0 43 14 A8 8 0 0 0 28 13 A6 6 0 0 0 18 24 Z" fill="${col}" opacity="0.22"/>
       </svg>`;
     }
     return `<svg viewBox="0 0 110 44" aria-hidden="true">
@@ -4676,7 +4776,7 @@
       const period = getSkyPeriod();
       const isClear = !state.prefs.weatherEnabled || !state.weatherInfo || state.weatherInfo.kind === 'clear';
       skyEl.style.left = `${Math.round(rect.left + rect.width - 152)}px`;
-      skyEl.style.top = `${Math.round(rect.top - 68)}px`;
+      skyEl.style.top = `${Math.round(rect.top - 78)}px`;
       skyEl.style.opacity = isDark ? '0.9' : '0.78';
       const sKey = `${period}|${isClear ? 1 : 0}`;
       if (sKey !== lastSkyKey) {
@@ -5446,6 +5546,14 @@
     state.typingUntil = 0;
     state.lastInteractAt = now;
     bumpStat('sent', 1);
+    if (state.prefs.cursorTrail && !reducedMotion && state.boxRect && !state.prefs.miniMode) {
+      const sT = getActiveSeason() || 'winter';
+      const glyphMap = { winter: '❄', spring: '🌸', summer: '✦', autumn: '🍁' };
+      const colMap = { winter: '#bae6fd', spring: '#f9a8d4', summer: '#fde047', autumn: '#fb923c' };
+      for (let i = 0; i < 6; i++) {
+        spawnTrailDot(state.boxRect.left + state.boxRect.width * (0.18 + i * 0.12), state.boxRect.top + 4, glyphMap[sT], colMap[sT]);
+      }
+    }
     if (F.send_1 && F.send_2) {
       state.mode = 'send1';
       state.sendStageUntil = now + 460;
@@ -5895,6 +6003,11 @@
     mYarn.textContent = tr.menuYarn;
     mQuiet.textContent = tr.menuQuiet;
     mQuietV.textContent = state.prefs.quiet ? tr.on : tr.off;
+    mMini.textContent = tr.menuMini;
+    mMiniV.textContent = state.prefs.miniMode ? tr.on : tr.off;
+    miniBtn.title = tr.miniAria;
+    setTrailLbl.textContent = tr.trailLabel;
+    trailSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.val === '1') === Boolean(state.prefs.cursorTrail)));
     setBehavLbl.textContent = tr.behaviorLabel;
     bhLivelyBtn.textContent = tr.behaviorLively;
     bhStillBtn.textContent = tr.behaviorStill;
@@ -6322,7 +6435,18 @@
     state.boxRect = r;
     const isHiddenPref = state.prefs.hideUntil > now;
     recallBtn.classList.toggle('gp-show', isHiddenPref);
-    const hide = !r || hasBlockingModal() || isHiddenPref;
+    const isMini = Boolean(state.prefs.miniMode && !isHiddenPref && r && !hasBlockingModal());
+    if (isMini) {
+      const avSrc = F[`${getActiveOutfit()}_sit_idle`] || F.sit_idle || F.idle || '';
+      if (avSrc && miniAvatarEl.getAttribute('src') !== avSrc) miniAvatarEl.setAttribute('src', avSrc);
+      const mp = getTightestPct(state.quota);
+      const lvM = getBondLevel(state.bond.xp);
+      miniTxtEl.textContent = mp != null ? `Lv.${lvM} · ${Math.round(mp)}%` : `Lv.${lvM}`;
+      miniPillEl.style.left = `${Math.round(r.left + r.width - (miniPillEl.offsetWidth || 88) - 8)}px`;
+      miniPillEl.style.top = `${Math.round(r.top - 29)}px`;
+    }
+    miniPillEl.classList.toggle('is-show', isMini);
+    const hide = !r || hasBlockingModal() || isHiddenPref || Boolean(state.prefs.miniMode);
     syncFloor(boxEl, r, isDark, hide);
     actor.style.opacity = hide ? '0' : '1';
     actor.style.pointerEvents = hide ? 'none' : 'auto';
@@ -6765,7 +6889,11 @@
         const sWarm = getActiveSeason();
         if (sWarm === 'winter' && (Math.abs(state.pct - state.toyPct) < 0.22 || now < state.toyWarmUntil)) {
           state.toyWarmUntil = Math.max(state.toyWarmUntil, now + 5000);
-          triggerTransientPose('toy_campfire', FRAMES.toyCampfire, 'gp-anim-sit', 5200);
+          if (state.pct >= state.toyPct - 0.01) {
+            triggerTransientPose('toy_campfire', FRAMES.toyCampfire, 'gp-anim-sit', 5200);
+          } else {
+            triggerHappy(3200);
+          }
         } else {
           state.nextAmbientAt = now + 1150;
           const ar = actor.getBoundingClientRect();
@@ -7074,16 +7202,20 @@
             state.nextActionAt = now + (5200 + Math.random() * 4400);
           }
         } else if (sNow === 'winter' && (Math.abs(state.pct - state.toyPct) < 0.18 || now < state.toyWarmUntil) && hasOwnFrame('toy_campfire') && roll < 0.44) {
-          // 靠近篝火时不时自动伸手烤火取暖（伴随淡淡火星）
+          // 靠近篝火时不时自动伸手烤火取暖（仅当站在火堆右侧时播放朝左烤火帧，避免背对火堆）
           state.toyWarmUntil = Math.max(state.toyWarmUntil, now + 5600);
-          triggerTransientPose('toy_campfire', FRAMES.toyCampfire, 'gp-anim-sit', 5600);
+          if (state.pct >= state.toyPct - 0.01) {
+            triggerTransientPose('toy_campfire', FRAMES.toyCampfire, 'gp-anim-sit', 5600);
+          } else {
+            triggerHappy(3400);
+          }
           const trF = toyEl.getBoundingClientRect();
           if (trF.width > 0) {
             for (let i = 0; i < 4; i++) {
               spawnParticle(i % 2 ? '✦' : '•', trF.left + trF.width * 0.5 + (Math.random() * 14 - 7), trF.top + 14, i % 2 ? '#fde047' : '#fb923c', { dx: Math.random() * 16 - 8, dy: -22 - Math.random() * 14, size: 8, dur: 1.1 });
             }
           }
-        } else if (sNow === 'spring' && Math.abs(state.pct - state.toyPct) < 0.18 && hasOwnFrame('toy_kite') && roll < 0.28) {
+        } else if (sNow === 'spring' && Math.abs(state.pct - state.toyPct) < 0.18 && state.pct >= state.toyPct - 0.01 && hasOwnFrame('toy_kite') && roll < 0.28) {
           triggerTransientPose('toy_kite', FRAMES.toyKite, 'gp-anim-happy', 4400);
         } else if (sNow === 'summer' && Math.abs(state.pct - state.toyPct) < 0.18 && hasOwnFrame('toy_pinwheel') && roll < 0.28) {
           triggerTransientPose('toy_pinwheel', FRAMES.toyPinwheel, 'gp-anim-happy', 4400);
@@ -7092,8 +7224,12 @@
         } else if (sNow === 'winter' && F.shiver && roll < 0.22) {
           const nearFire = Math.abs(state.pct - state.toyPct) < 0.22 || now < state.toyWarmUntil;
           if (nearFire) {
-            // 坐在篝火旁暖呼呼，不再发抖
-            triggerTransientPose('toy_campfire', FRAMES.toyCampfire, 'gp-anim-sit', 4800);
+            // 坐在篝火旁暖呼呼，不再发抖（背对时不播烤火手势）
+            if (state.pct >= state.toyPct - 0.01) {
+              triggerTransientPose('toy_campfire', FRAMES.toyCampfire, 'gp-anim-sit', 4800);
+            } else {
+              triggerHappy(3200);
+            }
           } else {
             // 冬天抱尾巴轻颤 + 呼白气雾团
             triggerTransientPose('shiver', FRAMES.shiver, 'gp-anim-shiver', 5200);
@@ -7552,11 +7688,19 @@
     window.setTimeout(() => toyEl.classList.remove('is-active'), s === 'summer' ? 3800 : 1800);
     if (s === 'winter') {
       state.toyWarmUntil = Date.now() + 8000;
-      triggerTransientPose('toy_campfire', FRAMES.toyCampfire, 'gp-anim-sit', 6200);
+      if (state.pct >= state.toyPct - 0.01) {
+        triggerTransientPose('toy_campfire', FRAMES.toyCampfire, 'gp-anim-sit', 6200);
+      } else {
+        triggerHappy(3600);
+      }
       for (let i = 0; i < 10; i++) spawnParticle(i % 2 ? '✦' : '•', cx + (Math.random() * 18 - 9), cy, i % 2 ? '#fde047' : '#fb923c', { dx: Math.random() * 36 - 18, dy: -28 - Math.random() * 20, size: 10, dur: 1.25 });
       showToast(state.prefs.persona !== 'default' ? (PERSONA_QUOTES[state.prefs.persona]?.[state.prefs.lang === 'zh' ? 'zh' : 'en']?.toy?.winter || customQuotes?.toy?.[0] || tr.toyCampfire) : tr.toyCampfire, 3200);
     } else if (s === 'spring') {
-      triggerTransientPose('toy_kite', FRAMES.toyKite, 'gp-anim-happy', 4600);
+      if (state.pct >= state.toyPct - 0.01) {
+        triggerTransientPose('toy_kite', FRAMES.toyKite, 'gp-anim-happy', 4600);
+      } else {
+        triggerTransientPose('wave', FRAMES.wave, 'gp-anim-happy', 3200);
+      }
       for (let i = 0; i < 10; i++) spawnParticle('🌸', cx + (Math.random() * 20 - 10), cy - 8, '#f9a8d4', { dx: 18 + Math.random() * 32, dy: -26 - Math.random() * 20, rot: 210, size: 12, dur: 1.4 });
       showToast(state.prefs.persona !== 'default' ? (PERSONA_QUOTES[state.prefs.persona]?.[state.prefs.lang === 'zh' ? 'zh' : 'en']?.toy?.spring || tr.toyKite) : tr.toyKite, 3200);
     } else if (s === 'summer') {
@@ -7649,6 +7793,11 @@
       savePrefs(state.prefs);
       syncSettingsUI();
       showToast(state.prefs.quiet ? L().quietToastOn : L().quietToastOff, 2600, true);
+      closeMenu();
+      return;
+    }
+    if (act === 'mini') {
+      toggleMiniMode();
       closeMenu();
       return;
     }
@@ -7986,6 +8135,83 @@
       toyGlowEl.style.left = `${tx - 42}px`;
     }
   };
+  function spawnTrailDot(x, y, ch, col) {
+    if (reducedMotion || state.activeTrails >= 14) return;
+    const el = document.createElement('span');
+    el.className = 'gp-trail-dot';
+    el.setAttribute('data-ag-no-i18n', '1');
+    el.textContent = ch;
+    el.style.left = `${Math.round(x)}px`;
+    el.style.top = `${Math.round(y)}px`;
+    el.style.color = col;
+    el.style.setProperty('--tdx', `${Math.round(Math.random() * 18 - 9)}px`);
+    el.style.setProperty('--tdy', `${Math.round(-10 - Math.random() * 14)}px`);
+    state.activeTrails += 1;
+    layer.appendChild(el);
+    window.setTimeout(() => {
+      el.remove();
+      state.activeTrails = Math.max(0, state.activeTrails - 1);
+    }, 760);
+  }
+
+  function toggleMiniMode(forceVal) {
+    const next = typeof forceVal === 'boolean' ? forceVal : !state.prefs.miniMode;
+    state.prefs.miniMode = next;
+    savePrefs(state.prefs);
+    if (next && state.bubbleOpen) setBubbleOpen(false);
+    syncSettingsUI();
+  }
+
+  function checkToyPropEgg() {
+    const s = getActiveSeason();
+    if (!s || Date.now() - state.propEggAt < 16_000) return;
+    const tr = toyEl.getBoundingClientRect();
+    const pr = propEl.getBoundingClientRect();
+    if (tr.width <= 0 || pr.width <= 0) return;
+    const dist = Math.hypot((tr.left + tr.width / 2) - (pr.left + pr.width / 2), (tr.top + tr.height / 2) - (pr.top + pr.height / 2));
+    if (dist > 96) return;
+    state.propEggAt = Date.now();
+    const cx = pr.left + pr.width / 2;
+    const cy = pr.top + pr.height * 0.35;
+    propEl.classList.remove('gp-prop-bounce', 'gp-prop-melt');
+    void propEl.offsetWidth;
+    if (s === 'winter') {
+      propEl.classList.add('gp-prop-melt');
+      for (let i = 0; i < 6; i++) spawnParticle(i % 2 ? '•' : '♨', cx + (Math.random() * 16 - 8), cy, i % 2 ? '#e0f2fe' : '#cbd5e1', { dx: Math.random() * 18 - 9, dy: -22 - Math.random() * 14, size: 10, dur: 1.2 });
+      showToast(L().eggWinter, 3800);
+    } else if (s === 'spring') {
+      propEl.classList.add('gp-prop-bounce');
+      for (let i = 0; i < 8; i++) spawnParticle('🌸', cx + (Math.random() * 18 - 9), cy, '#f9a8d4', { dx: Math.random() * 44 - 22, dy: -20 - Math.random() * 18, rot: 180, size: 12, dur: 1.3 });
+      showToast(L().eggSpring, 3600);
+    } else if (s === 'summer') {
+      propEl.classList.add('gp-prop-bounce');
+      for (let i = 0; i < 10; i++) spawnParticle('✦', cx + (Math.random() * 16 - 8), cy, i % 2 ? '#fde047' : '#6ee7b7', { dx: Math.random() * 60 - 30, dy: -28 - Math.random() * 22, size: 11, dur: 1.4 });
+      showToast(L().eggSummer, 3600);
+    } else {
+      propEl.classList.add('gp-prop-bounce');
+      for (let i = 0; i < 8; i++) spawnParticle(i % 2 ? '🍁' : '♨', cx + (Math.random() * 16 - 8), cy, i % 2 ? '#f97316' : '#fbbf24', { dx: Math.random() * 40 - 20, dy: -22 - Math.random() * 16, rot: 150, size: 12, dur: 1.3 });
+      showToast(L().eggAutumn, 3600);
+    }
+    playSfx('star');
+    addBondXp('egg', 1);
+  }
+
+  const onTrailPointerMove = (e) => {
+    if (!state.prefs.cursorTrail || reducedMotion || state.prefs.miniMode || !state.boxRect) return;
+    const nowT = Date.now();
+    if (nowT - state.lastTrailAt < 65) return;
+    const r = state.boxRect;
+    if (e.clientX < r.left - 8 || e.clientX > r.right + 8 || e.clientY < r.top - 12 || e.clientY > r.bottom + 8) return;
+    state.lastTrailAt = nowT;
+    const sT = getActiveSeason() || 'winter';
+    const gMap = { winter: '✦', spring: '🌸', summer: '·', autumn: '🍁' };
+    const cMap = { winter: '#93c5fd', spring: '#f9a8d4', summer: '#fde047', autumn: '#fb923c' };
+    spawnTrailDot(e.clientX, e.clientY, gMap[sT], cMap[sT]);
+  };
+  const onMiniExpand = (e) => { e.stopPropagation(); toggleMiniMode(false); };
+  const onMiniBtnClick = (e) => { e.stopPropagation(); toggleMiniMode(true); };
+  const unbindTrail = bindToggleSeg(trailSeg, 'cursorTrail');
+
   const onToyPointerUp = (e) => {
     if (!toyDrag || e.pointerId !== toyDrag.id) return;
     const wasMoved = toyDrag.moved;
@@ -7994,10 +8220,14 @@
     toyDrag = null;
     if (wasMoved) {
       savePrefs(state.prefs);
+      checkToyPropEgg();
     } else {
       triggerToyInteract(e);
     }
   };
+  miniPillEl.addEventListener('click', onMiniExpand);
+  miniBtn.addEventListener('click', onMiniBtnClick);
+  window.addEventListener('pointermove', onTrailPointerMove, { passive: true });
   toyEl.addEventListener('pointerdown', onToyPointerDown);
   toyEl.addEventListener('pointermove', onToyPointerMove);
   toyEl.addEventListener('pointerup', onToyPointerUp);
@@ -8188,6 +8418,10 @@
     actor.removeEventListener('mousemove', onActorMouseMove);
     actor.removeEventListener('contextmenu', onContextMenu);
     stopAmbient();
+    miniPillEl.removeEventListener('click', onMiniExpand);
+    miniBtn.removeEventListener('click', onMiniBtnClick);
+    window.removeEventListener('pointermove', onTrailPointerMove);
+    unbindTrail();
     toyEl.removeEventListener('pointerdown', onToyPointerDown);
     toyEl.removeEventListener('pointermove', onToyPointerMove);
     toyEl.removeEventListener('pointerup', onToyPointerUp);
