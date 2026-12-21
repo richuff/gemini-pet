@@ -33,6 +33,10 @@ Copy-Item -LiteralPath (Join-Path $repo 'assets/logo.png') -Destination (Join-Pa
 
 New-Item -ItemType Directory -Path (Join-Path $stage 'sidecars/gemini-pet') | Out-Null
 Copy-Item -LiteralPath (Join-Path $repo 'sidecars/gemini-pet/sidecar.json'), (Join-Path $repo 'sidecars/gemini-pet/main.mjs'), (Join-Path $repo 'sidecars/gemini-pet/pet_ui.js') -Destination (Join-Path $stage 'sidecars/gemini-pet')
+$packsSrc = Join-Path $repo 'sidecars/gemini-pet/packs'
+if (Test-Path -LiteralPath $packsSrc) {
+  Copy-Item -LiteralPath $packsSrc -Destination (Join-Path $stage 'sidecars/gemini-pet/packs') -Recurse
+}
 
 agy plugin validate $stage --json
 if ($LASTEXITCODE -ne 0) { throw 'Staged package validation failed.' }

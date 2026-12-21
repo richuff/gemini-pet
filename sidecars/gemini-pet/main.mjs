@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const UI_SCRIPT_PATH = path.join(__dirname, 'pet_ui.js');
+const PACKS_DIR = path.join(__dirname, 'packs');
 const LOCK_PORT = 58129;
 const POLL_QUOTA_MS = 60_000;
 const REFRESH_MIN_GAP_MS = 2_500;
@@ -541,6 +542,18 @@ function loadUiScript() {
   }
 }
 
+function loadPackJson(outfit) {
+  if (!/^[a-z0-9_-]+$/.test(outfit)) return null;
+  try {
+    const p = path.join(PACKS_DIR, `${outfit}.json`);
+    if (!existsSync(p)) return null;
+    return readFileSync(p, 'utf8');
+  } catch (err) {
+    LOG(`[Pack] Failed to read ${outfit}:`, err.message);
+    return null;
+  }
+}
+
 const sessions = new Map();
 let cachedUi = null;
 
@@ -651,6 +664,15 @@ class PageSession {
         if (cmd === 'refresh' || cmd === 'open') {
           const fresh = await fetchQuotaNow(cmd === 'refresh');
           broadcastQuota(fresh);
+        } else if (cmd.startsWith('loadPack:')) {
+          const outfit = cmd.slice('loadPack:'.length);
+          const raw = loadPackJson(outfit);
+          if (raw) {
+            await this.send('Runtime.evaluate', {
+              expression: `window.__geminiPetLoadPack && window.__geminiPetLoadPack(${JSON.stringify(outfit)}, ${raw})`,
+              returnByValue: false,
+            });
+          }
         }
       }
       if (msg.method === 'Page.frameNavigated' || msg.method === 'Page.loadEventFired') {

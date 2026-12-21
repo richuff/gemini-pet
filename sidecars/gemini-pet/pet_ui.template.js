@@ -14,8 +14,63 @@
   }
 
   const STORAGE_KEY = '__gemini_pet_prefs_v1';
+  const BOND_STORAGE_KEY = '__gemini_pet_bond_v1';
   const LANG_STORAGE_KEY = 'gemini-pet:lang';
   const SEASON_ORDER = ['auto', 'spring', 'summer', 'autumn', 'winter', 'off'];
+  const OUTFIT_ORDER = ['auto', 'default', 'santa', 'cny', 'moon', 'witch'];
+  const OUTFIT_ICONS = { default: '✦', santa: '🎄', cny: '🏮', moon: '🌕', witch: '🎃' };
+  const POMO_ORDER = [0, 45, 60];
+  const SCALE_OPTIONS = [0.85, 1, 1.18];
+  const IDLE_SLEEP_MS = 300_000;
+  const localDateStr = (d = new Date()) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+  const dateDiffDays = (a, b) => {
+    const ta = Date.parse(`${a}T00:00:00`);
+    const tb = Date.parse(`${b}T00:00:00`);
+    return Number.isFinite(ta) && Number.isFinite(tb) ? Math.round((tb - ta) / 86_400_000) : 0;
+  };
+  const getTodPeriod = () => {
+    const h = new Date().getHours() + new Date().getMinutes() / 60;
+    if (h >= 5.5 && h < 8.0) return 'dawn';
+    if (h >= 17.0 && h < 19.5) return 'dusk';
+    if (h >= 22.0 || h < 5.5) return 'night';
+    return 'day';
+  };
+  const FORTUNES = [
+    { tierEn: 'SSR · Great', tierZh: '大吉', color: '#a855f7', cEn: 'Lilac', cZh: '丁香紫', doEn: 'Refactor one messy module', doZh: '重构一段老代码', noEn: 'Friday prod deploys', noZh: '周五强行上线' },
+    { tierEn: 'SR · Bright', tierZh: '中吉', color: '#38bdf8', cEn: 'Sky Blue', cZh: '晴空蓝', doEn: 'Ship a clean small PR', doZh: '提一个精致小 PR', noEn: 'Ignoring type warnings', noZh: '忽略类型告警' },
+    { tierEn: 'R · Calm', tierZh: '吉', color: '#34d399', cEn: 'Mint', cZh: '薄荷绿', doEn: 'Write two solid tests', doZh: '补两条关键单测', noEn: 'Skipping coffee/water', noZh: '忘喝水久坐' },
+    { tierEn: 'SSR · Great', tierZh: '大吉', color: '#f472b6', cEn: 'Sakura', cZh: '樱花粉', doEn: 'Hunt down a stubborn bug', doZh: '顺手干掉陈年 Bug', noEn: 'Magic numbers', noZh: '写神秘魔法数字' },
+    { tierEn: 'SR · Bright', tierZh: '中吉', color: '#fbbf24', cEn: 'Starlight', cZh: '星辉金', doEn: 'Tidy docs & comments', doZh: '补全文档与注释', noEn: 'Over-engineering', noZh: '过度设计' },
+    { tierEn: 'N · Cozy', tierZh: '小吉', color: '#818cf8', cEn: 'Indigo', cZh: '月光靛', doEn: 'Clean unused imports', doZh: '删掉无用代码', noEn: 'Force-pushing main', noZh: '强推主分支' },
+    { tierEn: 'R · Calm', tierZh: '吉', color: '#fb923c', cEn: 'Warm Amber', cZh: '暖琥珀', doEn: 'Take a 5m stretch break', doZh: '起身伸个懒腰', noEn: 'Debugging hungry', noZh: '饿着肚子排错' },
+    { tierEn: 'SR · Bright', tierZh: '中吉', color: '#2dd4bf', cEn: 'Seafoam', cZh: '海盐青', doEn: 'Name things clearly', doZh: '起一个好变量名', noEn: 'Copy-pasting blindly', noZh: '盲目复制粘贴' },
+    { tierEn: 'SSR · Great', tierZh: '大吉', color: '#c084fc', cEn: 'Iris', cZh: '鸢尾紫', doEn: 'Try a bold prototype', doZh: '大胆验证新想法', noEn: 'Late-night hotfixes', noZh: '半夜拍脑袋热修' },
+    { tierEn: 'N · Cozy', tierZh: '小吉', color: '#f9a8d4', cEn: 'Rose Quartz', cZh: '蔷薇粉', doEn: 'Review diffs slowly', doZh: '慢慢看一遍 diff', noEn: 'Skipping backups', noZh: '不备份就改配置' },
+  ];
+  const getDailyFortune = () => {
+    const day = localDateStr();
+    let hash = 2166136261;
+    for (let i = 0; i < day.length; i++) {
+      hash ^= day.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return { day, ...FORTUNES[Math.abs(hash) % FORTUNES.length] };
+  };
+  const ACHIEVEMENTS = [
+    { id: 'first', icon: '✦', en: 'First Meet', zh: '初遇星轨', check: (b) => getBondDays(b.firstDay) >= 1 },
+    { id: 'streak7', icon: '🔥', en: '7-Day Streak', zh: '连签 7 天', check: (b) => (b.streak || 1) >= 7 },
+    { id: 'pat20', icon: '💕', en: 'Headpat Pro', zh: '摸头大师', check: (b) => (b.pats || 0) >= 20 },
+    { id: 'feed10', icon: '🍬', en: 'Candy Chef', zh: '投喂达人', check: (b) => (b.feeds || 0) >= 10 },
+    { id: 'star5', icon: '⭐', en: 'Star Chaser', zh: '追星高手', check: (b) => (b.stars || 0) >= 5 },
+    { id: 'fortune3', icon: '🎴', en: 'Oracle Fan', zh: '运势达人', check: (b) => (b.fortunes || 0) >= 3 },
+    { id: 'night', icon: '🌙', en: 'Night Owl', zh: '深夜肝帝', check: (b) => Boolean(b.nightSeen) },
+    { id: 'outfit3', icon: '🎀', en: 'Wardrobe', zh: '换装达人', check: (b) => Array.isArray(b.outfitsSeen) && b.outfitsSeen.length >= 3 },
+  ];
   const SEASON_META = {
     spring: { label: '春樱', short: '春', shortEn: 'Spr', icon: '🌸', puff: ['🌸', '❀', '·'], puffColors: ['#f9a8d4', '#fbcfe8', '#fde68a'], fall: ['🌸', '❀', '✿'], fallColors: ['#f9a8d4', '#f472b6', '#fbcfe8'] },
     summer: { label: '夏草', short: '夏', shortEn: 'Sum', icon: '🌿', puff: ['✦', '·', '⋆'], puffColors: ['#6ee7b7', '#fde68a', '#bae6fd'], fall: ['✦', '•', '✧'], fallColors: ['#fde047', '#86efac', '#bae6fd'] },
@@ -64,6 +119,66 @@
       qMid: '“Full of energy! Let’s keep coding together ♪”',
       qLow: '“Treats are getting low… pace yourself a bit~”',
       qCrit: '“Whoa! Almost empty—take a quick breather!”',
+      soundLabel: 'Chime',
+      alertsLabel: 'Alerts',
+      pomoLabel: 'Break',
+      outfitLabel: 'Outfit',
+      menuOutfit: 'Cycle outfit',
+      auraLabel: 'Quota Aura',
+      on: 'On',
+      off: 'Off',
+      feedBtn: 'Feed',
+      menuFeed: 'Feed Antigravity',
+      menuPose: 'Preview pose',
+      menuPomo: 'Break timer',
+      menuSeason: 'Cycle season',
+      menuHide: 'Hide 1 hour',
+      menuSettings: 'Settings',
+      recallText: '✦ Call Gemini-chan',
+      toastLow20: 'Quota dipped below 20% — pace yourself~',
+      toastLow10: 'Quota below 10%! Time for a little break!',
+      toastReset: 'Quota is refreshed and full again! ✦',
+      toastBreak: (m) => `Worked ${m} min! Stretch & drink some water~`,
+      toastNight: 'Late night! Don’t forget to rest soon ☽',
+      toastFed: 'Yummy! Bond +1 ♥',
+      toastLvUp: (lv) => `Bond Level Up → Lv.${lv}! ♥`,
+      toastSnow: 'Brr~ sparkly snow shake! ❄',
+      toastLantern: 'Make a wish under the sakura! 🌸',
+      toastJar: 'Fireflies released into the night! ✦',
+      toastTea: 'Warm cozy autumn tea~ ♨',
+      bondChip: (lv, d) => `♥ Lv.${lv} · D${d}`,
+      pomoMin: (m) => `${m}m`,
+      qBondHi: '“We’ve coded together so long! You’re the best ✦”',
+      qBondLv5: [
+        '“Lv.5 besties forever! No swapping me out, okay? ✦”',
+        '“Whenever you type, my tail wags all on its own~ ♪”',
+        '“You & me + clean code = unstoppable duo!”',
+      ],
+      sizeLabel: 'Size',
+      sizeS: 'S',
+      sizeM: 'M',
+      sizeL: 'L',
+      dimLabel: 'Idle Dim',
+      sfxLabel: 'Mini SFX',
+      shortcutsHint: 'Dbl-click: Roam · Right-click: Menu · Drag: Lift · Alt+Shift+P: Hide',
+      menuStar: 'Toss golden star',
+      menuFortune: 'Daily fortune',
+      toastStar: 'Caught the golden star! Bond +1 ♥',
+      toastPatCombo: (n) => `Purr~ happy pat combo x${n}! ♥`,
+      toastPatShy: 'Hey! You’ll mess up my hair! >_<',
+      toastWake: 'Mmm~ welcome back! Ready to code? ✦',
+      toastFortuneFirst: (tier) => `Today’s fortune: ${tier} (+5 XP)`,
+      bondTitle: 'Bond & Achievements',
+      bondStreak: (d) => `Streak ${d}d`,
+      bondNext: (cur, need) => `${cur}/${need} XP`,
+      bondMax: 'MAX Lv.10',
+      perkTrail: 'Lv.3 Rainbow Trail',
+      perkCrown: 'Lv.5 Secret Lines',
+      fortuneBtn: 'Daily Fortune',
+      fortuneDrawn: 'Today’s Luck',
+      fortuneDo: 'Do',
+      fortuneAvoid: 'Avoid',
+      fortuneLucky: 'Lucky',
     },
     zh: {
       actorTitle: '单击查看周额度/五小时额度 · 拖拽提起 · 双击切换漫步/固定',
@@ -106,6 +221,66 @@
       qMid: '「状态元气满满！继续一起敲代码鸭~♪」',
       qLow: '「唔…小鱼干快见底啦，稍微省着点用嘛~」',
       qCrit: '「呜哇！要哈气了！快休息一下等额度刷新呀！」',
+      soundLabel: '提示音',
+      alertsLabel: '提醒',
+      pomoLabel: '休息',
+      outfitLabel: '服饰',
+      menuOutfit: '切换服饰',
+      auraLabel: '额度光晕',
+      on: '开',
+      off: '关',
+      feedBtn: '投喂',
+      menuFeed: '投喂 Antigravity',
+      menuPose: '切换动作预览',
+      menuPomo: '久坐提醒',
+      menuSeason: '切换季节地板',
+      menuHide: '隐身 1 小时',
+      menuSettings: '打开设置',
+      recallText: '✦ 唤回 Gemini娘',
+      toastLow20: '额度低于 20% 啦，稍微省着点用哦~',
+      toastLow10: '额度不足 10%！快歇口气呀！',
+      toastReset: '额度满血恢复啦！继续冲鸭 ✦',
+      toastBreak: (m) => `已经专注 ${m} 分钟啦，喝口水伸个懒腰吧~`,
+      toastNight: '夜深啦，注意早点休息哦 ☽',
+      toastFed: '啊呜好甜！好感度 +1 ♥',
+      toastLvUp: (lv) => `好感度升级啦 → Lv.${lv}！♥`,
+      toastSnow: '抖抖小雪人，哗啦啦下雪咯~ ❄',
+      toastLantern: '樱花灯笼摇一摇，好运满满 🌸',
+      toastJar: '萤火虫飞出来陪你写代码啦 ✦',
+      toastTea: '喝口热腾腾的秋日暖茶吧~ ♨',
+      bondChip: (lv, d) => `♥ Lv.${lv} · 第${d}天`,
+      pomoMin: (m) => `${m}分`,
+      qBondHi: '「陪主人写了这么久代码，最喜欢你啦 ✦」',
+      qBondLv5: [
+        '「Lv.5 羁绊拉满！不许偷偷换掉哈基米喵 ✦」',
+        '「只要主人一敲键盘，尾巴就会自己摇起来~♪」',
+        '「主人＋我＋整洁代码＝无敌组合鸭！」',
+      ],
+      sizeLabel: '尺寸',
+      sizeS: '小',
+      sizeM: '中',
+      sizeL: '大',
+      dimLabel: '静置淡化',
+      sfxLabel: '轻音效',
+      shortcutsHint: '双击：漫步 · 右键：菜单 · 拖拽：提起 · Alt+Shift+P：隐身',
+      menuStar: '丢小金星',
+      menuFortune: '今日运势',
+      toastStar: '抓住小金星啦！好感度 +1 ♥',
+      toastPatCombo: (n) => `舒服到眯眼啦~ 连摸 x${n} ♥`,
+      toastPatShy: '唔哇！毛要被揉乱啦 >_<',
+      toastWake: '唔姆~ 主人回来啦，继续一起写代码吗？✦',
+      toastFortuneFirst: (tier) => `今日签运：${tier}（羁绊 +5）`,
+      bondTitle: '羁绊与成就',
+      bondStreak: (d) => `连签 ${d} 天`,
+      bondNext: (cur, need) => `${cur}/${need} 经验`,
+      bondMax: '满级 Lv.10',
+      perkTrail: 'Lv.3 彩虹星轨',
+      perkCrown: 'Lv.5 隐藏台词',
+      fortuneBtn: '抽取今日运势',
+      fortuneDrawn: '今日运势',
+      fortuneDo: '宜',
+      fortuneAvoid: '忌',
+      fortuneLucky: '幸运色',
     },
   };
   const detectSeason = () => {
@@ -131,10 +306,74 @@
           wander: typeof p.wander === 'boolean' ? p.wander : true,
           season: SEASON_ORDER.includes(p.season) ? p.season : 'auto',
           lang,
+          sound: Boolean(p.sound),
+          alerts: typeof p.alerts === 'boolean' ? p.alerts : true,
+          pomo: POMO_ORDER.includes(p.pomo) ? p.pomo : 0,
+          outfit: OUTFIT_ORDER.includes(p.outfit) ? p.outfit : 'auto',
+          aura: typeof p.aura === 'boolean' ? p.aura : true,
+          hideUntil: typeof p.hideUntil === 'number' ? p.hideUntil : 0,
+          scale: SCALE_OPTIONS.includes(p.scale) ? p.scale : 1,
+          dimIdle: Boolean(p.dimIdle),
+          sfx: Boolean(p.sfx),
         };
       }
     } catch (_) {}
-    return { pct: 0.86, wander: true, season: 'auto', lang: savedLang || 'en' };
+    return { pct: 0.86, wander: true, season: 'auto', lang: savedLang || 'en', sound: false, alerts: true, pomo: 0, outfit: 'auto', aura: true, hideUntil: 0, scale: 1, dimIdle: false, sfx: false };
+  };
+  const loadBond = () => {
+    const today = localDateStr();
+    const hr = new Date().getHours();
+    const isNightNow = hr >= 23 || hr < 4;
+    let b = null;
+    try {
+      const raw = localStorage.getItem(BOND_STORAGE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        const lastDay = typeof p.lastActiveDay === 'string' ? p.lastActiveDay : today;
+        const gap = dateDiffDays(lastDay, today);
+        let streak = typeof p.streak === 'number' && p.streak >= 1 ? p.streak : 1;
+        if (gap === 1) streak += 1;
+        else if (gap > 1) streak = 1;
+        b = {
+          firstDay: typeof p.firstDay === 'string' ? p.firstDay : today,
+          xp: typeof p.xp === 'number' ? Math.max(0, p.xp) : 0,
+          pats: typeof p.pats === 'number' ? p.pats : 0,
+          feeds: typeof p.feeds === 'number' ? p.feeds : 0,
+          checks: typeof p.checks === 'number' ? p.checks : 0,
+          stars: typeof p.stars === 'number' ? p.stars : 0,
+          fortunes: typeof p.fortunes === 'number' ? p.fortunes : 0,
+          fortuneDay: typeof p.fortuneDay === 'string' ? p.fortuneDay : '',
+          streak,
+          lastActiveDay: today,
+          nightSeen: Boolean(p.nightSeen) || isNightNow,
+          outfitsSeen: Array.isArray(p.outfitsSeen) ? p.outfitsSeen.filter((x) => typeof x === 'string') : [],
+        };
+      }
+    } catch (_) {}
+    if (!b) {
+      b = { firstDay: today, xp: 0, pats: 0, feeds: 0, checks: 0, stars: 0, fortunes: 0, fortuneDay: '', streak: 1, lastActiveDay: today, nightSeen: isNightNow, outfitsSeen: [] };
+    }
+    try { localStorage.setItem(BOND_STORAGE_KEY, JSON.stringify(b)); } catch (_) {}
+    return b;
+  };
+  const saveBond = (b) => {
+    try { localStorage.setItem(BOND_STORAGE_KEY, JSON.stringify(b)); } catch (_) {}
+  };
+  const getBondLevel = (xp) => Math.min(10, 1 + Math.floor(Math.sqrt(xp / 4)));
+  const getBondLevelXp = (lv) => (lv <= 1 ? 0 : (lv - 1) * (lv - 1) * 4);
+  const getBondDays = (firstDay) => {
+    const ms = Date.now() - Date.parse(firstDay + 'T00:00:00');
+    return Number.isFinite(ms) ? Math.max(1, Math.floor(ms / 86_400_000) + 1) : 1;
+  };
+  const detectFestivalHat = () => {
+    const d = new Date();
+    const m = d.getMonth() + 1;
+    const day = d.getDate();
+    if (m === 12 && day >= 18 && day <= 27) return 'santa';
+    if ((m === 1 && day >= 20) || (m === 2 && day <= 20)) return 'cny';
+    if ((m === 9 && day >= 10) || (m === 10 && day <= 5)) return 'moon';
+    if ((m === 10 && day >= 25) || (m === 11 && day <= 1)) return 'witch';
+    return null;
   };
   const savePrefs = (p) => {
     try {
@@ -164,6 +403,10 @@
     shiver: pickFrame('shiver', 'sit_pout', 'sit_idle', 'idle'),
     pat: pickFrame('pat', 'sit_happy', 'sit_idle', 'idle'),
     dizzy: pickFrame('dizzy', 'sit_pout', 'sit_idle', 'idle'),
+    typing1: pickFrame('typing_1', 'think', 'sit_idle', 'idle'),
+    typing2: pickFrame('typing_2', 'typing_1', 'think', 'sit_idle', 'idle'),
+    send1: pickFrame('send_1', 'wave', 'sit_happy', 'sit_idle', 'idle'),
+    send2: pickFrame('send_2', 'sit_happy', 'wave', 'sit_idle', 'idle'),
   };
   const HAS_DEDICATED_SIT = Boolean(F.sit_idle);
 
@@ -257,6 +500,13 @@
     }
     #antigravity\.agentSidePanelInputBox[data-gp-season="autumn"]:focus-within {
       box-shadow: 0 6px 22px rgba(234, 88, 12, 0.20), 0 0 0 1.25px rgba(245, 158, 11, 0.58) !important;
+    }
+    /* 额度偏低 (<15%) 柔暖珊瑚提示光晕（可关闭） */
+    #antigravity\.agentSidePanelInputBox[data-gp-low="1"] {
+      box-shadow: 0 0 0 1.2px rgba(251, 113, 133, 0.48), 0 4px 18px rgba(244, 63, 94, 0.16) !important;
+    }
+    #antigravity\.agentSidePanelInputBox[data-gp-low="1"]:focus-within {
+      box-shadow: 0 0 0 2px rgba(251, 113, 133, 0.52), 0 6px 22px rgba(244, 63, 94, 0.22) !important;
     }
 
     /* 贴合输入框圆角的季节装饰覆层（内含霜花/冰棱/角饰 + 框内飘落融化粒子） */
@@ -492,13 +742,13 @@
       cursor: grabbing;
       filter: drop-shadow(0 14px 22px rgba(100, 68, 200, 0.30));
     }
-    #gemini-pet-actor.gp-dragging #gemini-pet-sprite {
+    #gemini-pet-actor.gp-dragging #gemini-pet-rig {
       transform-origin: center 14%;
     }
     #gemini-pet-actor.gp-falling {
       filter: drop-shadow(0 10px 16px rgba(100, 68, 200, 0.24));
     }
-    #gemini-pet-actor.gp-falling #gemini-pet-sprite {
+    #gemini-pet-actor.gp-falling #gemini-pet-rig {
       transform-origin: center 48%;
     }
 
@@ -515,6 +765,14 @@
       transition: transform 0.15s ease, opacity 0.15s ease;
     }
 
+    #gemini-pet-rig {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-origin: center bottom;
+      pointer-events: none;
+    }
+
     #gemini-pet-sprite {
       position: relative;
       display: block;
@@ -523,55 +781,154 @@
       object-fit: contain;
       pointer-events: none;
       -webkit-user-drag: none;
-      transform-origin: center bottom;
     }
 
-    /* 状态呼吸与活泼微动画（坐姿为主，含轻微晃头/打盹/招手/开心） */
-    .gp-anim-idle #gemini-pet-sprite {
+    /* 状态呼吸与活泼微动画（作用在 #gemini-pet-rig 上，帽子与头永远严丝合缝一起动！） */
+    .gp-anim-idle #gemini-pet-rig {
       animation: gp-breathe 3.2s ease-in-out infinite;
     }
-    .gp-anim-sit #gemini-pet-sprite {
+    .gp-anim-sit #gemini-pet-rig {
       animation: gp-sit-sway 4.4s ease-in-out infinite;
     }
-    .gp-anim-sleep #gemini-pet-sprite {
+    .gp-anim-sleep #gemini-pet-rig {
       animation: gp-sleep-breathe 4.0s ease-in-out infinite;
       filter: saturate(0.88) brightness(0.96);
     }
-    .gp-anim-happy #gemini-pet-sprite {
+    .gp-anim-happy #gemini-pet-rig {
       animation: gp-happy-hop 0.78s cubic-bezier(0.28, 1.35, 0.48, 1) 3;
     }
-    .gp-anim-hop #gemini-pet-sprite {
+    .gp-anim-hop #gemini-pet-rig {
       animation: gp-quick-hop 0.48s cubic-bezier(0.28, 1.3, 0.48, 1) 1;
     }
-    .gp-anim-wave #gemini-pet-sprite {
+    .gp-anim-wave #gemini-pet-rig {
       animation: gp-wave-bob 1.25s ease-in-out 3;
     }
-    .gp-anim-low #gemini-pet-sprite {
+    .gp-anim-worry #gemini-pet-rig,
+    .gp-anim-low #gemini-pet-rig {
       animation: gp-worry-wobble 2.3s ease-in-out infinite;
     }
-    .gp-anim-land #gemini-pet-sprite {
+    .gp-anim-land #gemini-pet-rig {
       animation: gp-land-squash 0.68s cubic-bezier(0.22, 1.32, 0.36, 1) 1;
     }
-    .gp-anim-think #gemini-pet-sprite {
+    .gp-anim-land-soft #gemini-pet-rig {
+      animation: gp-land-soft 0.42s cubic-bezier(0.22, 1.25, 0.36, 1) 1;
+    }
+    .gp-anim-land-big #gemini-pet-rig {
+      animation: gp-land-big 0.82s cubic-bezier(0.22, 1.38, 0.36, 1) 1;
+    }
+    @keyframes gp-land-soft {
+      0% { transform: translateY(0) scale(1.045, 0.955); }
+      45% { transform: translateY(-2.5px) scale(0.985, 1.018); }
+      100% { transform: translateY(0) scale(1, 1); }
+    }
+    @keyframes gp-land-big {
+      0% { transform: translateY(0) scale(1.13, 0.86); }
+      24% { transform: translateY(-9px) scale(0.945, 1.06); }
+      48% { transform: translateY(1.5px) scale(1.06, 0.94); }
+      72% { transform: translateY(-3px) scale(0.982, 1.02); }
+      100% { transform: translateY(0) scale(1, 1); }
+    }
+    /* AI 生成思考时的轻柔环绕星芒光晕 */
+    .gp-think-halo {
+      position: absolute;
+      left: 50%;
+      top: 12px;
+      width: 58px;
+      height: 18px;
+      margin-left: -29px;
+      border-radius: 50%;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+    .gp-think-halo::before,
+    .gp-think-halo::after {
+      content: '✦';
+      position: absolute;
+      font-size: 10px;
+      line-height: 1;
+      text-shadow: 0 0 6px currentColor;
+    }
+    .gp-think-halo::before {
+      color: #c084fc;
+      left: -2px;
+      top: 2px;
+      animation: gp-halo-orbit-a 2.8s ease-in-out infinite;
+    }
+    .gp-think-halo::after {
+      color: #60a5fa;
+      right: -2px;
+      top: 4px;
+      animation: gp-halo-orbit-b 2.8s ease-in-out infinite;
+    }
+    #gemini-pet-actor.gp-is-gen-think .gp-think-halo {
+      opacity: 0.92;
+    }
+    @keyframes gp-halo-orbit-a {
+      0%, 100% { transform: translate(0, 0) scale(0.85); opacity: 0.55; }
+      50% { transform: translate(58px, -5px) scale(1.12); opacity: 1; }
+    }
+    @keyframes gp-halo-orbit-b {
+      0%, 100% { transform: translate(0, 0) scale(0.85); opacity: 0.5; }
+      50% { transform: translate(-58px, -4px) scale(1.1); opacity: 0.95; }
+    }
+    /* 冬天呼出的柔和白气雾团 */
+    .gp-breath-puff {
+      position: fixed;
+      width: 16px;
+      height: 11px;
+      border-radius: 50%;
+      pointer-events: none;
+      background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.92) 0%, rgba(186, 230, 253, 0.65) 55%, rgba(147, 197, 253, 0) 100%);
+      box-shadow: 0 0 6px rgba(147, 197, 253, 0.45);
+      filter: blur(0.6px);
+      animation: gp-breath-rise 1.7s ease-out forwards;
+      z-index: 45;
+    }
+    @keyframes gp-breath-rise {
+      0% { opacity: 0; transform: translate(0, 0) scale(0.45); }
+      22% { opacity: 0.85; transform: translate(4px, -4px) scale(0.85); }
+      100% { opacity: 0; transform: translate(16px, -22px) scale(1.9); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .gp-think-halo,
+      .gp-breath-puff { display: none !important; }
+    }
+    .gp-anim-think #gemini-pet-rig {
       animation: gp-think-tilt 3.0s ease-in-out infinite;
     }
-    .gp-anim-nom #gemini-pet-sprite {
+    .gp-anim-nom #gemini-pet-rig {
       animation: gp-nom-chomp 0.72s ease-in-out infinite;
     }
-    .gp-anim-stretch #gemini-pet-sprite {
+    .gp-anim-stretch #gemini-pet-rig {
       animation: gp-stretch-up 2.6s ease-in-out 1;
     }
-    .gp-anim-shiver #gemini-pet-sprite {
+    .gp-anim-shiver #gemini-pet-rig {
       animation: gp-shiver-shake 0.38s linear infinite;
     }
-    .gp-anim-pat #gemini-pet-sprite {
+    .gp-anim-pat #gemini-pet-rig {
       animation: gp-pat-nuzzle 1.15s ease-in-out infinite;
     }
-    .gp-anim-dizzy #gemini-pet-sprite {
+    .gp-anim-dizzy #gemini-pet-rig {
       animation: gp-dizzy-wobble 1.35s ease-in-out infinite;
     }
-    .gp-anim-peek #gemini-pet-sprite {
+    .gp-anim-peek #gemini-pet-rig {
       animation: gp-peek-bob 2.2s ease-in-out infinite;
+    }
+    .gp-anim-typing #gemini-pet-rig {
+      animation: gp-typing-tap 0.44s ease-in-out infinite;
+    }
+    .gp-anim-send #gemini-pet-rig {
+      animation: gp-send-toss 0.52s cubic-bezier(0.22, 1.35, 0.36, 1) 1;
+    }
+    @keyframes gp-typing-tap {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-1.2px); }
+    }
+    @keyframes gp-send-toss {
+      0% { transform: translateY(0) scale(1.03, 0.96); }
+      42% { transform: translateY(-7px) scale(0.97, 1.04) rotate(2.2deg); }
+      100% { transform: translateY(0) scale(1, 1) rotate(0deg); }
     }
     @keyframes gp-think-tilt {
       0%, 100% { transform: translateY(0) rotate(-1.6deg) scale(1, 1); }
@@ -733,7 +1090,7 @@
     #gemini-pet-bubble {
       position: fixed;
       z-index: 6;
-      width: 292px;
+      width: 306px;
       padding: 13px 14px 11px;
       border-radius: 16px;
       color: var(--gp-fg);
@@ -771,8 +1128,14 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .gp-meta-row {
+      display: flex;
+      align-items: center;
       gap: 6px;
-      margin-bottom: 8px;
+      margin: 0 0 8px;
     }
     .gp-title-wrap {
       display: flex;
@@ -994,12 +1357,15 @@
     .gp-settings-panel {
       display: none;
       flex-direction: column;
-      gap: 6px;
-      margin-bottom: 9px;
-      padding: 8px 10px;
+      gap: 3px;
+      margin-bottom: 7px;
+      padding: 6px 9px;
       border-radius: 11px;
       background: var(--gp-bg-soft);
       border: 1px solid var(--gp-border);
+      max-height: 312px;
+      overflow-y: auto;
+      scrollbar-width: thin;
     }
     .gp-settings-panel.is-open { display: flex; }
     .gp-set-row {
@@ -1036,10 +1402,446 @@
       box-shadow: 0 1px 3px rgba(72, 48, 130, 0.14);
     }
 
+    /* 好感度小徽章（可点击展开羁绊/成就/运势抽屉） */
+    .gp-bond-chip {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1.5px 7px;
+      border-radius: 999px;
+      background: rgba(244, 114, 182, 0.14);
+      color: #db2777;
+      border: 1px solid rgba(244, 114, 182, 0.24);
+      white-space: nowrap;
+      cursor: pointer;
+      font-family: inherit;
+      transition: transform 0.12s, background 0.14s, border-color 0.14s;
+    }
+    .gp-bond-chip:hover,
+    .gp-bond-chip.is-open {
+      background: rgba(244, 114, 182, 0.24);
+      border-color: rgba(244, 114, 182, 0.48);
+      transform: translateY(-0.5px);
+    }
+    #${LAYER_ID}[data-dark="true"] .gp-bond-chip {
+      background: rgba(244, 114, 182, 0.20);
+      color: #f9a8d4;
+      border-color: rgba(244, 114, 182, 0.32);
+    }
+    .gp-bond-drawer {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 7px;
+      padding: 7px 9px;
+      border-radius: 11px;
+      background: var(--gp-bg-soft);
+      border: 1px solid var(--gp-border);
+      font-size: 10.5px;
+      color: var(--gp-fg);
+      max-height: 312px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+    .gp-bond-drawer.is-open { display: flex; }
+    .gp-bd-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      color: var(--gp-chip-fg);
+    }
+    .gp-bd-streak {
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--gp-muted);
+    }
+    .gp-bd-xp-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .gp-bd-xp-track {
+      flex: 1;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--gp-track);
+      overflow: hidden;
+    }
+    .gp-bd-xp-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f472b6, #a855f7, #60a5fa);
+      transition: width 0.28s ease;
+    }
+    .gp-bd-xp-txt { font-size: 9.5px; color: var(--gp-muted); white-space: nowrap; }
+    .gp-bd-perks {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .gp-perk-pill {
+      font-size: 9px;
+      font-weight: 600;
+      padding: 1.5px 6px;
+      border-radius: 999px;
+      background: var(--gp-track);
+      color: var(--gp-muted);
+      opacity: 0.65;
+    }
+    .gp-perk-pill.is-unlocked {
+      background: linear-gradient(135deg, rgba(168,85,247,0.18), rgba(244,114,182,0.18));
+      color: var(--gp-chip-fg);
+      border: 1px solid rgba(168,85,247,0.28);
+      opacity: 1;
+    }
+    .gp-ach-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .gp-ach {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 6px;
+      border-radius: 7px;
+      background: var(--gp-bg);
+      border: 1px solid transparent;
+      font-size: 9.5px;
+      color: var(--gp-muted);
+      opacity: 0.55;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .gp-ach.is-earned {
+      opacity: 1;
+      color: var(--gp-fg);
+      border-color: rgba(168, 85, 247, 0.26);
+      font-weight: 600;
+    }
+    .gp-fortune-card {
+      padding: 7px 8px;
+      border-radius: 9px;
+      background: var(--gp-bg);
+      border: 1px solid var(--gp-border);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 10px;
+    }
+    .gp-fortune-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-weight: 700;
+    }
+    .gp-fortune-tier {
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      background: linear-gradient(135deg, rgba(168,85,247,0.18), rgba(251,191,36,0.24));
+      color: var(--gp-chip-fg);
+    }
+    .gp-fortune-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      vertical-align: -1px;
+      margin-right: 3px;
+      border: 1px solid rgba(0,0,0,0.12);
+    }
+    .gp-fortune-btn {
+      width: 100%;
+      border: 1px dashed rgba(168, 85, 247, 0.42);
+      border-radius: 8px;
+      background: var(--gp-bg);
+      color: var(--gp-chip-fg);
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 5px 8px;
+      cursor: pointer;
+      transition: background 0.14s, transform 0.12s;
+    }
+    .gp-fortune-btn:hover { background: var(--gp-btn-hover); transform: translateY(-0.5px); }
+    .gp-set-shortcuts {
+      margin-top: 2px;
+      padding-top: 5px;
+      border-top: 1px dashed var(--gp-border);
+      font-size: 9.5px;
+      line-height: 1.35;
+      color: var(--gp-muted);
+      opacity: 0.85;
+      text-align: center;
+    }
+
+    /* 静置柔和半透明（鼠标悬停立刻恢复清晰） */
+    #gemini-pet-actor.gp-dim-idle {
+      opacity: 0.62 !important;
+      transition: opacity 0.35s ease;
+    }
+    #gemini-pet-actor.gp-dim-idle:hover {
+      opacity: 1 !important;
+    }
+
+    /* 昼夜微光氛围（叠加在季节环境上，极克制不刺眼） */
+    #${LAYER_ID}[data-tod="dawn"] #gemini-pet-frame[data-season] {
+      filter: drop-shadow(0 -2px 10px rgba(251, 146, 60, 0.14));
+    }
+    #${LAYER_ID}[data-tod="dusk"] #gemini-pet-frame[data-season] {
+      filter: drop-shadow(0 -2px 12px rgba(245, 158, 11, 0.22));
+    }
+    #${LAYER_ID}[data-tod="night"] #gemini-pet-frame[data-season] {
+      filter: drop-shadow(0 -2px 14px rgba(129, 140, 248, 0.28));
+    }
+    #${LAYER_ID}[data-tod="night"] #gemini-pet-prop {
+      filter: drop-shadow(0 0 8px rgba(253, 224, 71, 0.45));
+    }
+
+    /* 行走小脚印（冬雪蓝印 / 秋叶褐印 / 春夏柔印） */
+    .gp-footprint {
+      position: fixed;
+      width: 7px;
+      height: 5px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 4;
+      transform: translate(-50%, -50%);
+      animation: gp-foot-fade 4.8s ease-out forwards;
+    }
+    @keyframes gp-foot-fade {
+      0% { opacity: 0.72; transform: translate(-50%, -50%) scale(1); }
+      70% { opacity: 0.42; }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(0.75); }
+    }
+
+    /* 投掷的小金星玩具 */
+    .gp-treat.gp-star-toy {
+      filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.85));
+      animation: gp-star-drop 0.62s cubic-bezier(0.22, 1.45, 0.36, 1) forwards, gp-star-spin 1.6s linear 0.62s infinite;
+    }
+    @keyframes gp-star-drop {
+      0% { transform: translate(-50%, -360%) scale(0.7) rotate(-140deg); opacity: 0; }
+      68% { transform: translate(-50%, -92%) scale(1.18, 0.84) rotate(12deg); opacity: 1; }
+      100% { transform: translate(-50%, -100%) scale(1) rotate(0deg); opacity: 1; }
+    }
+    @keyframes gp-star-spin {
+      0%, 100% { transform: translate(-50%, -100%) rotate(-8deg) scale(1); }
+      50% { transform: translate(-50%, -118%) rotate(8deg) scale(1.1); }
+    }
+
+    /* 右侧可点击季节小摆件（冬天雪人 / 春樱灯笼 / 夏萤火瓶 / 秋热茶） */
+    #gemini-pet-prop {
+      position: fixed;
+      width: 34px;
+      height: 36px;
+      z-index: 5;
+      pointer-events: auto;
+      cursor: pointer;
+      opacity: 0;
+      transform-origin: center bottom;
+      transition: opacity 0.24s ease, transform 0.18s ease;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #gemini-pet-prop:hover { transform: scale(1.1); }
+    #gemini-pet-prop.gp-prop-bounce { animation: gp-prop-wiggle 0.62s cubic-bezier(0.28, 1.4, 0.48, 1) 1; }
+    @keyframes gp-prop-wiggle {
+      0%, 100% { transform: rotate(0deg) scale(1); }
+      22% { transform: rotate(-11deg) scale(1.12, 0.94) translateY(-3px); }
+      52% { transform: rotate(10deg) scale(0.96, 1.08) translateY(-2px); }
+      78% { transform: rotate(-4deg) scale(1.03, 0.98); }
+    }
+    .gp-tea-steam { animation: gp-steam-up 2.2s ease-in-out infinite; transform-origin: center bottom; }
+    .gp-tea-steam-b { animation: gp-steam-up 2.2s ease-in-out 0.9s infinite; transform-origin: center bottom; }
+    @keyframes gp-steam-up {
+      0% { opacity: 0; transform: translateY(2px); }
+      35% { opacity: 0.72; }
+      100% { opacity: 0; transform: translateY(-7px); }
+    }
+
+    /* 统一聊天气泡（所有台词 / 提醒 / 每日运势共用一个可爱对话气泡） */
+    #gemini-pet-toast {
+      position: fixed;
+      max-width: 262px;
+      min-width: 88px;
+      padding: 7px 12px;
+      border-radius: 14px;
+      background: var(--gp-bg);
+      color: var(--gp-fg);
+      border: 1px solid var(--gp-border);
+      box-shadow: var(--gp-shadow);
+      backdrop-filter: blur(16px) saturate(140%);
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.42;
+      z-index: 49;
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(-50%, 6px) scale(0.93);
+      transform-origin: center bottom;
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1.28, 0.36, 1);
+      white-space: normal;
+      text-align: center;
+      box-sizing: border-box;
+    }
+    #gemini-pet-toast::after {
+      content: "";
+      position: absolute;
+      bottom: -5px;
+      left: var(--gp-toast-tail-x, 50%);
+      width: 9px;
+      height: 9px;
+      transform: translateX(-50%) rotate(45deg);
+      background: var(--gp-bg);
+      border-right: 1px solid var(--gp-border);
+      border-bottom: 1px solid var(--gp-border);
+    }
+    #gemini-pet-toast.gp-show {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    #gemini-pet-toast.gp-is-fortune {
+      text-align: left;
+      min-width: 204px;
+      padding: 9px 12px;
+      font-weight: 500;
+      font-size: 10.5px;
+    }
+    .gp-tb-ft-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 4px;
+      font-weight: 700;
+      font-size: 11px;
+      color: var(--gp-chip-fg);
+    }
+    .gp-tb-ft-xp {
+      margin-top: 4px;
+      font-size: 9.5px;
+      color: var(--gp-muted);
+      text-align: right;
+    }
+
+    /* 右键快捷菜单 */
+    #gemini-pet-menu {
+      position: fixed;
+      min-width: 158px;
+      padding: 5px;
+      border-radius: 12px;
+      background: var(--gp-bg);
+      border: 1px solid var(--gp-border);
+      box-shadow: var(--gp-shadow);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      z-index: 52;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(0.94);
+      transform-origin: bottom right;
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+    #gemini-pet-menu.gp-open {
+      opacity: 1;
+      transform: scale(1);
+      pointer-events: auto;
+    }
+    .gp-menu-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding: 6px 9px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--gp-fg);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .gp-menu-item:hover { background: var(--gp-btn-hover); color: var(--gp-chip-fg); }
+    .gp-menu-sep { height: 1px; margin: 4px 6px; background: var(--gp-border); opacity: 0.65; }
+    .gp-menu-hint { font-size: 10px; color: var(--gp-muted); }
+
+    .gp-mini-ag {
+      display: inline-block;
+      width: 14px;
+      height: 13px;
+      vertical-align: -2px;
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: contain;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 34'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='12%25' y1='92%25' x2='88%25' y2='85%25'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='28%25' stop-color='%2386efac'/%3E%3Cstop offset='48%25' stop-color='%23fde047'/%3E%3Cstop offset='60%25' stop-color='%23fb923c'/%3E%3Cstop offset='72%25' stop-color='%23f87171'/%3E%3Cstop offset='86%25' stop-color='%23818cf8'/%3E%3Cstop offset='100%25' stop-color='%233b82f6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M4.5 29.5 C9.2 26.2 12.2 4.2 18 4.2 C23.8 4.2 26.8 26.2 31.5 29.5 C33.4 30.8 31.8 32.6 29.5 31.2 C25.0 28.4 23.0 20.4 18 20.4 C13.0 20.4 11.0 28.4 6.5 31.2 C4.2 32.6 2.6 30.8 4.5 29.5 Z' fill='url(%23g)' stroke='%234c3575' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
+    /* 投喂的 Antigravity 小糖 */
+    .gp-treat {
+      position: fixed;
+      font-size: 17px;
+      line-height: 1;
+      z-index: 6;
+      pointer-events: none;
+      transform: translate(-50%, -100%);
+      filter: drop-shadow(0 2px 5px rgba(168, 85, 247, 0.45));
+      animation: gp-treat-drop 0.52s cubic-bezier(0.22, 1.45, 0.36, 1) forwards;
+    }
+    @keyframes gp-treat-drop {
+      0% { transform: translate(-50%, -320%) scale(0.75) rotate(-18deg); opacity: 0; }
+      70% { transform: translate(-50%, -94%) scale(1.12, 0.88) rotate(6deg); opacity: 1; }
+      100% { transform: translate(-50%, -100%) scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    /* 隐身后的迷你唤回胶囊 */
+    #gemini-pet-recall {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--gp-bg);
+      color: var(--gp-chip-fg);
+      border: 1px solid var(--gp-border);
+      box-shadow: var(--gp-shadow);
+      backdrop-filter: blur(12px);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      pointer-events: auto;
+      z-index: 46;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.2s, transform 0.2s;
+      display: none;
+    }
+    #gemini-pet-recall.gp-show {
+      display: block;
+      opacity: 0.86;
+      transform: translateY(0);
+    }
+    #gemini-pet-recall:hover { opacity: 1; }
+
     @media (prefers-reduced-motion: reduce) {
-      #gemini-pet-sprite,
+      #gemini-pet-rig,
       #gemini-pet-badge,
       #gemini-pet-frame,
+      #gemini-pet-prop,
+      .gp-tea-steam,
+      .gp-tea-steam-b,
+      .gp-treat,
+      .gp-footprint,
       .gp-particle,
       .gp-fall-particle,
       .gp-inbox-flake,
@@ -1061,12 +1863,30 @@
       <div id="gemini-pet-in-particles"></div>
     </div>
     <div id="gemini-pet-floor" aria-hidden="true"></div>
+    <div id="gemini-pet-prop" role="button" tabindex="-1" aria-label="Seasonal prop" data-ag-no-i18n="1"></div>
     <div id="gemini-pet-actor" class="gp-anim-sit" title="Click for 5h / weekly quota · Drag to lift · Double-click to roam/pin">
       <div id="gemini-pet-hint">✦ Check quota</div>
       <div id="gemini-pet-badge">!</div>
+      <div class="gp-think-halo" aria-hidden="true" data-ag-no-i18n="1"></div>
       <div id="gemini-pet-shadow"></div>
-      <img id="gemini-pet-sprite" alt="Gemini-chan" draggable="false" />
+      <div id="gemini-pet-rig">
+        <img id="gemini-pet-sprite" alt="Gemini-chan" draggable="false" />
+      </div>
     </div>
+    <div id="gemini-pet-toast" role="status" aria-live="polite"></div>
+    <div id="gemini-pet-menu" role="menu">
+      <button type="button" class="gp-menu-item" data-act="feed"><span id="gp-m-feed">Feed Antigravity</span><span class="gp-mini-ag"></span></button>
+      <button type="button" class="gp-menu-item" data-act="star"><span id="gp-m-star">Toss golden star</span><span>⭐</span></button>
+      <button type="button" class="gp-menu-item" data-act="fortune"><span id="gp-m-fortune">Daily fortune</span><span>🎴</span></button>
+      <button type="button" class="gp-menu-item" data-act="pose"><span id="gp-m-pose">Preview pose</span><span class="gp-menu-hint" id="gp-m-pose-v">↻</span></button>
+      <button type="button" class="gp-menu-item" data-act="pomo"><span id="gp-m-pomo">Break timer</span><span class="gp-menu-hint" id="gp-m-pomo-v">Off</span></button>
+      <button type="button" class="gp-menu-item" data-act="season"><span id="gp-m-season">Cycle season</span><span class="gp-menu-hint" id="gp-m-season-v">Auto</span></button>
+      <button type="button" class="gp-menu-item" data-act="outfit"><span id="gp-m-outfit">Cycle outfit</span><span class="gp-menu-hint" id="gp-m-outfit-v">Auto</span></button>
+      <div class="gp-menu-sep"></div>
+      <button type="button" class="gp-menu-item" data-act="settings"><span id="gp-m-settings">Settings</span><span>⚙</span></button>
+      <button type="button" class="gp-menu-item" data-act="hide"><span id="gp-m-hide">Hide 1 hour</span><span>☾</span></button>
+    </div>
+    <button type="button" id="gemini-pet-recall">✦ Call Gemini-chan</button>
     <div id="gemini-pet-bubble" role="dialog" aria-label="Gemini-chan Quota Panel">
       <div class="gp-head">
         <div class="gp-title-wrap">
@@ -1081,13 +1901,17 @@
             <path d="M12 1.5C12.8 7.5 16.5 11.2 22.5 12C16.5 12.8 12.8 16.5 12 22.5C11.2 16.5 7.5 12.8 1.5 12C7.5 11.2 11.2 7.5 12 1.5Z" fill="url(#gp-star-g)"/>
           </svg>
           <span class="gp-title" id="gp-title">Gemini-chan · Quota</span>
-          <span class="gp-plan" id="gp-plan" style="display:none"></span>
         </div>
         <div class="gp-head-btns">
           <button class="gp-icon-btn" id="gp-settings-btn" aria-label="Settings" title="Settings">⚙</button>
           <button class="gp-close" id="gp-close-btn" aria-label="Close">×</button>
         </div>
       </div>
+      <div class="gp-meta-row">
+        <span class="gp-plan" id="gp-plan" style="display:none"></span>
+        <button type="button" class="gp-bond-chip" id="gp-bond-chip" title="Bond & Achievements">♥ Lv.1 · D1</button>
+      </div>
+      <div class="gp-bond-drawer" id="gp-bond-drawer"></div>
       <div class="gp-settings-panel" id="gp-settings-panel">
         <div class="gp-set-row">
           <span id="gp-set-lang-lbl">Language</span>
@@ -1107,12 +1931,76 @@
             <button type="button" data-season="off" id="gp-ss-off">Off</button>
           </div>
         </div>
+        <div class="gp-set-row">
+          <span id="gp-set-sound-lbl">Chime</span>
+          <div class="gp-seg" id="gp-sound-seg">
+            <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+            <button type="button" data-val="1" class="gp-lbl-on">On</button>
+          </div>
+        </div>
+        <div class="gp-set-row">
+          <span id="gp-set-alerts-lbl">Alerts</span>
+          <div class="gp-seg" id="gp-alerts-seg">
+            <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+            <button type="button" data-val="1" class="gp-lbl-on">On</button>
+          </div>
+        </div>
+        <div class="gp-set-row">
+          <span id="gp-set-pomo-lbl">Break</span>
+          <div class="gp-seg" id="gp-pomo-seg">
+            <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+            <button type="button" data-val="45">45m</button>
+            <button type="button" data-val="60">60m</button>
+          </div>
+        </div>
+        <div class="gp-set-row">
+          <span id="gp-set-outfit-lbl">Outfit</span>
+          <div class="gp-seg" id="gp-outfit-seg">
+            <button type="button" data-outfit="auto" id="gp-of-auto">Auto</button>
+            <button type="button" data-outfit="default">✦</button>
+            <button type="button" data-outfit="santa">🎄</button>
+            <button type="button" data-outfit="cny">🏮</button>
+            <button type="button" data-outfit="moon">🌕</button>
+            <button type="button" data-outfit="witch" style="display:none">🎃</button>
+          </div>
+        </div>
+        <div class="gp-set-row">
+          <span id="gp-set-aura-lbl">Quota Aura</span>
+          <div class="gp-seg" id="gp-aura-seg">
+            <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+            <button type="button" data-val="1" class="gp-lbl-on">On</button>
+          </div>
+        </div>
+        <div class="gp-set-row">
+          <span id="gp-set-size-lbl">Size</span>
+          <div class="gp-seg" id="gp-size-seg">
+            <button type="button" data-scale="0.85" id="gp-sz-s">S</button>
+            <button type="button" data-scale="1" id="gp-sz-m">M</button>
+            <button type="button" data-scale="1.18" id="gp-sz-l">L</button>
+          </div>
+        </div>
+        <div class="gp-set-row">
+          <span id="gp-set-dim-lbl">Idle Dim</span>
+          <div class="gp-seg" id="gp-dim-seg">
+            <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+            <button type="button" data-val="1" class="gp-lbl-on">On</button>
+          </div>
+        </div>
+        <div class="gp-set-row">
+          <span id="gp-set-sfx-lbl">Mini SFX</span>
+          <div class="gp-seg" id="gp-sfx-seg">
+            <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+            <button type="button" data-val="1" class="gp-lbl-on">On</button>
+          </div>
+        </div>
+        <div class="gp-set-shortcuts" id="gp-set-shortcuts">Dbl-click: Roam · Right-click: Menu · Drag: Lift · Alt+Shift+P: Hide</div>
       </div>
       <div class="gp-quote" id="gp-quote"></div>
       <div id="gp-body"></div>
       <div class="gp-foot">
         <span id="gp-updated">Syncing…</span>
         <div class="gp-actions">
+          <button class="gp-btn" id="gp-feed-btn" aria-label="Feed"><span class="gp-mini-ag"></span></button>
           <button class="gp-btn" id="gp-season-btn"></button>
           <button class="gp-btn" id="gp-wander-btn"></button>
           <button class="gp-btn" id="gp-refresh-btn"><span class="gp-spin">↻</span> <span id="gp-refresh-lbl">Refresh</span></button>
@@ -1122,6 +2010,24 @@
   `;
   document.body.appendChild(layer);
 
+  const propEl = document.getElementById('gemini-pet-prop');
+  const toastEl = document.getElementById('gemini-pet-toast');
+  const menuEl = document.getElementById('gemini-pet-menu');
+  const recallBtn = document.getElementById('gemini-pet-recall');
+  const bondChipEl = document.getElementById('gp-bond-chip');
+  const bondDrawerEl = document.getElementById('gp-bond-drawer');
+  const setSizeLbl = document.getElementById('gp-set-size-lbl');
+  const sizeSeg = document.getElementById('gp-size-seg');
+  const szSBtn = document.getElementById('gp-sz-s');
+  const szMBtn = document.getElementById('gp-sz-m');
+  const szLBtn = document.getElementById('gp-sz-l');
+  const setDimLbl = document.getElementById('gp-set-dim-lbl');
+  const dimSeg = document.getElementById('gp-dim-seg');
+  const setSfxLbl = document.getElementById('gp-set-sfx-lbl');
+  const sfxSeg = document.getElementById('gp-sfx-seg');
+  const setShortcutsEl = document.getElementById('gp-set-shortcuts');
+  const mStar = document.getElementById('gp-m-star');
+  const mFortune = document.getElementById('gp-m-fortune');
   const frameEl = document.getElementById('gemini-pet-frame');
   const frameArtEl = document.getElementById('gemini-pet-frame-art');
   const inParticlesEl = document.getElementById('gemini-pet-in-particles');
@@ -1129,6 +2035,7 @@
   const actor = document.getElementById('gemini-pet-actor');
   const hintEl = document.getElementById('gemini-pet-hint');
   const shadow = document.getElementById('gemini-pet-shadow');
+  const rig = document.getElementById('gemini-pet-rig');
   const sprite = document.getElementById('gemini-pet-sprite');
   const badge = document.getElementById('gemini-pet-badge');
   const bubble = document.getElementById('gemini-pet-bubble');
@@ -1140,6 +2047,29 @@
   const setSeasonLbl = document.getElementById('gp-set-season-lbl');
   const langSeg = document.getElementById('gp-lang-seg');
   const seasonSeg = document.getElementById('gp-season-seg');
+  const soundSeg = document.getElementById('gp-sound-seg');
+  const alertsSeg = document.getElementById('gp-alerts-seg');
+  const pomoSeg = document.getElementById('gp-pomo-seg');
+  const outfitSeg = document.getElementById('gp-outfit-seg');
+  const ofAutoBtn = document.getElementById('gp-of-auto');
+  const auraSeg = document.getElementById('gp-aura-seg');
+  const setSoundLbl = document.getElementById('gp-set-sound-lbl');
+  const setAlertsLbl = document.getElementById('gp-set-alerts-lbl');
+  const setPomoLbl = document.getElementById('gp-set-pomo-lbl');
+  const setOutfitLbl = document.getElementById('gp-set-outfit-lbl');
+  const setAuraLbl = document.getElementById('gp-set-aura-lbl');
+  const mOutfit = document.getElementById('gp-m-outfit');
+  const mOutfitV = document.getElementById('gp-m-outfit-v');
+  const mFeed = document.getElementById('gp-m-feed');
+  const mPose = document.getElementById('gp-m-pose');
+  const mPoseV = document.getElementById('gp-m-pose-v');
+  const mPomo = document.getElementById('gp-m-pomo');
+  const mPomoV = document.getElementById('gp-m-pomo-v');
+  const mSeason = document.getElementById('gp-m-season');
+  const mSeasonV = document.getElementById('gp-m-season-v');
+  const mSettings = document.getElementById('gp-m-settings');
+  const mHide = document.getElementById('gp-m-hide');
+  const feedBtn = document.getElementById('gp-feed-btn');
   const ssAutoBtn = document.getElementById('gp-ss-auto');
   const ssOffBtn = document.getElementById('gp-ss-off');
   const quoteEl = document.getElementById('gp-quote');
@@ -1155,27 +2085,64 @@
 
   const state = {
     prefs: loadPrefs(),
+    bond: loadBond(),
     pct: 0.87,
     targetPct: 0.87,
     curSink: 20, // 平滑插值：坐姿下脚垂入输入框上沿(~20px)，站/走姿脚踩在地面(~5px)
-    mode: 'sit', // sit | wink | walk | wave | happy | sleep | drag | fall | land | think | nom | stretch | peek | shiver | pat | dizzy
+    mode: 'sit', // sit | wink | walk | wave | happy | sleep | drag | fall | land | think | nom | stretch | peek | shiver | pat | dizzy | typing | send1 | send2
     facing: 'idle',
     bubbleOpen: false,
+    menuOpen: false,
     quota: null,
     refreshing: false,
     lastInteractAt: Date.now(),
+    lastActivityAt: Date.now(),
+    sleepStartedAt: 0,
+    hovering: false,
     nextActionAt: Date.now() + 2600,
     nextAmbientAt: Date.now() + 4500,
     walkPhase: 0,
     lastSparkleAt: 0,
     happyUntil: 0,
     typingUntil: 0,
+    typingBeat: 0,
+    typingTilt: 0,
+    typingTiltCur: 0,
+    typingFrameIdx: 0,
+    typingFrameAt: 0,
+    sendStageUntil: 0,
     lastGenCheckAt: 0,
     isGenerating: false,
+    genStartedAt: 0,
+    prevQuotaMin: null,
+    alertedLow20: false,
+    alertedLow10: false,
+    lateNightShown: false,
+    pomoStartedAt: Date.now(),
+    toastTimer: 0,
+    treatActive: false,
+    treatKind: 'candy', // candy | star
+    treatPct: 0,
+    treatEl: null,
+    treatDroppedAt: 0,
+    lastFootAt: 0,
+    footSide: 1,
+    activeFootprints: 0,
+    poseCycleIdx: 0,
     patLastX: null,
     patLastDir: 0,
     patFlips: 0,
     patFlipAt: 0,
+    patNextHeartAt: 0,
+    patCombo: 0,
+    patComboAt: 0,
+    nextBlinkAt: Date.now() + 4200 + Math.random() * 4000,
+    blinkUntil: 0,
+    doubleBlinkPending: false,
+    nextTwitchAt: Date.now() + 14000 + Math.random() * 8000,
+    twitchUntil: 0,
+    fireflyTilt: 0,
+    catchStageAt: 0,
     boxRect: null,
     dragging: false,
     dragMoved: false,
@@ -1190,6 +2157,7 @@
     fallY: 0, // 落下时相对基线的偏移（负值=还在空中）
     fallVy: 0,
     fallFromHigh: false,
+    fallLevel: 'low', // low | mid | high
     landUntil: 0,
     minPct: DEFAULT_MIN_PCT,
     maxPct: DEFAULT_MAX_PCT,
@@ -1208,8 +2176,54 @@
   }
   syncWanderBoundsAround(state.pct);
 
+  const AVAILABLE_OUTFITS = Array.isArray(SPRITES.outfits) ? SPRITES.outfits : [];
+  const loadedPacks = new Set(['default']);
+  const loadingPacks = new Set();
+  const hasOutfitPack = (k) => {
+    if (k === 'default') return true;
+    return AVAILABLE_OUTFITS.includes(k) || Boolean(F[`${k}_sit_idle`]);
+  };
+  function ensurePackLoaded(outfit) {
+    if (!outfit || outfit === 'default' || loadedPacks.has(outfit) || loadingPacks.has(outfit)) return;
+    if (F[`${outfit}_sit_idle`]) { loadedPacks.add(outfit); return; }
+    if (!AVAILABLE_OUTFITS.includes(outfit)) return;
+    loadingPacks.add(outfit);
+    requestBridge(`loadPack:${outfit}`);
+    window.setTimeout(() => { if (!loadedPacks.has(outfit)) loadingPacks.delete(outfit); }, 4000);
+  }
+  const getActiveOutfit = () => {
+    const pref = state.prefs.outfit || 'auto';
+    const picked = pref === 'auto' ? (detectFestivalHat() || 'default') : pref;
+    if (picked !== 'default' && !hasOutfitPack(picked)) return 'default';
+    return picked;
+  };
+  const getPetScale = () => (SCALE_OPTIONS.includes(state.prefs.scale) ? state.prefs.scale : 1);
+  const getScaledW = () => Math.round(PET_W * getPetScale());
+  const getScaledH = () => Math.round(PET_H * getPetScale());
+  function applyActorSize() {
+    actor.style.width = `${getScaledW()}px`;
+    actor.style.height = `${getScaledH()}px`;
+  }
+  applyActorSize();
+  function recordOutfitSeen(outfit) {
+    if (!outfit || outfit === 'default') return;
+    if (!Array.isArray(state.bond.outfitsSeen)) state.bond.outfitsSeen = [];
+    if (!state.bond.outfitsSeen.includes(outfit)) {
+      state.bond.outfitsSeen.push(outfit);
+      saveBond(state.bond);
+    }
+  }
+  recordOutfitSeen(getActiveOutfit());
+
   function setFrame(name) {
-    const src = F[name] || F.idle || F[FRAMES.sitIdle];
+    const outfit = getActiveOutfit();
+    let src = null;
+    if (outfit !== 'default') {
+      ensurePackLoaded(outfit);
+      src = F[`${outfit}_${name}`]
+        || (name === FRAMES.think ? F[`${outfit}_sit_idle`] : null);
+    }
+    src = src || F[name] || F.idle || F[FRAMES.sitIdle];
     if (src && sprite.getAttribute('src') !== src) {
       sprite.setAttribute('src', src);
     }
@@ -1439,32 +2453,13 @@
       }
       parts.push(`<path d="${hi}" fill="none" stroke="${isDark ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.98)'}" stroke-width="1.5" stroke-linecap="round"/>`);
 
-      // 细碎雪晶闪烁点
+      // 细碎雪晶闪烁点（右侧小雪人升级为独立可点击摆件 #gemini-pet-prop）
       const count = Math.max(6, Math.floor(w / 82));
       for (let i = 0; i < count; i++) {
         const sx = 24 + rng() * (w - 58);
         const sy = BASE - 8 + rng() * 8;
         const tw = i % 2 === 0 ? 'gp-twinkle' : 'gp-twinkle-b';
         parts.push(`<path class="${tw}" d="M ${sx.toFixed(1)} ${(sy - 2.3).toFixed(1)} L ${(sx + 0.7).toFixed(1)} ${(sy - 0.7).toFixed(1)} L ${(sx + 2.3).toFixed(1)} ${sy.toFixed(1)} L ${(sx + 0.7).toFixed(1)} ${(sy + 0.7).toFixed(1)} L ${sx.toFixed(1)} ${(sy + 2.3).toFixed(1)} L ${(sx - 0.7).toFixed(1)} ${(sy + 0.7).toFixed(1)} L ${(sx - 2.3).toFixed(1)} ${sy.toFixed(1)} L ${(sx - 0.7).toFixed(1)} ${(sy - 0.7).toFixed(1)} Z" fill="${isDark ? '#e0f2fe' : '#93c5fd'}" opacity="0.82"/>`);
-      }
-
-      // 精致迷你小雪人（与右侧积雪堆自然融合，带紫围巾飘尾和微红脸蛋）
-      const smx = w - 28;
-      if (w > 220) {
-        parts.push(`
-          <g transform="translate(${smx}, 0)">
-            <ellipse cx="0" cy="23.5" rx="8.5" ry="2.6" fill="${isDark ? 'rgba(129,140,248,0.3)' : 'rgba(147,197,253,0.42)'}"/>
-            <ellipse cx="0" cy="18.2" rx="6.6" ry="5.5" fill="url(#gp-snow-g)" stroke="${isDark ? '#b4c2f0' : '#a5b4fc'}" stroke-width="0.85"/>
-            <circle cx="0" cy="10.2" r="4.7" fill="url(#gp-snow-g)" stroke="${isDark ? '#b4c2f0' : '#a5b4fc'}" stroke-width="0.85"/>
-            <path d="M -4.4 13.7 Q 0 16.0 4.4 13.7" fill="none" stroke="#9333ea" stroke-width="2.1" stroke-linecap="round"/>
-            <path d="M 2.8 14.3 Q 5.8 16.4 6.6 18.8" fill="none" stroke="#a855f7" stroke-width="1.6" stroke-linecap="round"/>
-            <circle cx="-1.6" cy="9.4" r="0.72" fill="#312e81"/>
-            <circle cx="1.6" cy="9.4" r="0.72" fill="#312e81"/>
-            <circle cx="-2.8" cy="10.6" r="0.7" fill="#f9a8d4" opacity="0.7"/>
-            <circle cx="2.8" cy="10.6" r="0.7" fill="#f9a8d4" opacity="0.7"/>
-            <polygon points="0,10.2 3.4,11.0 0,11.7" fill="#fb923c"/>
-          </g>
-        `);
       }
     } else if (season === 'autumn') {
       // 暖金秋径 + 真实雕刻枫叶与银杏叶
@@ -1554,28 +2549,99 @@
 
   let lastFloorKey = '';
   let lastFrameKey = '';
+  let lastPropKey = '';
   let lastStyledBox = null;
   let nextSeasonDropAt = Date.now() + 700;
   let activeSeasonParticles = 0;
   const MAX_SEASON_PARTICLES = 22;
 
+  function buildPropSvg(season, isDark) {
+    if (season === 'winter') {
+      const stroke = isDark ? '#b4c2f0' : '#a5b4fc';
+      const snowA = isDark ? '#eef2ff' : '#ffffff';
+      const snowB = isDark ? '#c7d2fe' : '#e0f2fe';
+      return `<svg viewBox="0 0 34 36" width="34" height="36">
+        <defs><linearGradient id="gp-psnow" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${snowA}"/><stop offset="100%" stop-color="${snowB}"/></linearGradient></defs>
+        <ellipse cx="17" cy="31" rx="9" ry="2.8" fill="${isDark ? 'rgba(129,140,248,0.32)' : 'rgba(147,197,253,0.45)'}"/>
+        <ellipse cx="17" cy="24.5" rx="7.2" ry="6.2" fill="url(#gp-psnow)" stroke="${stroke}" stroke-width="0.9"/>
+        <circle cx="17" cy="14.5" r="5.3" fill="url(#gp-psnow)" stroke="${stroke}" stroke-width="0.9"/>
+        <path d="M 11.8 18.8 Q 17 21.5 22.2 18.8" fill="none" stroke="#9333ea" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M 20.2 19.6 Q 23.6 21.8 24.4 24.6" fill="none" stroke="#a855f7" stroke-width="1.8" stroke-linecap="round"/>
+        <circle cx="15.1" cy="13.5" r="0.85" fill="#312e81"/>
+        <circle cx="18.9" cy="13.5" r="0.85" fill="#312e81"/>
+        <circle cx="13.6" cy="14.9" r="0.85" fill="#f9a8d4" opacity="0.78"/>
+        <circle cx="20.4" cy="14.9" r="0.85" fill="#f9a8d4" opacity="0.78"/>
+        <polygon points="17,14.5 21.2,15.5 17,16.4" fill="#fb923c"/>
+      </svg>`;
+    }
+    if (season === 'spring') {
+      return `<svg viewBox="0 0 34 36" width="34" height="36">
+        <defs><radialGradient id="gp-plnt" cx="50%" cy="45%" r="55%"><stop offset="0%" stop-color="#fff1f2"/><stop offset="65%" stop-color="#f9a8d4"/><stop offset="100%" stop-color="#f472b6"/></radialGradient></defs>
+        <ellipse cx="17" cy="31.5" rx="8" ry="2.2" fill="rgba(244,114,182,0.22)"/>
+        <path d="M 10 31 L 12 22 L 22 22 L 24 31 Z" fill="#d6b4fc" stroke="#a855f7" stroke-width="0.9" stroke-linejoin="round"/>
+        <ellipse cx="17" cy="22" rx="5.5" ry="2.2" fill="#e9d5ff" stroke="#a855f7" stroke-width="0.8"/>
+        <rect x="11.5" y="10" width="11" height="12" rx="5.5" fill="url(#gp-plnt)" stroke="#ec4899" stroke-width="0.9"/>
+        <line x1="17" y1="6.5" x2="17" y2="10" stroke="#9d174d" stroke-width="1.3"/>
+        <circle cx="17" cy="16" r="2.2" fill="#fef08a" opacity="0.9"/>
+        <path d="M 17 13.8 L 17.7 15.3 L 19.3 15.5 L 18 16.5 L 18.4 18 L 17 17.2 L 15.6 18 L 16 16.5 L 14.7 15.5 L 16.3 15.3 Z" fill="#f59e0b" opacity="0.85"/>
+      </svg>`;
+    }
+    if (season === 'summer') {
+      return `<svg viewBox="0 0 34 36" width="34" height="36">
+        <defs><radialGradient id="gp-pjar" cx="50%" cy="60%" r="55%"><stop offset="0%" stop-color="rgba(254,240,138,0.88)"/><stop offset="100%" stop-color="rgba(110,231,183,0.28)"/></radialGradient></defs>
+        <ellipse cx="17" cy="31.5" rx="8" ry="2.3" fill="rgba(52,211,153,0.24)"/>
+        <rect x="10.5" y="14" width="13" height="16.5" rx="4.5" fill="url(#gp-pjar)" stroke="${isDark ? '#86efac' : '#34d399'}" stroke-width="1.05"/>
+        <rect x="12" y="11" width="10" height="3.2" rx="1.2" fill="#d97706" stroke="#92400e" stroke-width="0.7"/>
+        <circle class="gp-twinkle" cx="15" cy="21" r="1.9" fill="#fef08a"/>
+        <circle class="gp-twinkle-b" cx="19.5" cy="24.5" r="1.4" fill="#fde047"/>
+        <circle cx="17.5" cy="18" r="1.1" fill="#ecfccb"/>
+        <path d="M 13 17 L 13 26" stroke="rgba(255,255,255,0.65)" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>`;
+    }
+    return `<svg viewBox="0 0 34 36" width="34" height="36">
+      <ellipse cx="17" cy="31.5" rx="9" ry="2.3" fill="rgba(217,119,6,0.22)"/>
+      <path class="gp-tea-steam" d="M 14 14 Q 12.5 10.5 14.5 7.5" fill="none" stroke="${isDark ? '#fde68a' : '#d97706'}" stroke-width="1.15" stroke-linecap="round" opacity="0.65"/>
+      <path class="gp-tea-steam-b" d="M 19 14 Q 20.5 10.5 18.5 7.5" fill="none" stroke="${isDark ? '#fde68a' : '#f59e0b'}" stroke-width="1.15" stroke-linecap="round" opacity="0.65"/>
+      <path d="M 10 18 L 24 18 L 22.2 29.5 Q 17 31.8 11.8 29.5 Z" fill="#fef3c7" stroke="#d97706" stroke-width="1.05" stroke-linejoin="round"/>
+      <path d="M 23.4 20.5 Q 27.6 21.2 26.8 24.8 Q 26 27.4 22.6 26.8" fill="none" stroke="#d97706" stroke-width="1.25" stroke-linecap="round"/>
+      <ellipse cx="17" cy="18.2" rx="6.8" ry="1.8" fill="#b45309"/>
+      <path d="M 13.5 23.5 L 17 21.2 L 20.5 23.5 L 17 25.8 Z" fill="#ea580c" opacity="0.82"/>
+    </svg>`;
+  }
+
   function clearBoxSeasonAttr() {
     if (lastStyledBox && lastStyledBox.isConnected) {
       lastStyledBox.removeAttribute('data-gp-season');
+      lastStyledBox.removeAttribute('data-gp-low');
     }
     const cur = document.getElementById('antigravity.agentSidePanelInputBox');
-    if (cur) cur.removeAttribute('data-gp-season');
+    if (cur) {
+      cur.removeAttribute('data-gp-season');
+      cur.removeAttribute('data-gp-low');
+    }
     lastStyledBox = null;
   }
 
   function syncFloor(boxEl, rect, isDark, hide) {
     const season = getActiveSeason();
+    const minPct = getTightestPct(state.quota);
+    const showLowAura = Boolean(!hide && boxEl && state.prefs.aura && minPct != null && minPct < 15);
+    if (boxEl) {
+      if (showLowAura) boxEl.setAttribute('data-gp-low', '1');
+      else boxEl.removeAttribute('data-gp-low');
+    }
     if (hide || !season || !rect || !boxEl) {
       floorEl.style.opacity = '0';
+      propEl.style.opacity = '0';
+      propEl.style.pointerEvents = 'none';
       frameEl.style.opacity = '0';
       frameEl.removeAttribute('data-season');
       frameEl.classList.remove('gp-focused');
-      clearBoxSeasonAttr();
+      if (!showLowAura) clearBoxSeasonAttr();
+      else {
+        boxEl?.removeAttribute('data-gp-season');
+        lastStyledBox = boxEl;
+      }
       return;
     }
 
@@ -1621,6 +2687,22 @@
     if (key !== lastFloorKey) {
       lastFloorKey = key;
       floorEl.innerHTML = buildFloorSvg(season, fw, isDark);
+    }
+
+    // 同步可点击季节小摆件（固定在输入栏右上沿）
+    if (fw > 220) {
+      propEl.style.left = `${Math.round(rect.left + rect.width - 50)}px`;
+      propEl.style.top = `${Math.round(rect.top - 29)}px`;
+      propEl.style.opacity = '1';
+      propEl.style.pointerEvents = 'auto';
+      const propKey = `${season}|${isDark ? 1 : 0}`;
+      if (propKey !== lastPropKey) {
+        lastPropKey = propKey;
+        propEl.innerHTML = buildPropSvg(season, isDark);
+      }
+    } else {
+      propEl.style.opacity = '0';
+      propEl.style.pointerEvents = 'none';
     }
   }
 
@@ -1771,12 +2853,409 @@
     window.setTimeout(() => p.remove(), Math.round((opts.dur || 0.95) * 1000) + 60);
   }
 
+  function spawnBreathPuff(x, y) {
+    if (reducedMotion || !actor.isConnected) return;
+    const p = document.createElement('span');
+    p.className = 'gp-breath-puff';
+    p.setAttribute('data-ag-no-i18n', '1');
+    p.style.left = `${Math.round(x)}px`;
+    p.style.top = `${Math.round(y)}px`;
+    layer.appendChild(p);
+    window.setTimeout(() => p.remove(), 1700);
+  }
+
+  function getNearestFireflyOffset() {
+    if (reducedMotion || !actor.isConnected) return 0;
+    const ar = actor.getBoundingClientRect();
+    const acx = ar.left + ar.width / 2;
+    const acy = ar.top + ar.height * 0.35;
+    let bestDx = 0;
+    let bestDist = 210;
+    const nodes = layer.querySelectorAll('.gp-fall-particle');
+    for (const n of nodes) {
+      const nr = n.getBoundingClientRect();
+      const dx = (nr.left + nr.width / 2) - acx;
+      const dy = (nr.top + nr.height / 2) - acy;
+      const d = Math.hypot(dx, dy);
+      if (d < bestDist) {
+        bestDist = d;
+        bestDx = dx;
+      }
+    }
+    return bestDist < 210 ? Math.max(-5.5, Math.min(5.5, bestDx / 28)) : 0;
+  }
+
+  function playChime() {
+    if (!state.prefs.sound) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const notes = [1046.5, 1318.5, 1568.0];
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        const t0 = ctx.currentTime + i * 0.085;
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.06, t0 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.34);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.36);
+      });
+      window.setTimeout(() => ctx.close().catch(() => {}), 900);
+    } catch (_) {}
+  }
+
+  function playSfx(kind) {
+    if (!state.prefs.sfx) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const seqMap = {
+        pat: [{ f: 587.3, d: 0.08, v: 0.04, t: 'sine' }, { f: 783.99, d: 0.14, v: 0.045, t: 'sine' }],
+        eat: [{ f: 523.25, d: 0.07, v: 0.045, t: 'triangle' }, { f: 659.25, d: 0.07, v: 0.045, t: 'triangle' }, { f: 880, d: 0.14, v: 0.05, t: 'sine' }],
+        send: [{ f: 440, d: 0.06, v: 0.03, t: 'sine' }, { f: 880, d: 0.12, v: 0.025, t: 'triangle' }],
+        star: [{ f: 1174.66, d: 0.08, v: 0.04, t: 'sine' }, { f: 1567.98, d: 0.09, v: 0.04, t: 'sine' }, { f: 1760, d: 0.2, v: 0.045, t: 'sine' }],
+        wake: [{ f: 523.25, d: 0.12, v: 0.035, t: 'sine' }, { f: 783.99, d: 0.22, v: 0.04, t: 'sine' }],
+        fortune: [{ f: 698.46, d: 0.07, v: 0.04, t: 'triangle' }, { f: 1046.5, d: 0.18, v: 0.045, t: 'sine' }],
+        pout: [{ f: 622.25, d: 0.09, v: 0.035, t: 'triangle' }, { f: 466.16, d: 0.15, v: 0.035, t: 'triangle' }],
+      };
+      const seq = seqMap[kind];
+      if (!seq) { ctx.close().catch(() => {}); return; }
+      let tOff = 0;
+      seq.forEach((n) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = n.t;
+        osc.frequency.value = n.f;
+        const t0 = ctx.currentTime + tOff;
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(n.v, t0 + 0.014);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + n.d);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + n.d + 0.02);
+        tOff += n.d * 0.85;
+      });
+      window.setTimeout(() => ctx.close().catch(() => {}), 750);
+    } catch (_) {}
+  }
+
+  function spawnFootprint(x, y, season, isDark) {
+    if (reducedMotion || state.activeFootprints >= 14) return;
+    const el = document.createElement('span');
+    el.className = 'gp-footprint';
+    el.setAttribute('data-ag-no-i18n', '1');
+    const bgMap = {
+      winter: isDark ? 'rgba(186,230,253,0.45)' : 'rgba(125,168,218,0.45)',
+      autumn: isDark ? 'rgba(217,119,6,0.42)' : 'rgba(180,83,9,0.34)',
+      spring: isDark ? 'rgba(249,168,212,0.36)' : 'rgba(244,114,182,0.28)',
+      summer: isDark ? 'rgba(110,231,183,0.36)' : 'rgba(16,185,129,0.26)',
+    };
+    el.style.background = bgMap[season] || (isDark ? 'rgba(192,132,252,0.28)' : 'rgba(139,92,246,0.22)');
+    el.style.left = `${Math.round(x)}px`;
+    el.style.top = `${Math.round(y)}px`;
+    if (season === 'winter') {
+      el.style.boxShadow = isDark ? 'inset 0 1px 1px rgba(15,23,42,0.45)' : 'inset 0 1px 1.5px rgba(71,85,105,0.28)';
+    }
+    state.activeFootprints += 1;
+    layer.appendChild(el);
+    window.setTimeout(() => {
+      el.remove();
+      state.activeFootprints = Math.max(0, state.activeFootprints - 1);
+    }, 4850);
+  }
+
+  function hideToast() {
+    window.clearTimeout(state.toastTimer);
+    toastEl.classList.remove('gp-show', 'gp-is-fortune');
+  }
+
+  function showToast(msg, ms = 4200) {
+    if (!msg || state.prefs.hideUntil > Date.now()) return;
+    toastEl.classList.remove('gp-is-fortune');
+    toastEl.textContent = msg;
+    toastEl.classList.add('gp-show');
+    positionToast();
+    requestAnimationFrame(positionToast);
+    window.clearTimeout(state.toastTimer);
+    state.toastTimer = window.setTimeout(hideToast, ms);
+  }
+
+  function showFortuneBubble(f, isFirst) {
+    if (!f || state.prefs.hideUntil > Date.now()) return;
+    const tr = L();
+    const isZh = state.prefs.lang === 'zh';
+    const tier = isZh ? f.tierZh : f.tierEn;
+    toastEl.classList.add('gp-is-fortune');
+    toastEl.innerHTML = `
+      <div class="gp-tb-ft-head"><span>🎴 ${escapeHtml(tr.fortuneDrawn)}</span><span class="gp-fortune-tier">${escapeHtml(tier)}</span></div>
+      <div><b>${escapeHtml(tr.fortuneDo)}:</b> ${escapeHtml(isZh ? f.doZh : f.doEn)}</div>
+      <div><b>${escapeHtml(tr.fortuneAvoid)}:</b> ${escapeHtml(isZh ? f.noZh : f.noEn)}</div>
+      <div><b>${escapeHtml(tr.fortuneLucky)}:</b> <span class="gp-fortune-dot" style="background:${f.color}"></span>${escapeHtml(isZh ? f.cZh : f.cEn)}</div>
+      ${isFirst ? `<div class="gp-tb-ft-xp">${isZh ? '羁绊经验 +5 ♥（点击关闭）' : 'Bond +5 XP ♥ (click to close)'}</div>` : ''}
+    `;
+    toastEl.classList.add('gp-show');
+    positionToast();
+    requestAnimationFrame(positionToast);
+    window.clearTimeout(state.toastTimer);
+    state.toastTimer = window.setTimeout(hideToast, 9000);
+  }
+
+  function positionToast() {
+    const ar = actor.getBoundingClientRect();
+    const tw = toastEl.offsetWidth || 180;
+    const th = toastEl.offsetHeight || 30;
+    const actorCx = ar.left + ar.width / 2;
+    const half = tw / 2;
+    const cx = Math.max(half + 10, Math.min(window.innerWidth - half - 10, actorCx));
+    const tailPx = Math.max(16, Math.min(tw - 16, actorCx - (cx - half)));
+    toastEl.style.left = `${Math.round(cx)}px`;
+    toastEl.style.top = `${Math.max(10, Math.round(ar.top - th - 12))}px`;
+    toastEl.style.setProperty('--gp-toast-tail-x', `${Math.round(tailPx)}px`);
+  }
+
+  function addBondXp(kind, amount = 1) {
+    const prevLv = getBondLevel(state.bond.xp);
+    state.bond.xp += amount;
+    if (kind === 'pat') state.bond.pats += 1;
+    else if (kind === 'feed') state.bond.feeds += 1;
+    else if (kind === 'check') state.bond.checks += 1;
+    else if (kind === 'star') state.bond.stars = (state.bond.stars || 0) + 1;
+    else if (kind === 'fortune') state.bond.fortunes = (state.bond.fortunes || 0) + 1;
+    saveBond(state.bond);
+    const nextLv = getBondLevel(state.bond.xp);
+    syncSettingsUI();
+    if (bondDrawerEl.classList.contains('is-open')) renderBondDrawer();
+    if (nextLv > prevLv) {
+      showToast(L().toastLvUp(nextLv), 4500);
+      burstSparkles(9);
+      playSfx('star');
+    }
+  }
+
+  function renderBondDrawer() {
+    const tr = L();
+    const isZh = state.prefs.lang === 'zh';
+    const lv = getBondLevel(state.bond.xp);
+    const curFloor = getBondLevelXp(lv);
+    const nextNeed = getBondLevelXp(lv + 1);
+    const pct = lv >= 10 ? 100 : Math.max(4, Math.min(100, Math.round(((state.bond.xp - curFloor) / Math.max(1, nextNeed - curFloor)) * 100)));
+    const xpTxt = lv >= 10 ? tr.bondMax : tr.bondNext(state.bond.xp - curFloor, nextNeed - curFloor);
+    const achHtml = ACHIEVEMENTS.map((a) => {
+      const earned = a.check(state.bond);
+      return `<div class="gp-ach${earned ? ' is-earned' : ''}"><span>${a.icon}</span><span>${escapeHtml(isZh ? a.zh : a.en)}</span></div>`;
+    }).join('');
+    const today = localDateStr();
+    const drawnToday = state.bond.fortuneDay === today;
+    const f = getDailyFortune();
+    const fortuneHtml = drawnToday
+      ? `<div class="gp-fortune-card">
+          <div class="gp-fortune-top"><span>${escapeHtml(tr.fortuneDrawn)}</span><span class="gp-fortune-tier">${escapeHtml(isZh ? f.tierZh : f.tierEn)}</span></div>
+          <div><b>${escapeHtml(tr.fortuneDo)}:</b> ${escapeHtml(isZh ? f.doZh : f.doEn)}</div>
+          <div><b>${escapeHtml(tr.fortuneAvoid)}:</b> ${escapeHtml(isZh ? f.noZh : f.noEn)}</div>
+          <div><b>${escapeHtml(tr.fortuneLucky)}:</b> <span class="gp-fortune-dot" style="background:${f.color}"></span>${escapeHtml(isZh ? f.cZh : f.cEn)}</div>
+        </div>`
+      : `<button type="button" class="gp-fortune-btn" id="gp-fortune-draw-btn">🎴 ${escapeHtml(tr.fortuneBtn)}</button>`;
+    bondDrawerEl.innerHTML = `
+      <div class="gp-bd-head"><span>${escapeHtml(tr.bondTitle)}</span><span class="gp-bd-streak">🔥 ${escapeHtml(tr.bondStreak(state.bond.streak || 1))}</span></div>
+      <div class="gp-bd-xp-row"><div class="gp-bd-xp-track"><div class="gp-bd-xp-fill" style="width:${pct}%"></div></div><span class="gp-bd-xp-txt">${escapeHtml(xpTxt)}</span></div>
+      <div class="gp-bd-perks">
+        <span class="gp-perk-pill${lv >= 3 ? ' is-unlocked' : ''}">🌈 ${escapeHtml(tr.perkTrail)}</span>
+        <span class="gp-perk-pill${lv >= 5 ? ' is-unlocked' : ''}">💬 ${escapeHtml(tr.perkCrown)}</span>
+      </div>
+      <div class="gp-ach-grid">${achHtml}</div>
+      ${fortuneHtml}
+    `;
+    const drawBtn = document.getElementById('gp-fortune-draw-btn');
+    if (drawBtn) {
+      drawBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        drawDailyFortune(true);
+      };
+    }
+  }
+
+  function drawDailyFortune(fromDrawer = false) {
+    const f = getDailyFortune();
+    const isFirst = state.bond.fortuneDay !== f.day;
+    if (isFirst) {
+      state.bond.fortuneDay = f.day;
+      addBondXp('fortune', 5);
+      burstSparkles(7);
+      triggerHappy(2600);
+    }
+    playSfx('fortune');
+    if (fromDrawer) {
+      renderBondDrawer();
+      setBubbleOpen(false);
+    } else {
+      closeMenu();
+      if (state.bubbleOpen) setBubbleOpen(false);
+    }
+    showFortuneBubble(f, isFirst);
+  }
+
+  function clearTreat() {
+    state.treatActive = false;
+    state.treatKind = 'candy';
+    state.treatDroppedAt = 0;
+    if (state.treatEl) {
+      state.treatEl.remove();
+      state.treatEl = null;
+    }
+    layer.querySelectorAll('.gp-treat').forEach((n) => n.remove());
+  }
+
+  function dropStar() {
+    if (!state.boxRect || state.dragging) return;
+    clearTreat();
+    const r = state.boxRect;
+    let targetPct = 0.22 + Math.random() * 0.66;
+    if (Math.abs(targetPct - state.pct) < 0.16) {
+      targetPct = state.pct > 0.55 ? state.pct - 0.24 : state.pct + 0.20;
+    }
+    targetPct = Math.max(0.10, Math.min(0.90, targetPct));
+    const el = document.createElement('span');
+    el.className = 'gp-treat gp-star-toy';
+    el.setAttribute('data-ag-no-i18n', '1');
+    el.innerHTML = `<svg viewBox="0 0 28 28" width="22" height="22" style="display:block;overflow:visible">
+      <defs>
+        <linearGradient id="gp-gold-star-g" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#fef08a"/>
+          <stop offset="55%" stop-color="#fbbf24"/>
+          <stop offset="100%" stop-color="#f59e0b"/>
+        </linearGradient>
+      </defs>
+      <path d="M14 2C15 9 19 13 26 14C19 15 15 19 14 26C13 19 9 15 2 14C9 13 13 9 14 2Z" fill="url(#gp-gold-star-g)" stroke="#92400e" stroke-width="1.4" stroke-linejoin="round"/>
+      <circle cx="11.5" cy="11.5" r="1.4" fill="#fff" opacity="0.82"/>
+    </svg>`;
+    el.style.left = `${Math.round(r.left + r.width * targetPct)}px`;
+    el.style.top = `${Math.round(r.top + 2)}px`;
+    layer.appendChild(el);
+    state.treatEl = el;
+    state.treatKind = 'star';
+    state.treatPct = targetPct;
+    state.treatActive = true;
+    state.treatDroppedAt = Date.now();
+    state.targetPct = targetPct;
+    state.mode = 'walk';
+    state.walkPhase = 0;
+    state.lastInteractAt = Date.now();
+    state.lastActivityAt = Date.now();
+    playSfx('send');
+    if (state.bubbleOpen) setBubbleOpen(false);
+    closeMenu();
+  }
+
+  function dropTreat() {
+    if (!state.boxRect || state.dragging) return;
+    clearTreat();
+    const r = state.boxRect;
+    let targetPct = 0.24 + Math.random() * 0.64;
+    if (Math.abs(targetPct - state.pct) < 0.14) {
+      targetPct = state.pct > 0.55 ? state.pct - 0.22 : state.pct + 0.18;
+    }
+    targetPct = Math.max(0.12, Math.min(0.90, targetPct));
+    const el = document.createElement('span');
+    el.className = 'gp-treat';
+    el.setAttribute('data-ag-no-i18n', '1');
+    el.innerHTML = `<svg viewBox="0 0 36 34" width="22" height="21" style="display:block;overflow:visible">
+      <defs>
+        <linearGradient id="gp-ag-candy-g" x1="12%" y1="92%" x2="88%" y2="85%">
+          <stop offset="0%" stop-color="#38bdf8"/>
+          <stop offset="28%" stop-color="#86efac"/>
+          <stop offset="48%" stop-color="#fde047"/>
+          <stop offset="60%" stop-color="#fb923c"/>
+          <stop offset="72%" stop-color="#f87171"/>
+          <stop offset="86%" stop-color="#818cf8"/>
+          <stop offset="100%" stop-color="#3b82f6"/>
+        </linearGradient>
+      </defs>
+      <path d="M 4.5 29.5 C 9.2 26.2 12.2 4.2 18 4.2 C 23.8 4.2 26.8 26.2 31.5 29.5 C 33.4 30.8 31.8 32.6 29.5 31.2 C 25.0 28.4 23.0 20.4 18 20.4 C 13.0 20.4 11.0 28.4 6.5 31.2 C 4.2 32.6 2.6 30.8 4.5 29.5 Z" fill="url(#gp-ag-candy-g)" stroke="#4c3575" stroke-width="1.6" stroke-linejoin="round"/>
+      <ellipse cx="15.2" cy="9.8" rx="1.6" ry="2.6" transform="rotate(24 15.2 9.8)" fill="#fff" opacity="0.62"/>
+      <circle cx="29.5" cy="7.5" r="1.4" fill="#fde047" opacity="0.9"/>
+    </svg>`;
+    el.style.left = `${Math.round(r.left + r.width * targetPct)}px`;
+    el.style.top = `${Math.round(r.top + 3)}px`;
+    layer.appendChild(el);
+    state.treatEl = el;
+    state.treatKind = 'candy';
+    state.treatPct = targetPct;
+    state.treatActive = true;
+    state.treatDroppedAt = Date.now();
+    state.targetPct = targetPct;
+    state.mode = 'walk';
+    state.walkPhase = 0;
+    state.lastInteractAt = Date.now();
+    if (state.bubbleOpen) setBubbleOpen(false);
+    closeMenu();
+  }
+
+  function triggerSendAnim() {
+    const now = Date.now();
+    state.typingUntil = 0;
+    state.lastInteractAt = now;
+    if (F.send_1 && F.send_2) {
+      state.mode = 'send1';
+      state.sendStageUntil = now + 460;
+      state.happyUntil = now + 3100;
+      setFrame(FRAMES.send1);
+      actor.className = 'gp-anim-sit' + (state.bubbleOpen ? ' gp-bubble-open' : '');
+      playSfx('send');
+    } else {
+      triggerTransientPose('nom', FRAMES.nom, 'gp-anim-nom', 4200);
+      burstSparkles(7);
+      playSfx('send');
+    }
+  }
+
+  function spawnPaperPlane() {
+    if (reducedMotion || !actor.isConnected) return;
+    const ar = actor.getBoundingClientRect();
+    spawnParticle('✈', ar.left + ar.width * 0.72, ar.top + 22, '#a855f7', {
+      dx: 68,
+      dy: -54,
+      rot: -18,
+      size: 16,
+      dur: 1.15,
+    });
+    burstSparkles(7);
+  }
+
+  function closeMenu() {
+    state.menuOpen = false;
+    menuEl.classList.remove('gp-open');
+  }
+
+  function openMenu(x, y) {
+    syncSettingsUI();
+    state.menuOpen = true;
+    menuEl.classList.add('gp-open');
+    const ar = actor.getBoundingClientRect();
+    const mw = menuEl.offsetWidth || 168;
+    const mh = menuEl.offsetHeight || 205;
+    const left = Math.max(10, Math.min(window.innerWidth - mw - 10, x - mw / 2));
+    const top = Math.max(10, Math.min(window.innerHeight - mh - 10, ar.top - mh - 12));
+    menuEl.style.left = `${Math.round(left)}px`;
+    menuEl.style.top = `${Math.round(top)}px`;
+  }
+
   function burstSparkles(count = 6) {
     const r = actor.getBoundingClientRect();
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height * 0.28;
     const glyphs = ['✦', '✧', '♪', '♥', '⋆'];
-    const colors = ['#a855f7', '#f472b6', '#60a5fa', '#f59e0b', '#c084fc'];
+    const isLv3 = getBondLevel(state.bond.xp) >= 3;
+    const colors = isLv3
+      ? ['#f43f5e', '#fb923c', '#fde047', '#34d399', '#38bdf8', '#a855f7', '#f472b6']
+      : ['#a855f7', '#f472b6', '#60a5fa', '#f59e0b', '#c084fc'];
     for (let i = 0; i < count; i++) {
       const ang = -Math.PI * 0.85 + (Math.PI * 0.7 * i) / Math.max(1, count - 1) + (Math.random() * 0.3 - 0.15);
       const dist = 24 + Math.random() * 22;
@@ -1860,7 +3339,13 @@
     if (!q.ok) return tr.qErr;
     const min = getTightestPct(q);
     if (min == null) return tr.qEmpty;
-    if (min >= 75) return tr.qHigh;
+    if (min >= 75) {
+      const lv = getBondLevel(state.bond.xp);
+      if (lv >= 5 && Array.isArray(tr.qBondLv5) && Math.random() > 0.35) {
+        return tr.qBondLv5[Math.floor(Math.random() * tr.qBondLv5.length)];
+      }
+      return lv >= 3 && Math.random() > 0.5 ? tr.qBondHi : tr.qHigh;
+    }
     if (min >= 40) return tr.qMid;
     if (min >= 18) return tr.qLow;
     return tr.qCrit;
@@ -1912,8 +3397,54 @@
     seasonBtn.title = tr.seasonTip;
     setLangLbl.textContent = tr.langLabel;
     setSeasonLbl.textContent = tr.seasonLabel;
+    setSoundLbl.textContent = tr.soundLabel;
+    setAlertsLbl.textContent = tr.alertsLabel;
+    setPomoLbl.textContent = tr.pomoLabel;
+    setOutfitLbl.textContent = tr.outfitLabel;
+    ofAutoBtn.textContent = tr.seasonAuto;
+    setAuraLbl.textContent = tr.auraLabel;
+    setSizeLbl.textContent = tr.sizeLabel;
+    szSBtn.textContent = tr.sizeS;
+    szMBtn.textContent = tr.sizeM;
+    szLBtn.textContent = tr.sizeL;
+    setDimLbl.textContent = tr.dimLabel;
+    setSfxLbl.textContent = tr.sfxLabel;
+    setShortcutsEl.textContent = tr.shortcutsHint;
     ssAutoBtn.textContent = tr.seasonAuto;
     ssOffBtn.textContent = tr.seasonOff;
+    feedBtn.title = tr.feedBtn;
+    mFeed.textContent = tr.menuFeed;
+    mStar.textContent = tr.menuStar;
+    mFortune.textContent = tr.menuFortune;
+    mPose.textContent = tr.menuPose;
+    mPomo.textContent = tr.menuPomo;
+    mPomoV.textContent = state.prefs.pomo ? tr.pomoMin(state.prefs.pomo) : tr.off;
+    mSeason.textContent = tr.menuSeason;
+    const sPref = state.prefs.season;
+    mSeasonV.textContent = sPref === 'off' ? tr.seasonOff : sPref === 'auto' ? tr.seasonAuto : (SEASON_META[sPref]?.icon || sPref);
+    mOutfit.textContent = tr.menuOutfit;
+    const oPref = state.prefs.outfit || 'auto';
+    mOutfitV.textContent = oPref === 'auto' ? tr.seasonAuto : (OUTFIT_ICONS[oPref] || oPref);
+    mSettings.textContent = tr.menuSettings;
+    mHide.textContent = tr.menuHide;
+    recallBtn.textContent = tr.recallText;
+    bondChipEl.textContent = tr.bondChip(getBondLevel(state.bond.xp), getBondDays(state.bond.firstDay));
+    layer.querySelectorAll('.gp-lbl-off').forEach((el) => { el.textContent = tr.off; });
+    layer.querySelectorAll('.gp-lbl-on').forEach((el) => { el.textContent = tr.on; });
+    soundSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.val === '1') === Boolean(state.prefs.sound)));
+    alertsSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.val === '1') === Boolean(state.prefs.alerts)));
+    pomoSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.val) === (state.prefs.pomo || 0)));
+    outfitSeg.querySelectorAll('button').forEach((b) => {
+      const k = b.dataset.outfit;
+      if (k !== 'auto' && k !== 'default') b.style.display = hasOutfitPack(k) ? '' : 'none';
+      b.classList.toggle('on', k === (state.prefs.outfit || 'auto'));
+    });
+    auraSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.val === '1') === Boolean(state.prefs.aura)));
+    sizeSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.scale) === getPetScale()));
+    dimSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.val === '1') === Boolean(state.prefs.dimIdle)));
+    sfxSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.val === '1') === Boolean(state.prefs.sfx)));
+    if (bondDrawerEl.classList.contains('is-open')) renderBondDrawer();
+    applyActorSize();
     refreshLbl.textContent = tr.refresh;
     langSeg.querySelectorAll('button').forEach((b) => {
       b.classList.toggle('on', b.dataset.lang === (isZh ? 'zh' : 'en'));
@@ -1989,13 +3520,18 @@
   function requestBridge(cmd) {
     try {
       if (typeof window.__geminiPetBridge === 'function') {
-        state.refreshing = true;
-        refreshBtn.classList.add('gp-refreshing');
+        const isQuota = cmd === 'refresh' || cmd === 'open';
+        if (isQuota) {
+          state.refreshing = true;
+          refreshBtn.classList.add('gp-refreshing');
+        }
         window.__geminiPetBridge(cmd);
-        window.setTimeout(() => {
-          state.refreshing = false;
-          refreshBtn.classList.remove('gp-refreshing');
-        }, 1200);
+        if (isQuota) {
+          window.setTimeout(() => {
+            state.refreshing = false;
+            refreshBtn.classList.remove('gp-refreshing');
+          }, 1200);
+        }
       }
     } catch (_) {}
   }
@@ -2010,6 +3546,8 @@
       positionBubble();
       requestAnimationFrame(positionBubble);
       requestBridge('open');
+      addBondXp('check', 1);
+      closeMenu();
       // 开心跳起 + 切换笑脸星芒姿势
       triggerHappy(2800);
     } else if (state.mode === 'happy') {
@@ -2058,6 +3596,10 @@
       || name === FRAMES.shiver
       || name === FRAMES.pat
       || name === FRAMES.dizzy
+      || name === FRAMES.typing1
+      || name === FRAMES.typing2
+      || name === FRAMES.send1
+      || name === FRAMES.send2
       || /^sit_/.test(name || '');
   }
 
@@ -2085,23 +3627,26 @@
   function positionActor(bobY = 0, tiltDeg = 0, scaleX = 1, scaleY = 1) {
     const r = state.boxRect;
     if (!r) return;
-    const x = r.left + r.width * state.pct - PET_W / 2;
+    const sw = getScaledW();
+    const sh = getScaledH();
+    const sc = getPetScale();
+    const x = r.left + r.width * state.pct - sw / 2;
     const hasFloor = Boolean(getActiveSeason());
     // 坐姿时双脚自然垂落在聊天栏上沿内侧，裙摆坐在积雪/草坪/落叶边上；趴边 peek 帧下巴与小爪贴齐边框上沿；站/走姿踩在地面上
-    const targetSink = isPeekFrame(state.facing)
+    const targetSink = Math.round((isPeekFrame(state.facing)
       ? (hasFloor ? 5 : 2)
       : isSeatedFrame(state.facing)
         ? (hasFloor ? 21 : 19)
-        : (hasFloor ? 5 : 3);
+        : (hasFloor ? 5 : 3)) * sc);
     state.curSink += (targetSink - state.curSink) * 0.22;
-    const baseTop = r.top - PET_H + state.curSink;
+    const baseTop = r.top - sh + state.curSink;
     actor.style.left = `${Math.round(x)}px`;
     actor.style.top = `${Math.round(baseTop)}px`;
-    sprite.style.transform = bobY === 0 && tiltDeg === 0 && scaleX === 1 && scaleY === 1
+    rig.style.transform = bobY === 0 && tiltDeg === 0 && scaleX === 1 && scaleY === 1
       ? ''
       : `translateY(${bobY.toFixed(1)}px) rotate(${tiltDeg.toFixed(1)}deg) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
     const shadowScale = Math.max(0.65, 1 + bobY * 0.032);
-    shadow.style.bottom = isPeekFrame(state.facing) ? '0px' : (isSeatedFrame(state.facing) ? '15px' : '0px');
+    shadow.style.bottom = isPeekFrame(state.facing) ? '0px' : (isSeatedFrame(state.facing) ? `${Math.round(15 * sc)}px` : '0px');
     shadow.style.transform = `translateX(-50%) scaleX(${shadowScale.toFixed(2)})`;
     shadow.style.opacity = `${Math.max(0.28, (isSeatedFrame(state.facing) ? 0.65 : 1) + bobY * 0.05).toFixed(2)}`;
   }
@@ -2144,21 +3689,60 @@
 
     const isDark = detectDarkMode();
     layer.dataset.dark = String(isDark);
+    layer.dataset.tod = getTodPeriod();
 
     const found = findComposer();
     const boxEl = found ? found.el : null;
     const r = found ? found.rect : null;
     state.boxRect = r;
-    const hide = !r || hasBlockingModal();
+    const isHiddenPref = state.prefs.hideUntil > now;
+    recallBtn.classList.toggle('gp-show', isHiddenPref);
+    const hide = !r || hasBlockingModal() || isHiddenPref;
     syncFloor(boxEl, r, isDark, hide);
     actor.style.opacity = hide ? '0' : '1';
     actor.style.pointerEvents = hide ? 'none' : 'auto';
     if (hide) {
       if (state.bubbleOpen) bubble.classList.remove('gp-open');
+      if (state.menuOpen) closeMenu();
+      clearTreat();
       rafId = requestAnimationFrame(tick);
       return;
     }
+    if (state.treatActive) {
+      if (now - state.treatDroppedAt > 12_000) {
+        clearTreat();
+      } else if (state.treatEl && r) {
+        state.treatEl.style.left = `${Math.round(r.left + r.width * state.treatPct)}px`;
+        state.treatEl.style.top = `${Math.round(r.top + 2)}px`;
+        if (!state.dragging && state.mode !== 'walk' && state.mode !== 'fall' && state.mode !== 'land') {
+          state.targetPct = state.treatPct;
+          state.mode = 'walk';
+          state.walkPhase = 0;
+        }
+      } else {
+        clearTreat();
+      }
+    }
+    if (toastEl.classList.contains('gp-show')) positionToast();
     if (state.bubbleOpen) bubble.classList.add('gp-open');
+
+    // 久坐/喝水提醒 + 深夜陪伴提醒
+    if (state.prefs.pomo > 0 && now - state.pomoStartedAt >= state.prefs.pomo * 60_000) {
+      state.pomoStartedAt = now;
+      if (state.prefs.alerts) {
+        triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 3600);
+        showToast(L().toastBreak(state.prefs.pomo), 5500);
+        playChime();
+      }
+    }
+    if (!state.lateNightShown && state.prefs.alerts) {
+      const hr = new Date().getHours();
+      const mn = new Date().getMinutes();
+      if ((hr === 23 && mn >= 30) || hr < 4) {
+        state.lateNightShown = true;
+        showToast(L().toastNight, 5500);
+      }
+    }
 
     // 柔和季节飘落效果（冬天雪花落到顶沿与输入框内融化 / 春天樱花 / 秋天枫叶 / 夏天萤火）
     if (now >= nextSeasonDropAt) {
@@ -2178,14 +3762,16 @@
         const tilt = Math.max(-16, Math.min(16, state.dragTilt + sway));
         const liftAbs = Math.min(180, Math.abs(state.dragLiftY));
         const shadowFade = Math.max(0.08, 0.56 - liftAbs / 260);
-        const x = r.left + r.width * state.pct - PET_W / 2;
-        const restSink = Boolean(getActiveSeason()) ? 21 : 19;
-        const baseTop = r.top - PET_H + restSink;
+        const sw = getScaledW();
+        const sh = getScaledH();
+        const x = r.left + r.width * state.pct - sw / 2;
+        const restSink = Math.round((Boolean(getActiveSeason()) ? 21 : 19) * getPetScale());
+        const baseTop = r.top - sh + restSink;
         actor.style.left = `${Math.round(x)}px`;
         actor.style.top = `${Math.round(baseTop + state.dragLiftY)}px`;
         // 保持脸型圆润比例不拉长，只叠加极其轻微的悬空呼吸感
         const breathe = 1 + Math.sin(ts / 260) * 0.012;
-        sprite.style.transform = `rotate(${tilt.toFixed(1)}deg) scale(${(1 / Math.sqrt(breathe)).toFixed(3)}, ${breathe.toFixed(3)})`;
+        rig.style.transform = `rotate(${tilt.toFixed(1)}deg) scale(${(1 / Math.sqrt(breathe)).toFixed(3)}, ${breathe.toFixed(3)})`;
         shadow.style.bottom = `${Math.round(15 + state.dragLiftY)}px`;
         shadow.style.opacity = shadowFade.toFixed(2);
         shadow.style.transform = `translateX(-50%) scaleX(${Math.max(0.42, 0.9 - liftAbs / 320).toFixed(2)})`;
@@ -2202,15 +3788,17 @@
       const gravity = 820;
       state.fallVy = (state.fallVy + gravity * dt) * 0.992;
       state.fallY += state.fallVy * dt;
-      const restSink = Boolean(getActiveSeason()) ? 21 : 19;
-      const x = r.left + r.width * state.pct - PET_W / 2;
-      const baseTop = r.top - PET_H + restSink;
+      const sw = getScaledW();
+      const sh = getScaledH();
+      const restSink = Math.round((Boolean(getActiveSeason()) ? 21 : 19) * getPetScale());
+      const x = r.left + r.width * state.pct - sw / 2;
+      const baseTop = r.top - sh + restSink;
       state.dragTilt *= 0.94;
       const driftSway = Math.sin(ts / 115) * 3.8;
 
       if (now - state.lastSparkleAt > 110 && state.fallY < -14) {
         state.lastSparkleAt = now;
-        spawnParticle('✦', x + PET_W / 2 + (Math.random() * 24 - 12), baseTop + state.fallY + 14, Math.random() > 0.5 ? '#c084fc' : '#f9a8d4', {
+        spawnParticle('✦', x + sw / 2 + (Math.random() * 24 - 12), baseTop + state.fallY + 14, Math.random() > 0.5 ? '#c084fc' : '#f9a8d4', {
           dx: (Math.random() * 16 - 8),
           dy: -14,
           size: 10,
@@ -2224,13 +3812,16 @@
         state.curSink = restSink;
         state.dragTilt = 0;
         actor.classList.remove('gp-falling');
-        setFrame(state.fallFromHigh ? FRAMES.dizzy : FRAMES.sitIdle);
-        actor.className = 'gp-anim-land' + (state.bubbleOpen ? ' gp-bubble-open' : '');
+        const lv = state.fallLevel;
+        setFrame(lv === 'low' ? FRAMES.sitIdle : FRAMES.dizzy);
+        const landCls = lv === 'high' ? 'gp-anim-land-big' : (lv === 'mid' ? 'gp-anim-land' : 'gp-anim-land-soft');
+        actor.className = landCls + (state.bubbleOpen ? ' gp-bubble-open' : '');
         state.mode = 'land';
-        state.landUntil = now + 680;
-        state.happyUntil = now + (state.fallFromHigh ? 4200 : 0);
+        state.landUntil = now + (lv === 'high' ? 820 : (lv === 'mid' ? 680 : 420));
+        state.happyUntil = now + (lv === 'high' ? 5800 : (lv === 'mid' ? 4200 : 0));
+        state.fallFromHigh = lv !== 'low';
         positionActor(0, 0, 1, 1);
-        spawnLandingPuff(state.fallFromHigh ? 9 : 6);
+        spawnLandingPuff(lv === 'high' ? 13 : (lv === 'mid' ? 7 : 3));
       } else {
         setFrame(FRAMES.fall);
         actor.className = 'gp-falling';
@@ -2239,7 +3830,7 @@
         // 绝不过度拉长脸型（上限 1.03），搭配轻柔左右摆动像漂浮降落
         const gentle = Math.min(1.03, 1.0 + Math.abs(state.fallVy) / 14000);
         const sqX = 1 / Math.sqrt(gentle);
-        sprite.style.transform = `rotate(${(state.dragTilt + driftSway).toFixed(1)}deg) scale(${sqX.toFixed(3)}, ${gentle.toFixed(3)})`;
+        rig.style.transform = `rotate(${(state.dragTilt + driftSway).toFixed(1)}deg) scale(${sqX.toFixed(3)}, ${gentle.toFixed(3)})`;
         const liftAbs = Math.min(180, Math.abs(state.fallY));
         shadow.style.bottom = `${Math.round(15 + state.fallY)}px`;
         shadow.style.opacity = Math.max(0.12, 0.56 - liftAbs / 260).toFixed(2);
@@ -2278,12 +3869,19 @@
       state.isGenerating = isComposerGenerating(boxEl);
       if (!wasGen && state.isGenerating) {
         state.lastInteractAt = now;
+        state.genStartedAt = now;
         if (state.mode === 'sleep') {
           triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 2800);
         }
-      } else if (wasGen && !state.isGenerating && !state.bubbleOpen) {
-        state.lastInteractAt = now;
-        triggerHappy(2800);
+      } else if (wasGen && !state.isGenerating) {
+        const durMs = state.genStartedAt ? (now - state.genStartedAt) : 0;
+        state.genStartedAt = 0;
+        if (!state.bubbleOpen) {
+          state.lastInteractAt = now;
+          triggerHappy(3000);
+          burstSparkles(8);
+        }
+        if (durMs >= 15_000) playChime();
       }
     }
 
@@ -2326,25 +3924,68 @@
         setFrame(FRAMES.sitIdle);
         state.nextActionAt = now + (5200 + Math.random() * 4800);
       } else if (state.mode === 'dizzy' && now >= state.nextAmbientAt) {
-        state.nextAmbientAt = now + 560;
+        state.nextAmbientAt = now + (state.fallLevel === 'high' ? 380 : 540);
         const ar = actor.getBoundingClientRect();
-        spawnParticle('✦', ar.left + ar.width * (0.28 + Math.random() * 0.44), ar.top + 6, Math.random() > 0.5 ? '#fbbf24' : '#f472b6', {
-          dx: Math.random() * 18 - 9,
+        spawnParticle('✦', ar.left + ar.width * (0.26 + Math.random() * 0.48), ar.top + 6, Math.random() > 0.5 ? '#fbbf24' : '#f472b6', {
+          dx: Math.random() * 20 - 10,
           dy: -16,
-          size: 10,
-          dur: 0.72,
+          size: state.fallLevel === 'high' ? 11 : 10,
+          dur: 0.78,
         });
       } else if (state.mode === 'shiver' && now >= state.nextAmbientAt) {
-        state.nextAmbientAt = now + 950;
+        state.nextAmbientAt = now + 1150;
         const ar = actor.getBoundingClientRect();
-        spawnParticle('·', ar.left + ar.width * 0.52, ar.top + 42, '#bae6fd', {
-          dx: 10,
-          dy: -14,
-          size: 14,
-          dur: 0.85,
+        spawnBreathPuff(ar.left + ar.width * 0.52, ar.top + 48);
+        if (Math.random() > 0.65) {
+          spawnParticle('❄', ar.left + ar.width * (0.3 + Math.random() * 0.35), ar.top + 10, '#bae6fd', {
+            dx: 2,
+            dy: 6,
+            size: 9,
+            dur: 1.2,
+          });
+        }
+      } else if (state.mode === 'pat' && now >= state.patNextHeartAt) {
+        state.patNextHeartAt = now + 1050;
+        const ar = actor.getBoundingClientRect();
+        spawnParticle('♥', ar.left + ar.width * (0.32 + Math.random() * 0.36), ar.top + 8, Math.random() > 0.5 ? '#f472b6' : '#fb7185', {
+          dx: (Math.random() - 0.5) * 18,
+          dy: -24,
+          size: 12,
+          dur: 1.15,
         });
       }
       positionActor(0, 0, 1, 1);
+    } else if (state.mode === 'send1') {
+      if (now >= state.sendStageUntil) {
+        state.mode = 'send2';
+        setFrame(FRAMES.send2);
+        actor.className = 'gp-anim-send' + (state.bubbleOpen ? ' gp-bubble-open' : '');
+        spawnPaperPlane();
+      }
+      positionActor(0, 0, 1, 1);
+    } else if (state.mode === 'send2') {
+      if (now >= state.happyUntil) {
+        state.mode = 'sit';
+        setFrame(FRAMES.sitIdle);
+        state.nextActionAt = now + (5200 + Math.random() * 4400);
+      }
+      positionActor(0, 0, 1, 1);
+    } else if (state.mode === 'typing') {
+      if (now >= state.typingUntil) {
+        state.mode = state.isGenerating ? 'think' : 'sit';
+        setFrame(state.isGenerating ? FRAMES.think : FRAMES.sitIdle);
+        actor.className = (state.isGenerating ? 'gp-anim-think gp-is-gen-think' : 'gp-anim-sit') + (state.bubbleOpen ? ' gp-bubble-open' : '');
+      } else {
+        if (now >= state.typingFrameAt) {
+          state.typingFrameIdx = (state.typingFrameIdx + 1) % 2;
+          state.typingFrameAt = now + 220;
+          setFrame(state.typingFrameIdx === 0 ? FRAMES.typing1 : FRAMES.typing2);
+        }
+        actor.className = 'gp-anim-typing' + (state.bubbleOpen ? ' gp-bubble-open' : '');
+      }
+      state.typingTilt *= 0.9;
+      state.typingTiltCur += (state.typingTilt - state.typingTiltCur) * 0.22;
+      positionActor(0, state.typingTiltCur * 0.5, 1, 1);
     } else if (state.mode === 'think') {
       if (!isActiveThinking && now >= state.happyUntil) {
         state.mode = 'sit';
@@ -2360,19 +4001,42 @@
           dur: 0.95,
         });
       }
-      actor.className = 'gp-anim-think' + (state.bubbleOpen ? ' gp-bubble-open' : '');
-      positionActor(0, 0, 1, 1);
+      // 打字时头微微跟随输入节奏左右轻点头
+      state.typingTilt *= 0.92;
+      state.typingTiltCur += (state.typingTilt - state.typingTiltCur) * 0.22;
+      const genCls = state.isGenerating ? ' gp-is-gen-think' : '';
+      actor.className = 'gp-anim-think' + genCls + (state.bubbleOpen ? ' gp-bubble-open' : '');
+      const nodY = Math.abs(state.typingTiltCur) > 0.3 ? -1.4 : 0;
+      positionActor(nodY, state.typingTiltCur, 1, 1);
     } else if (state.mode === 'walk') {
       const dist = state.targetPct - state.pct;
-      const speedPx = 36;
+      const speedPx = state.treatActive ? (state.treatKind === 'star' ? 78 : 68) : 36;
       const speedPct = speedPx / Math.max(240, r.width);
       const step = speedPct * dt;
-      if (Math.abs(dist) <= step || !state.prefs.wander || state.bubbleOpen) {
-        state.pct = state.bubbleOpen ? state.pct : state.targetPct;
-        state.mode = 'sit';
-        setFrame(FRAMES.sitIdle);
-        // 走一小段后乖巧坐下歇一会儿（常驻坐姿）
-        state.nextActionAt = now + (7500 + Math.random() * 6500);
+      if (Math.abs(dist) <= step || (!state.treatActive && (!state.prefs.wander || state.bubbleOpen))) {
+        state.pct = (!state.treatActive && state.bubbleOpen) ? state.pct : state.targetPct;
+        if (state.treatActive) {
+          const kind = state.treatKind;
+          clearTreat();
+          if (kind === 'star') {
+            triggerHappy(3000);
+            burstSparkles(9);
+            addBondXp('star', 1);
+            playSfx('star');
+            showToast(L().toastStar, 2800);
+          } else {
+            triggerTransientPose('nom', FRAMES.nom, 'gp-anim-nom', 4200);
+            burstSparkles(6);
+            addBondXp('feed', 2);
+            playSfx('eat');
+            showToast(L().toastFed, 2800);
+          }
+        } else {
+          state.mode = 'sit';
+          setFrame(FRAMES.sitIdle);
+          // 走一小段后乖巧坐下歇一会儿（常驻坐姿）
+          state.nextActionAt = now + (7500 + Math.random() * 6500);
+        }
         positionActor(0, 0, 1, 1);
       } else {
         const dir = dist > 0 ? 1 : -1;
@@ -2387,30 +4051,82 @@
         const tilt = dir * (2.4 + Math.sin(state.walkPhase * 2) * 1.2);
         positionActor(hop, tilt, sx, sy);
 
-        if (now - state.lastSparkleAt > 380) {
+        if (now - state.lastFootAt > 210) {
+          state.lastFootAt = now;
+          state.footSide *= -1;
+          const sFoot = getActiveSeason();
+          if (sFoot) {
+            spawnFootprint(r.left + r.width * state.pct - dir * 8, r.top - 2 + state.footSide * 2.5, sFoot, isDark);
+          }
+        }
+        if (now - state.lastSparkleAt > (getActiveSeason() === 'autumn' ? 240 : 380)) {
           state.lastSparkleAt = now;
           const ar = actor.getBoundingClientRect();
           const sNow = getActiveSeason();
-          const meta = sNow ? SEASON_META[sNow] : null;
-          const glyph = meta ? meta.puff[Math.floor(Math.random() * meta.puff.length)] : '✦';
-          const col = meta ? meta.puffColors[Math.floor(Math.random() * meta.puffColors.length)] : '#c084fc';
-          spawnParticle(glyph, ar.left + ar.width / 2 - dir * 10, ar.bottom - 9, col, {
-            dx: -dir * (8 + Math.random() * 12),
-            dy: -8 - Math.random() * 10,
-            size: sNow === 'winter' ? 10 : 9,
-            dur: 0.72,
-          });
+          const isLv3 = getBondLevel(state.bond.xp) >= 3;
+          if (isLv3 && Math.random() > 0.45) {
+            const rainbow = ['#f43f5e', '#fb923c', '#fde047', '#34d399', '#38bdf8', '#a855f7'];
+            spawnParticle('✦', ar.left + ar.width / 2 - dir * 12, ar.bottom - 14 - Math.random() * 14, rainbow[Math.floor(Math.random() * rainbow.length)], {
+              dx: -dir * (10 + Math.random() * 12),
+              dy: -10 - Math.random() * 12,
+              size: 10,
+              dur: 0.78,
+            });
+          } else if (sNow === 'autumn') {
+            const leafCols = ['#ef4444', '#f97316', '#f59e0b', '#d97706'];
+            spawnParticle(Math.random() > 0.35 ? '🍁' : '🍂', ar.left + ar.width / 2 - dir * 10, ar.bottom - 12, leafCols[Math.floor(Math.random() * leafCols.length)], {
+              dx: -dir * (18 + Math.random() * 20),
+              dy: -14 - Math.random() * 14,
+              rot: dir > 0 ? -210 : 210,
+              size: 11 + Math.round(Math.random() * 2),
+              dur: 0.95,
+            });
+          } else {
+            const meta = sNow ? SEASON_META[sNow] : null;
+            const glyph = meta ? meta.puff[Math.floor(Math.random() * meta.puff.length)] : '✦';
+            const col = meta ? meta.puffColors[Math.floor(Math.random() * meta.puffColors.length)] : '#c084fc';
+            spawnParticle(glyph, ar.left + ar.width / 2 - dir * 10, ar.bottom - 9, col, {
+              dx: -dir * (8 + Math.random() * 12),
+              dy: -8 - Math.random() * 10,
+              size: sNow === 'winter' ? 10 : 9,
+              dur: 0.72,
+            });
+          }
         }
       }
     } else {
-      // 主常驻状态：乖巧坐着（偶尔眨眼/歪头/伸懒腰/打盹，少量时间起身漫步）
-      const idleDur = now - state.lastInteractAt;
-      const shouldSleep = !state.bubbleOpen && !isLowQuota && idleDur > 35_000;
+      // 主常驻状态：乖巧坐着（含自然微眨眼 / 耳抖 / 夏夜追萤火 / 冬天接雪 / 春天接花瓣 / 5分钟无操作打盹）
+      const idleDur = now - state.lastActivityAt;
+      const shouldSleep = !state.bubbleOpen && !isLowQuota && idleDur > IDLE_SLEEP_MS;
+      const sCur = getActiveSeason();
+      if (shouldSleep && state.mode !== 'sleep') state.sleepStartedAt = now;
+      if (!shouldSleep && state.mode === 'sleep') state.sleepStartedAt = 0;
       state.mode = shouldSleep ? 'sleep' : 'sit';
+
+      // 自然随机小眨眼（打破死板静止，像真人/Live2D）
+      let microBlink = false;
+      if (!reducedMotion && !shouldSleep && !isLowQuota && F.sit_blink) {
+        if (now < state.blinkUntil) {
+          microBlink = true;
+        } else if (now >= state.nextBlinkAt) {
+          state.blinkUntil = now + (190 + Math.round(Math.random() * 70));
+          microBlink = true;
+          if (!state.doubleBlinkPending && Math.random() < 0.24) {
+            state.doubleBlinkPending = true;
+            state.nextBlinkAt = state.blinkUntil + 140;
+          } else {
+            state.doubleBlinkPending = false;
+            state.nextBlinkAt = now + 4200 + Math.random() * 5200;
+          }
+        }
+      }
+
       if (shouldSleep) {
         setFrame(FRAMES.sitSleep);
       } else if (isLowQuota) {
         setFrame(FRAMES.sitPout);
+      } else if (microBlink) {
+        setFrame(FRAMES.sitBlink);
       } else {
         setFrame(FRAMES.sitIdle);
       }
@@ -2420,7 +4136,24 @@
           ? 'gp-anim-low'
           : 'gp-anim-sit';
       actor.className = cls + (state.bubbleOpen ? ' gp-bubble-open' : '');
-      positionActor(0, 0, 1, 1);
+
+      // 偶发极轻耳抖歪头 + 夏夜/夏天追萤火光斑转头盯
+      let sitTilt = 0;
+      let sitBob = 0;
+      if (!reducedMotion && !shouldSleep && !isLowQuota) {
+        if (now >= state.nextTwitchAt) {
+          state.twitchUntil = now + 240;
+          state.nextTwitchAt = now + 13000 + Math.random() * 9000;
+        }
+        if (now < state.twitchUntil) {
+          sitTilt += -2.8;
+          sitBob += -1.5;
+        }
+        const targetFirefly = sCur === 'summer' ? getNearestFireflyOffset() : 0;
+        state.fireflyTilt += (targetFirefly - state.fireflyTilt) * 0.08;
+        sitTilt += state.fireflyTilt;
+      }
+      positionActor(sitBob, sitTilt, 1, 1);
 
       if (now >= state.nextAmbientAt) {
         state.nextAmbientAt = now + (shouldSleep ? 1800 : 5200 + Math.random() * 3600);
@@ -2439,6 +4172,21 @@
             size: 10,
             dur: 0.9,
           });
+        } else if (sCur === 'winter' && Math.random() > 0.45) {
+          spawnParticle('❄', ar.left + ar.width * (0.25 + Math.random() * 0.5), ar.top + 8, '#bae6fd', {
+            dx: (Math.random() - 0.5) * 10,
+            dy: 10,
+            size: 10,
+            dur: 1.35,
+          });
+        } else if (sCur === 'autumn' && Math.random() > 0.45) {
+          spawnParticle('🍂', ar.left + ar.width * (0.2 + Math.random() * 0.6), ar.top + 6, '#f97316', {
+            dx: 18 + Math.random() * 14,
+            dy: 22,
+            rot: 140,
+            size: 11,
+            dur: 1.4,
+          });
         } else if (Math.random() > 0.42) {
           spawnParticle('✦', ar.left + Math.random() * ar.width * 0.8 + 6, ar.top + 6, Math.random() > 0.5 ? '#c084fc' : '#f472b6', {
             dx: Math.random() * 14 - 7,
@@ -2453,14 +4201,53 @@
         state.mode = 'think';
         state.happyUntil = now + 900;
         setFrame(FRAMES.think);
-        actor.className = 'gp-anim-think';
+        actor.className = 'gp-anim-think' + (state.isGenerating ? ' gp-is-gen-think' : '');
       } else if (!reducedMotion && !shouldSleep && !state.bubbleOpen && now >= state.nextActionAt) {
         const roll = Math.random();
         const sNow = getActiveSeason();
-        if (sNow === 'winter' && F.shiver && roll < 0.20) {
-          // 冬天约 20% 概率抱尾巴轻颤呼白气
+        const curOutfit = getActiveOutfit();
+        const hasOwnFrame = (k) => curOutfit === 'default' || Boolean(F[`${curOutfit}_${k}`]);
+        if (curOutfit !== 'default' && (!hasOwnFrame('wave') || !hasOwnFrame('walk_right'))) {
+          // 穿节日装且暂未补全动作帧时，待机随机动作仅在当前皮肤已有帧内切换（防止随机闪回原皮！）
+          if (roll < 0.45 && F[`${curOutfit}_sit_blink`]) {
+            state.mode = 'wink';
+            state.happyUntil = now + (3400 + Math.random() * 900);
+            setFrame(FRAMES.sitBlink);
+            actor.className = 'gp-anim-sit';
+            const ar = actor.getBoundingClientRect();
+            spawnParticle('♪', ar.left + ar.width * 0.72, ar.top + 8, '#f472b6', { dx: 10, dy: -20, size: 11, dur: 1.05 });
+          } else if (roll < 0.72 && F[`${curOutfit}_sit_happy`]) {
+            triggerHappy(3200);
+          } else {
+            state.nextActionAt = now + (5200 + Math.random() * 4400);
+          }
+        } else if (sNow === 'winter' && F.shiver && roll < 0.22) {
+          // 冬天抱尾巴轻颤 + 呼白气雾团
           triggerTransientPose('shiver', FRAMES.shiver, 'gp-anim-shiver', 5200);
-          state.nextAmbientAt = now + 260;
+          state.nextAmbientAt = now + 220;
+        } else if (sNow === 'spring' && roll < 0.20) {
+          // 春天伸手接住飘落的樱花瓣 → 化作粉色星光消散
+          triggerTransientPose('wave', FRAMES.wave, 'gp-anim-wave', 3400);
+          const ar = actor.getBoundingClientRect();
+          spawnParticle('🌸', ar.left + ar.width * 0.80, ar.top - 10, '#f9a8d4', {
+            dx: -12,
+            dy: 32,
+            rot: 160,
+            size: 13,
+            dur: 1.05,
+          });
+          window.setTimeout(() => {
+            if (!actor.isConnected) return;
+            const r2 = actor.getBoundingClientRect();
+            for (let k = 0; k < 3; k++) {
+              spawnParticle('✦', r2.left + r2.width * 0.68, r2.top + 26, k % 2 === 0 ? '#f472b6' : '#fbcfe8', {
+                dx: (k - 1) * 14,
+                dy: -18 - k * 4,
+                size: 10,
+                dur: 0.85,
+              });
+            }
+          }, 960);
         } else if (state.prefs.wander && roll < 0.34) {
           // 约 14%～34% 概率起身小跑一段再坐下
           const span = state.maxPct - state.minPct;
@@ -2503,6 +4290,18 @@
       }
     }
 
+    const shouldDim = Boolean(
+      state.prefs.dimIdle
+      && !state.hovering
+      && !state.dragging
+      && !state.bubbleOpen
+      && !state.menuOpen
+      && !state.treatActive
+      && !state.isGenerating
+      && now >= state.typingUntil
+      && (now - state.lastActivityAt) > 8000,
+    );
+    actor.classList.toggle('gp-dim-idle', shouldDim);
     positionBubble();
     rafId = requestAnimationFrame(tick);
   }
@@ -2561,9 +4360,10 @@
       state.prefs.pct = state.pct;
       savePrefs(state.prefs);
       syncWanderBoundsAround(state.pct);
-      // 触发柔和飘落 + 弹跳着陆 + 更高概率可爱蚊香眼
+      // 触发柔和飘落 + 三级高度弹性着陆（低=轻落不晕 / 中=揉头眩晕 / 高=大弹跳+长眩晕+星环）
       state.fallY = Math.min(-10, state.dragLiftY);
-      state.fallFromHigh = state.fallY < -65;
+      state.fallLevel = state.fallY < -130 ? 'high' : (state.fallY < -65 ? 'mid' : 'low');
+      state.fallFromHigh = state.fallLevel !== 'low';
       state.fallVy = -85; // 轻盈滞空一瞬，更有软萌弹性
       state.dragLiftY = 0;
       state.mode = 'fall';
@@ -2579,7 +4379,7 @@
     savePrefs(state.prefs);
     renderQuota();
     triggerHappy(900);
-    spawnParticle(state.prefs.wander ? L().roam : L().pin, actor.getBoundingClientRect().left + PET_W / 2 - 10, actor.getBoundingClientRect().top - 8, '#7c3aed', {
+    spawnParticle(state.prefs.wander ? L().roam : L().pin, actor.getBoundingClientRect().left + getScaledW() / 2 - 10, actor.getBoundingClientRect().top - 8, '#7c3aed', {
       dx: 0,
       dy: -22,
       size: 11,
@@ -2588,19 +4388,35 @@
   };
 
   const onMouseEnter = () => {
-    state.lastInteractAt = Date.now();
+    const now = Date.now();
+    state.hovering = true;
+    state.lastInteractAt = now;
+    state.lastActivityAt = now;
     if (state.mode === 'sleep') {
-      if (F.stretch) {
-        triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 3000);
-      } else {
-        state.mode = 'sit';
-        actor.className = 'gp-anim-hop';
-      }
-      spawnParticle('✦', actor.getBoundingClientRect().left + PET_W / 2, actor.getBoundingClientRect().top, '#a855f7', { dy: -18, size: 12, dur: 0.8 });
+      wakeFromSleep(now, false);
     }
   };
+  const onMouseLeave = () => {
+    state.hovering = false;
+  };
+  function wakeFromSleep(now, showMsg = true) {
+    const sleptLong = state.sleepStartedAt > 0 && (now - state.sleepStartedAt) >= 30_000;
+    state.sleepStartedAt = 0;
+    if (F.stretch) {
+      triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 3000);
+    } else {
+      state.mode = 'sit';
+      actor.className = 'gp-anim-hop';
+    }
+    const ar = actor.getBoundingClientRect();
+    spawnParticle('✦', ar.left + ar.width / 2, ar.top, '#a855f7', { dy: -18, size: 12, dur: 0.8 });
+    if (sleptLong && showMsg) {
+      showToast(L().toastWake, 3400);
+      playSfx('wake');
+    }
+  }
 
-  // 鼠标在头顶来回轻划触发「摸头」动画 + 小爱心
+  // 鼠标在头顶来回轻划触发「摸头」动画 + 连击爱心雨 / 傲娇躲开彩蛋
   const onActorMouseMove = (e) => {
     if (state.dragging || state.mode === 'fall' || state.mode === 'land') return;
     const ar = actor.getBoundingClientRect();
@@ -2615,16 +4431,41 @@
           if (now - state.patFlipAt > 1100) state.patFlips = 0;
           state.patFlips += 1;
           state.patFlipAt = now;
-          if (state.patFlips >= 3) {
+          if (state.patFlips >= 2) {
             state.patFlips = 0;
             state.lastInteractAt = now;
-            triggerTransientPose('pat', FRAMES.pat, 'gp-anim-pat', 4200);
-            spawnParticle('♥', ar.left + ar.width * (0.34 + Math.random() * 0.34), ar.top + 8, '#f472b6', {
-              dx: (Math.random() - 0.5) * 16,
-              dy: -24,
-              size: 13,
-              dur: 1.15,
-            });
+            state.lastActivityAt = now;
+            if (now - state.patComboAt <= 2600) state.patCombo += 1;
+            else state.patCombo = 1;
+            state.patComboAt = now;
+            if (state.patCombo >= 6) {
+              state.patCombo = 0;
+              triggerTransientPose('shiver', FRAMES.shiver || FRAMES.sitPout, 'gp-anim-shiver', 2800);
+              const dodge = state.pct > 0.5 ? -0.07 : 0.07;
+              state.pct = Math.max(0.08, Math.min(0.92, state.pct + dodge));
+              state.targetPct = state.pct;
+              playSfx('pout');
+              showToast(L().toastPatShy, 3000);
+              spawnParticle('💢', ar.left + ar.width * 0.72, ar.top + 6, '#f43f5e', { dx: 8, dy: -16, size: 12, dur: 0.9 });
+            } else {
+              state.patNextHeartAt = now + 900;
+              triggerTransientPose('pat', FRAMES.pat, 'gp-anim-pat', 4200);
+              const isCombo = state.patCombo >= 3;
+              addBondXp('pat', isCombo ? 2 : 1);
+              playSfx('pat');
+              const heartCnt = isCombo ? 3 : 1;
+              for (let i = 0; i < heartCnt; i++) {
+                spawnParticle('♥', ar.left + ar.width * (0.28 + Math.random() * 0.44), ar.top + 8, i % 2 ? '#fb7185' : '#f472b6', {
+                  dx: (Math.random() - 0.5) * 24,
+                  dy: -24 - Math.random() * 10,
+                  size: isCombo ? 14 : 13,
+                  dur: 1.15,
+                });
+              }
+              if (state.patCombo === 3 || state.patCombo === 5) {
+                showToast(L().toastPatCombo(state.patCombo), 2400);
+              }
+            }
           }
         }
         state.patLastDir = dir;
@@ -2633,20 +4474,39 @@
     state.patLastX = e.clientX;
   };
 
-  const onComposerInput = (e) => {
-    const box = document.getElementById('antigravity.agentSidePanelInputBox');
-    if (!box || !box.contains(e.target)) return;
+  const isTargetInComposer = (target) => {
+    const found = findComposer();
+    if (!found || !target) return false;
+    const node = target.nodeType === 3 ? target.parentElement : target;
+    return Boolean(node instanceof Node && found.el.contains(node));
+  };
+
+  const triggerTypingPulse = (target) => {
+    if (!isTargetInComposer(target)) return;
     const now = Date.now();
+    const wasSleep = state.mode === 'sleep';
     state.lastInteractAt = now;
-    state.typingUntil = now + 4000;
-    if (state.mode === 'sleep') {
-      triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 2600);
-    } else if (!state.dragging && !state.bubbleOpen && (state.mode === 'sit' || state.mode === 'wink' || state.mode === 'peek')) {
-      state.mode = 'think';
-      state.happyUntil = now + 2200;
-      setFrame(FRAMES.think);
-      actor.className = 'gp-anim-think';
+    state.lastActivityAt = now;
+    if (wasSleep) {
+      wakeFromSleep(now, true);
+      return;
     }
+    state.typingUntil = now + 2600;
+    state.typingBeat = (state.typingBeat + 1) % 2;
+    state.typingTilt = state.typingBeat === 0 ? -3.0 : 3.0;
+    if (F.typing_1 && !state.dragging && !state.bubbleOpen && !state.treatActive && state.mode !== 'send1' && state.mode !== 'send2') {
+      state.mode = 'typing';
+      state.typingFrameIdx = state.typingBeat;
+      state.typingFrameAt = now + 220;
+      setFrame(state.typingFrameIdx === 0 ? FRAMES.typing1 : FRAMES.typing2);
+      actor.className = 'gp-anim-typing';
+    } else if (state.mode === 'sleep') {
+      triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 2600);
+    }
+  };
+
+  const onComposerInput = (e) => {
+    triggerTypingPulse(e.target);
   };
 
   const onDocClick = (e) => {
@@ -2656,30 +4516,51 @@
       if (btn) {
         const lbl = `${btn.getAttribute('aria-label') || ''} ${btn.getAttribute('title') || ''}`.toLowerCase();
         if (/\bsend\b|submit|发送/.test(lbl) && !state.dragging) {
-          state.lastInteractAt = Date.now();
-          triggerTransientPose('nom', FRAMES.nom, 'gp-anim-nom', 4200);
-          burstSparkles(4);
+          triggerSendAnim();
         }
       }
     }
+    if (state.menuOpen && !menuEl.contains(e.target)) closeMenu();
     if (!state.bubbleOpen) return;
     if (bubble.contains(e.target) || actor.contains(e.target)) return;
     setBubbleOpen(false);
   };
 
+  const onDocPointerDown = () => {
+    const now = Date.now();
+    const wasSleep = state.mode === 'sleep';
+    state.lastActivityAt = now;
+    if (wasSleep && state.sleepStartedAt > 0 && (now - state.sleepStartedAt) >= 30_000) {
+      wakeFromSleep(now, true);
+    }
+  };
+
   const onKeyDown = (e) => {
-    if (e.key === 'Escape' && state.bubbleOpen) {
-      setBubbleOpen(false);
+    const now = Date.now();
+    const wasSleep = state.mode === 'sleep';
+    state.lastActivityAt = now;
+    if (e.altKey && e.shiftKey && e.key.toLowerCase() === 'p') {
+      e.preventDefault();
+      state.prefs.hideUntil = state.prefs.hideUntil > now ? 0 : (now + 3_600_000);
+      savePrefs(state.prefs);
       return;
     }
+    if (e.key === 'Escape') {
+      if (state.menuOpen) closeMenu();
+      if (state.bubbleOpen) setBubbleOpen(false);
+      return;
+    }
+    if (wasSleep && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      wakeFromSleep(now, true);
+    }
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-      const box = document.getElementById('antigravity.agentSidePanelInputBox');
-      if (box && box.contains(e.target) && !state.dragging) {
-        state.typingUntil = 0;
-        state.lastInteractAt = Date.now();
-        triggerTransientPose('nom', FRAMES.nom, 'gp-anim-nom', 4200);
-        burstSparkles(4);
+      if (isTargetInComposer(e.target) && !state.dragging) {
+        triggerSendAnim();
       }
+      return;
+    }
+    if (!e.ctrlKey && !e.altKey && !e.metaKey && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete' || e.key === 'Process')) {
+      triggerTypingPulse(e.target);
     }
   };
 
@@ -2731,6 +4612,22 @@
     e.stopPropagation();
     const isOpen = settingsPanel.classList.toggle('is-open');
     settingsBtn.classList.toggle('is-active', isOpen);
+    if (isOpen) {
+      bondDrawerEl.classList.remove('is-open');
+      bondChipEl.classList.remove('is-open');
+    }
+    requestAnimationFrame(positionBubble);
+  };
+
+  const onToggleBondDrawer = (e) => {
+    e.stopPropagation();
+    const isOpen = bondDrawerEl.classList.toggle('is-open');
+    bondChipEl.classList.toggle('is-open', isOpen);
+    if (isOpen) {
+      settingsPanel.classList.remove('is-open');
+      settingsBtn.classList.remove('is-active');
+      renderBondDrawer();
+    }
     requestAnimationFrame(positionBubble);
   };
 
@@ -2763,13 +4660,172 @@
     }
   };
 
+  const onPropClick = (e) => {
+    e.stopPropagation();
+    const s = getActiveSeason();
+    if (!s) return;
+    propEl.classList.remove('gp-prop-bounce');
+    void propEl.offsetWidth;
+    propEl.classList.add('gp-prop-bounce');
+    const pr = propEl.getBoundingClientRect();
+    const cx = pr.left + pr.width / 2;
+    const cy = pr.top + pr.height * 0.4;
+    if (s === 'winter') {
+      for (let i = 0; i < 8; i++) spawnParticle('❄', cx + (Math.random() * 14 - 7), cy, i % 2 ? '#e0f2fe' : '#93c5fd', { dx: Math.random() * 38 - 19, dy: -22 - Math.random() * 18, size: 11, dur: 1.0 });
+      showToast(L().toastSnow, 2600);
+    } else if (s === 'spring') {
+      for (let i = 0; i < 8; i++) spawnParticle('🌸', cx + (Math.random() * 14 - 7), cy, '#f9a8d4', { dx: Math.random() * 44 - 22, dy: -24 - Math.random() * 18, rot: 180, size: 12, dur: 1.2 });
+      showToast(L().toastLantern, 2600);
+    } else if (s === 'summer') {
+      for (let i = 0; i < 8; i++) spawnParticle('✦', cx + (Math.random() * 10 - 5), cy, i % 2 ? '#fde047' : '#6ee7b7', { dx: Math.random() * 44 - 22, dy: -28 - Math.random() * 24, size: 11, dur: 1.35 });
+      showToast(L().toastJar, 2600);
+    } else {
+      for (let i = 0; i < 7; i++) spawnParticle(i % 2 ? '🍁' : '✦', cx + (Math.random() * 10 - 5), cy, i % 2 ? '#f97316' : '#fbbf24', { dx: Math.random() * 36 - 18, dy: -22 - Math.random() * 16, rot: 140, size: 12, dur: 1.15 });
+      showToast(L().toastTea, 2600);
+    }
+    playChime();
+  };
+
+  const onContextMenu = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (state.bubbleOpen) setBubbleOpen(false);
+    openMenu(e.clientX, e.clientY);
+  };
+
+  const onMenuClick = (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    e.stopPropagation();
+    const act = btn.dataset.act;
+    if (act === 'feed') { dropTreat(); return; }
+    if (act === 'star') { dropStar(); return; }
+    if (act === 'fortune') { drawDailyFortune(false); return; }
+    if (act === 'pose') {
+      const poses = ['sit', 'wave', 'nom', 'pat', 'think', 'peek', 'stretch', 'shiver', 'dizzy', 'typing', 'send', 'fall', 'dangle'];
+      const p = poses[state.poseCycleIdx % poses.length];
+      state.poseCycleIdx += 1;
+      window.__geminiPetSetPose(p);
+      mPoseV.textContent = p;
+      return;
+    }
+    if (act === 'pomo') {
+      const next = POMO_ORDER[(POMO_ORDER.indexOf(state.prefs.pomo || 0) + 1) % POMO_ORDER.length];
+      state.prefs.pomo = next;
+      state.pomoStartedAt = Date.now();
+      savePrefs(state.prefs);
+      syncSettingsUI();
+      return;
+    }
+    if (act === 'season') { onCycleSeason(e); return; }
+    if (act === 'outfit') {
+      const avail = OUTFIT_ORDER.filter((k) => k === 'auto' || hasOutfitPack(k));
+      state.prefs.outfit = avail[(avail.indexOf(state.prefs.outfit || 'auto') + 1) % avail.length];
+      savePrefs(state.prefs);
+      const activeO = getActiveOutfit();
+      recordOutfitSeen(activeO);
+      ensurePackLoaded(activeO);
+      setFrame(state.facing);
+      syncSettingsUI();
+      burstSparkles(5);
+      return;
+    }
+    if (act === 'settings') {
+      closeMenu();
+      setBubbleOpen(true);
+      settingsPanel.classList.add('is-open');
+      settingsBtn.classList.add('is-active');
+      requestAnimationFrame(positionBubble);
+      return;
+    }
+    if (act === 'hide') {
+      closeMenu();
+      state.prefs.hideUntil = Date.now() + 3_600_000;
+      savePrefs(state.prefs);
+    }
+  };
+
+  const onRecall = (e) => {
+    e.stopPropagation();
+    state.prefs.hideUntil = 0;
+    savePrefs(state.prefs);
+    triggerHappy(2000);
+  };
+
+  const onFeedBtn = (e) => {
+    e.stopPropagation();
+    dropTreat();
+  };
+
+  const bindToggleSeg = (seg, key, onAfter) => {
+    const fn = (e) => {
+      const btn = e.target.closest('button[data-val]');
+      if (!btn) return;
+      e.stopPropagation();
+      state.prefs[key] = key === 'pomo' ? Number(btn.dataset.val) : btn.dataset.val === '1';
+      savePrefs(state.prefs);
+      if (onAfter) onAfter();
+      renderQuota();
+      requestAnimationFrame(positionBubble);
+    };
+    seg.addEventListener('click', fn);
+    return () => seg.removeEventListener('click', fn);
+  };
+  const unbindSound = bindToggleSeg(soundSeg, 'sound', () => { if (state.prefs.sound) playChime(); });
+  const unbindAlerts = bindToggleSeg(alertsSeg, 'alerts');
+  const unbindPomo = bindToggleSeg(pomoSeg, 'pomo', () => { state.pomoStartedAt = Date.now(); });
+  const onSelectOutfit = (e) => {
+    const btn = e.target.closest('button[data-outfit]');
+    if (!btn) return;
+    e.stopPropagation();
+    const k = btn.dataset.outfit;
+    if (!OUTFIT_ORDER.includes(k)) return;
+    state.prefs.outfit = k;
+    savePrefs(state.prefs);
+    const activeO = getActiveOutfit();
+    recordOutfitSeen(activeO);
+    ensurePackLoaded(activeO);
+    setFrame(state.facing);
+    syncSettingsUI();
+    burstSparkles(5);
+  };
+  outfitSeg.addEventListener('click', onSelectOutfit);
+  const unbindAura = bindToggleSeg(auraSeg, 'aura');
+  const unbindDim = bindToggleSeg(dimSeg, 'dimIdle');
+  const unbindSfx = bindToggleSeg(sfxSeg, 'sfx', () => { if (state.prefs.sfx) playSfx('star'); });
+  const onSelectSize = (e) => {
+    const btn = e.target.closest('button[data-scale]');
+    if (!btn) return;
+    e.stopPropagation();
+    const sc = Number(btn.dataset.scale);
+    if (!SCALE_OPTIONS.includes(sc)) return;
+    state.prefs.scale = sc;
+    savePrefs(state.prefs);
+    applyActorSize();
+    syncSettingsUI();
+    positionActor(0, 0, 1, 1);
+    requestAnimationFrame(positionBubble);
+  };
+  sizeSeg.addEventListener('click', onSelectSize);
+
   actor.addEventListener('pointerdown', onPointerDown);
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerUp);
   actor.addEventListener('dblclick', onDoubleClick);
   actor.addEventListener('mouseenter', onMouseEnter);
+  actor.addEventListener('mouseleave', onMouseLeave);
   actor.addEventListener('mousemove', onActorMouseMove);
+  actor.addEventListener('contextmenu', onContextMenu);
+  propEl.addEventListener('click', onPropClick);
+  toastEl.addEventListener('click', hideToast);
+  menuEl.addEventListener('click', onMenuClick);
+  recallBtn.addEventListener('click', onRecall);
+  feedBtn.addEventListener('click', onFeedBtn);
+  bondChipEl.addEventListener('click', onToggleBondDrawer);
   document.addEventListener('input', onComposerInput, true);
+  document.addEventListener('beforeinput', onComposerInput, true);
+  document.addEventListener('compositionupdate', onComposerInput, true);
+  document.addEventListener('pointerdown', onDocPointerDown, true);
   document.addEventListener('click', onDocClick, true);
   window.addEventListener('keydown', onKeyDown, true);
   settingsBtn.addEventListener('click', onToggleSettings);
@@ -2780,6 +4836,28 @@
   wanderBtn.addEventListener('click', onToggleWander);
   seasonBtn.addEventListener('click', onCycleSeason);
 
+  window.__geminiPetLoadPack = (outfit, pack) => {
+    if (!outfit || !pack || !pack.frames) return;
+    Object.entries(pack.frames).forEach(([k, src]) => {
+      F[k] = src;
+      const img = new Image();
+      img.src = src;
+    });
+    loadedPacks.add(outfit);
+    loadingPacks.delete(outfit);
+    if (getActiveOutfit() === outfit) setFrame(state.facing);
+    syncSettingsUI();
+  };
+  window.__geminiPetSetOutfit = (o) => {
+    if (!OUTFIT_ORDER.includes(o)) return;
+    state.prefs.outfit = o;
+    savePrefs(state.prefs);
+    const activeO = getActiveOutfit();
+    recordOutfitSeen(activeO);
+    ensurePackLoaded(activeO);
+    setFrame(state.facing);
+    syncSettingsUI();
+  };
   window.__geminiPetHash = PET_HASH;
   window.__geminiPetSetLang = (l) => {
     if (l !== 'en' && l !== 'zh') return;
@@ -2804,13 +4882,15 @@
     }
   };
   window.__geminiPetSetPose = (pose) => {
-    const allowed = ['sit', 'wink', 'happy', 'sleep', 'pout', 'wave', 'dangle', 'fall', 'think', 'nom', 'stretch', 'peek', 'shiver', 'pat', 'dizzy'];
+    const allowed = ['sit', 'wink', 'happy', 'sleep', 'pout', 'wave', 'dangle', 'fall', 'think', 'nom', 'stretch', 'peek', 'shiver', 'pat', 'dizzy', 'typing', 'send'];
     if (!allowed.includes(pose)) return;
     const now = Date.now();
     state.nextActionAt = now + 9000;
     state.lastInteractAt = now;
+    if (pose === 'typing') { state.mode = 'typing'; state.typingUntil = now + 6000; state.typingFrameAt = now + 220; setFrame(FRAMES.typing1); actor.className = 'gp-anim-typing'; return; }
+    if (pose === 'send') { triggerSendAnim(); return; }
     if (pose === 'pout') { state.mode = 'sit'; setFrame(FRAMES.sitPout); actor.className = 'gp-anim-low'; return; }
-    if (pose === 'sleep') { state.mode = 'sleep'; state.lastInteractAt = 0; setFrame(FRAMES.sitSleep); actor.className = 'gp-anim-sleep'; return; }
+    if (pose === 'sleep') { state.mode = 'sleep'; state.lastInteractAt = 0; state.lastActivityAt = 0; state.sleepStartedAt = now - 60_000; setFrame(FRAMES.sitSleep); actor.className = 'gp-anim-sleep'; return; }
     if (pose === 'happy') { triggerHappy(4000); return; }
     if (pose === 'wink') { state.mode = 'wink'; state.happyUntil = now + 4000; setFrame(FRAMES.sitBlink); actor.className = 'gp-anim-sit'; return; }
     if (pose === 'wave') { state.mode = 'wave'; state.happyUntil = now + 4000; setFrame(FRAMES.wave); actor.className = 'gp-anim-wave'; return; }
@@ -2826,20 +4906,62 @@
     state.mode = 'sit'; setFrame(FRAMES.sitIdle); actor.className = 'gp-anim-sit';
   };
   window.__geminiPetSetQuota = (payload) => {
+    const prev = state.prevQuotaMin;
     state.quota = payload;
     state.refreshing = false;
+    const min = getTightestPct(payload);
+    if (min != null) {
+      if (state.prefs.alerts && prev != null) {
+        if (prev < 60 && min >= 95) {
+          state.alertedLow20 = false;
+          state.alertedLow10 = false;
+          showToast(L().toastReset, 5000);
+          playChime();
+          burstSparkles(8);
+        } else if (min < 10 && !state.alertedLow10) {
+          state.alertedLow10 = true;
+          state.alertedLow20 = true;
+          showToast(L().toastLow10, 5200);
+        } else if (min < 20 && !state.alertedLow20) {
+          state.alertedLow20 = true;
+          showToast(L().toastLow20, 4800);
+        }
+      }
+      if (min >= 25) { state.alertedLow20 = false; state.alertedLow10 = false; }
+      state.prevQuotaMin = min;
+    }
     renderQuota();
     if (state.bubbleOpen) positionBubble();
   };
   window.__geminiPetCleanup = () => {
     cancelAnimationFrame(rafId);
+    window.clearTimeout(state.toastTimer);
     actor.removeEventListener('pointerdown', onPointerDown);
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
     actor.removeEventListener('dblclick', onDoubleClick);
     actor.removeEventListener('mouseenter', onMouseEnter);
+    actor.removeEventListener('mouseleave', onMouseLeave);
     actor.removeEventListener('mousemove', onActorMouseMove);
+    actor.removeEventListener('contextmenu', onContextMenu);
+    propEl.removeEventListener('click', onPropClick);
+    toastEl.removeEventListener('click', hideToast);
+    menuEl.removeEventListener('click', onMenuClick);
+    recallBtn.removeEventListener('click', onRecall);
+    feedBtn.removeEventListener('click', onFeedBtn);
+    bondChipEl.removeEventListener('click', onToggleBondDrawer);
+    unbindSound();
+    unbindAlerts();
+    unbindPomo();
+    outfitSeg.removeEventListener('click', onSelectOutfit);
+    unbindAura();
+    unbindDim();
+    unbindSfx();
+    sizeSeg.removeEventListener('click', onSelectSize);
     document.removeEventListener('input', onComposerInput, true);
+    document.removeEventListener('beforeinput', onComposerInput, true);
+    document.removeEventListener('compositionupdate', onComposerInput, true);
+    document.removeEventListener('pointerdown', onDocPointerDown, true);
     document.removeEventListener('click', onDocClick, true);
     window.removeEventListener('keydown', onKeyDown, true);
     settingsBtn.removeEventListener('click', onToggleSettings);
@@ -2856,9 +4978,12 @@
     delete window.__geminiPetSetPose;
     delete window.__geminiPetSetSeason;
     delete window.__geminiPetSetLang;
+    delete window.__geminiPetSetOutfit;
+    delete window.__geminiPetLoadPack;
     delete window.__geminiPetHash;
   };
 
   renderQuota();
+  ensurePackLoaded(getActiveOutfit());
   rafId = requestAnimationFrame(tick);
 })();
