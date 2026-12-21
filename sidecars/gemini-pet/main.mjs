@@ -658,6 +658,26 @@ async function fetchWeatherByCity(rawCity) {
   return info;
 }
 
+function parseReleaseNotes(rawBody) {
+  if (typeof rawBody !== 'string' || !rawBody) return [];
+  const out = [];
+  for (const line of rawBody.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!/^[-*]\s+/.test(trimmed)) continue;
+    const clean = trimmed
+      .replace(/^[-*]\s+/, '')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 110);
+    if (clean) out.push(clean);
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
 function fetchLatestRelease() {
   return new Promise((resolve) => {
     const req = https.get(
@@ -680,7 +700,8 @@ function fetchLatestRelease() {
             const url = typeof json.html_url === 'string' && json.html_url.startsWith('https://github.com/richuff/gemini-pet/')
               ? json.html_url
               : 'https://github.com/richuff/gemini-pet/releases';
-            resolve({ current, latest, hasUpdate: compareSemver(latest, current) > 0, url });
+            const notes = parseReleaseNotes(json.body);
+            resolve({ current, latest, hasUpdate: compareSemver(latest, current) > 0, url, notes });
           } catch {
             resolve(null);
           }

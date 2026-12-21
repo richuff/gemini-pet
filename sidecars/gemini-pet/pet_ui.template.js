@@ -419,6 +419,32 @@
       quietLabel: 'Quiet',
       quietToastOn: 'Quiet mode on — shhh~ 🔇',
       quietToastOff: 'Quiet mode off! Back to normal ✦',
+      menuToy: 'Play with prop',
+      toyCampfire: 'Warm & cozy by the fire~ 🔥',
+      toyKite: 'Whee~ look how high it flies! 🪁',
+      toyPinwheel: 'Cool summer breeze~ 🌀',
+      toyLeafpile: 'Crunch crunch! Fall leaves~ 🍂',
+      personaLabel: 'Persona',
+      personaDefault: 'Default',
+      personaTsundere: 'Tsun',
+      personaSweet: 'Sweet',
+      personaSnarky: 'Snarky',
+      quotesImport: 'Import',
+      quotesExport: 'Export',
+      quotesImported: 'Custom quotes loaded! ✦',
+      quotesInvalid: 'Invalid quotes.json format',
+      ambientLabel: 'Ambience',
+      ambOff: 'Off',
+      ambAuto: 'Auto',
+      ambRain: 'Rain',
+      ambHearth: 'Hearth',
+      ambPurr: 'Purr',
+      careLabel: 'Care',
+      careToast: 'Sip some water & rest your eyes for 20s~',
+      careDoneBtn: 'Done!',
+      careDoneToast: 'Good job staying hydrated! +1 XP ♥',
+      updNotesToggle: '▸ Notes',
+      updNotesHide: '▾ Hide',
     },
     zh: {
       actorTitle: '单击查看周额度/五小时额度 · 拖拽提起 · 双击切换漫步/固定',
@@ -589,6 +615,32 @@
       quietLabel: '会议静音',
       quietToastOn: '已开启安静模式，乖乖陪你~ 🔇',
       quietToastOff: '已恢复活泼状态！✦',
+      menuToy: '玩季节道具',
+      toyCampfire: '烤火暖呼呼的~ 🔥',
+      toyKite: '哇，风筝飞好高呀~ 🪁',
+      toyPinwheel: '呼呼转起来好凉快~ 🌀',
+      toyLeafpile: '哗啦啦！跳进落叶堆啦~ 🍂',
+      personaLabel: '性格台词',
+      personaDefault: '默认',
+      personaTsundere: '傲娇',
+      personaSweet: '甜系',
+      personaSnarky: '毒舌',
+      quotesImport: '导入',
+      quotesExport: '导出',
+      quotesImported: '已加载自定义台词包！✦',
+      quotesInvalid: 'quotes.json 格式不正确',
+      ambientLabel: '环境音',
+      ambOff: '关',
+      ambAuto: '自动',
+      ambRain: '雨声',
+      ambHearth: '炉火',
+      ambPurr: '呼噜',
+      careLabel: '轻关怀',
+      careToast: '喝口水、远眺 20 秒放松眼睛吧~',
+      careDoneBtn: '喝了！',
+      careDoneToast: '乖乖补充水分啦！羁绊 +1 ♥',
+      updNotesToggle: '▸ 更新亮点',
+      updNotesHide: '▾ 收起',
     },
   };
   const detectSeason = () => {
@@ -632,12 +684,16 @@
           weatherCity: typeof p.weatherCity === 'string' ? p.weatherCity.slice(0, 48) : '',
           quiet: Boolean(p.quiet),
           stillMode: Boolean(p.stillMode),
+          persona: ['default', 'tsundere', 'sweet', 'snarky', 'custom'].includes(p.persona) ? p.persona : 'default',
+          ambient: ['off', 'auto', 'rain', 'hearth', 'purr'].includes(p.ambient) ? p.ambient : 'off',
+          careMin: [0, 45, 60].includes(p.careMin) ? p.careMin : 0,
+          toyPct: typeof p.toyPct === 'number' && Number.isFinite(p.toyPct) ? Math.max(0.03, Math.min(0.88, p.toyPct)) : null,
         };
       }
     } catch (_) {}
     let hasBondHistory = false;
     try { hasBondHistory = Boolean(localStorage.getItem(BOND_STORAGE_KEY)); } catch (_) {}
-    return { pct: 0.86, wander: true, season: 'auto', lang: savedLang || 'en', sound: false, alerts: true, pomo: 0, outfit: 'auto', aura: true, hideUntil: 0, scale: 1, dimIdle: false, sfx: false, resetBell: false, birthday: '', onboarded: hasBondHistory, checkUpdates: true, collapsedPools: [], weatherEnabled: false, weatherCity: '', quiet: false, stillMode: false };
+    return { pct: 0.86, wander: true, season: 'auto', lang: savedLang || 'en', sound: false, alerts: true, pomo: 0, outfit: 'auto', aura: true, hideUntil: 0, scale: 1, dimIdle: false, sfx: false, resetBell: false, birthday: '', onboarded: hasBondHistory, checkUpdates: true, collapsedPools: [], weatherEnabled: false, weatherCity: '', quiet: false, stillMode: false, persona: 'default', ambient: 'off', careMin: 0, toyPct: null };
   };
   const loadBond = () => {
     const today = localDateStr();
@@ -738,6 +794,10 @@
     typing2: pickFrame('typing_2', 'typing_1', 'think', 'sit_idle', 'idle'),
     send1: pickFrame('send_1', 'wave', 'sit_happy', 'sit_idle', 'idle'),
     send2: pickFrame('send_2', 'sit_happy', 'wave', 'sit_idle', 'idle'),
+    toyCampfire: pickFrame('toy_campfire', 'sit_happy', 'sit_idle', 'idle'),
+    toyKite: pickFrame('toy_kite', 'wave', 'sit_happy', 'sit_idle', 'idle'),
+    toyPinwheel: pickFrame('toy_pinwheel', 'sit_happy', 'sit_idle', 'idle'),
+    toyLeafpile: pickFrame('toy_leafpile', 'sit_happy', 'wave', 'sit_idle', 'idle'),
   };
   const HAS_DEDICATED_SIT = Boolean(F.sit_idle);
 
@@ -1373,8 +1433,8 @@
     /* 低额度小角标 */
     #gemini-pet-badge {
       position: absolute;
-      right: -8px;
-      top: -4px;
+      right: 12px;
+      top: 4px;
       z-index: 4;
       height: 16px;
       padding: 0 5px;
@@ -2015,6 +2075,206 @@
     .gp-weather-pill.is-err { background: rgba(244, 63, 94, 0.14); color: #e11d48; }
     #${LAYER_ID}[data-dark="true"] .gp-weather-pill { color: #7dd3fc; }
     #${LAYER_ID}[data-dark="true"] .gp-weather-pill.is-err { color: #fda4af; }
+
+    /* 四季可互动主道具（冬·篝火 / 春·风筝 / 夏·风车 / 秋·落叶堆） */
+    #gemini-pet-toy {
+      position: fixed;
+      width: 54px;
+      height: 52px;
+      z-index: 4;
+      pointer-events: auto;
+      cursor: grab;
+      touch-action: none;
+      opacity: 0;
+      transition: opacity 0.25s ease, transform 0.22s ease;
+      transform-origin: center bottom;
+      user-select: none;
+    }
+    #gemini-pet-toy:hover { transform: scale(1.07); }
+    #gemini-pet-toy.is-dragging { cursor: grabbing; transform: scale(1.08); }
+    #gemini-pet-toy svg { width: 100%; height: 100%; overflow: visible; display: block; }
+    #gemini-pet-toy .gp-flame-outer { transform-origin: 28px 39px; animation: gp-flame-dance 0.82s ease-in-out infinite alternate; }
+    #gemini-pet-toy .gp-flame-mid { transform-origin: 28px 39px; animation: gp-flame-mid-dance 0.62s ease-in-out 0.14s infinite alternate; }
+    #gemini-pet-toy .gp-flame-core { transform-origin: 28px 40px; animation: gp-flame-core-dance 0.48s ease-in-out 0.06s infinite alternate; }
+    #gemini-pet-toy .gp-flame-wisp-a { transform-origin: 20px 26px; animation: gp-flame-wisp 1.15s ease-in-out infinite alternate; }
+    #gemini-pet-toy .gp-flame-wisp-b { transform-origin: 36px 24px; animation: gp-flame-wisp 0.95s ease-in-out 0.35s infinite alternate; }
+    #gemini-pet-toy.is-active .gp-flame-outer { animation: gp-flame-boost 0.32s ease-in-out infinite alternate; }
+    #gemini-pet-toy.is-active .gp-flame-mid { animation: gp-flame-mid-dance 0.26s ease-in-out infinite alternate; }
+    #gemini-pet-toy.is-active .gp-flame-core { animation-duration: 0.22s; }
+    @keyframes gp-flame-dance {
+      0% { transform: scale(0.96, 1.03) rotate(-2.4deg) skewX(-1.5deg); }
+      50% { transform: scale(1.03, 0.97) rotate(1.2deg) skewX(1.2deg); }
+      100% { transform: scale(0.99, 1.05) rotate(2.6deg) skewX(-0.8deg); }
+    }
+    @keyframes gp-flame-mid-dance {
+      0% { transform: scale(1.03, 0.96) rotate(2.5deg); }
+      100% { transform: scale(0.95, 1.06) rotate(-2.8deg); }
+    }
+    @keyframes gp-flame-core-dance {
+      0% { transform: scale(0.94, 1.04); opacity: 0.92; }
+      100% { transform: scale(1.06, 0.96); opacity: 1; }
+    }
+    @keyframes gp-flame-wisp {
+      0% { transform: translate(0, 0) scale(0.85); opacity: 0.65; }
+      100% { transform: translate(1.2px, -3.5px) scale(1.1); opacity: 1; }
+    }
+    @keyframes gp-flame-boost {
+      0% { transform: scale(1.08, 1.16) rotate(-3.5deg); }
+      100% { transform: scale(1.16, 1.24) rotate(3.5deg); }
+    }
+    #gemini-pet-toy .gp-kite-body { transform-origin: 18px 47px; animation: gp-kite-sway 3.2s ease-in-out infinite alternate; }
+    #gemini-pet-toy .gp-kite-tail { transform-origin: 31px 29px; animation: gp-kite-tail-wave 1.85s ease-in-out infinite alternate; }
+    #gemini-pet-toy.is-active .gp-kite-body { animation: gp-kite-fly 1.65s cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes gp-kite-sway {
+      0% { transform: translate(-1.5px, 1px) rotate(-4.5deg); }
+      50% { transform: translate(1.5px, -2.5px) rotate(1.5deg); }
+      100% { transform: translate(3.5px, -4.5px) rotate(5.5deg); }
+    }
+    @keyframes gp-kite-tail-wave {
+      0% { transform: rotate(-6deg) skewX(-3deg); }
+      100% { transform: rotate(7deg) skewX(4deg); }
+    }
+    @keyframes gp-kite-fly {
+      0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+      38% { transform: translate(7px, -19px) rotate(9deg) scale(1.08); }
+      68% { transform: translate(3px, -11px) rotate(-3deg) scale(1.03); }
+      100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+    }
+    #gemini-pet-toy .gp-pw-head { transform-origin: 28px 44px; }
+    #gemini-pet-toy.is-active .gp-pw-head { animation: gp-pw-breeze 0.55s ease-in-out 4; }
+    #gemini-pet-toy .gp-pw-blades { transform-origin: 28px 21px; animation: gp-pw-spin 4.4s linear infinite; }
+    #gemini-pet-toy.is-active .gp-pw-blades { animation-duration: 0.42s; }
+    @keyframes gp-pw-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes gp-pw-breeze {
+      0%, 100% { transform: rotate(0deg); }
+      35% { transform: rotate(4.2deg); }
+      70% { transform: rotate(-2.4deg); }
+    }
+    #gemini-pet-toy .gp-leaf-mound { transform-origin: 28px 46px; }
+    #gemini-pet-toy.is-active .gp-leaf-mound { animation: gp-leaf-pop 0.68s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    #gemini-pet-toy .gp-leaf-perk { transform-origin: 28px 34px; }
+    #gemini-pet-toy.is-active .gp-leaf-perk { animation: gp-leaf-flutter 0.72s ease-out; }
+    @keyframes gp-leaf-pop {
+      0% { transform: scale(1, 1) translateY(0); }
+      28% { transform: scale(1.18, 0.78) translateY(2px); }
+      62% { transform: scale(0.93, 1.12) translateY(-3px); }
+      82% { transform: scale(1.04, 0.96) translateY(0); }
+      100% { transform: scale(1, 1) translateY(0); }
+    }
+    @keyframes gp-leaf-flutter {
+      0% { transform: translateY(0) rotate(0deg); }
+      45% { transform: translateY(-6px) rotate(-11deg); }
+      100% { transform: translateY(0) rotate(0deg); }
+    }
+    .gp-toy-warmglow {
+      position: fixed;
+      width: 138px;
+      height: 62px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 3;
+      background: radial-gradient(ellipse at 50% 56%, rgba(251, 146, 60, 0.25) 0%, rgba(253, 186, 116, 0.12) 44%, rgba(254, 240, 138, 0.04) 64%, transparent 78%);
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      animation: gp-glow-breathe 2.6s ease-in-out infinite alternate;
+    }
+    #${LAYER_ID}[data-dark="true"] .gp-toy-warmglow {
+      background: radial-gradient(ellipse at 50% 56%, rgba(251, 146, 60, 0.40) 0%, rgba(245, 158, 11, 0.19) 46%, rgba(251, 191, 36, 0.06) 66%, transparent 78%);
+    }
+    .gp-toy-warmglow.is-show { opacity: 1; }
+    @keyframes gp-glow-breathe {
+      0% { transform: scale(0.96, 0.95); }
+      100% { transform: scale(1.05, 1.04); }
+    }
+
+    /* 昼夜小天象叠加 */
+    #gemini-pet-sky {
+      position: fixed;
+      width: 110px;
+      height: 44px;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+      overflow: visible;
+    }
+    #gemini-pet-sky svg { width: 100%; height: 100%; overflow: visible; }
+    @keyframes gp-star-twinkle { 0%, 100% { opacity: 0.32; } 50% { opacity: 1; } }
+    #gemini-pet-sky .gp-tw { animation: gp-star-twinkle 2.4s ease-in-out infinite; }
+    #gemini-pet-sky .gp-tw2 { animation: gp-star-twinkle 3.2s ease-in-out 0.9s infinite; }
+    @keyframes gp-cloud-drift { 0%, 100% { transform: translateX(-3px); } 50% { transform: translateX(4px); } }
+    #gemini-pet-sky .gp-cloud { animation: gp-cloud-drift 7.5s ease-in-out infinite; }
+    .gp-shooting-star {
+      position: fixed;
+      width: 44px;
+      height: 1.5px;
+      background: linear-gradient(90deg, rgba(254, 240, 138, 0), rgba(254, 249, 195, 0.95));
+      border-radius: 2px;
+      pointer-events: none;
+      z-index: 2;
+      transform: rotate(22deg);
+      animation: gp-shoot 0.85s ease-out forwards;
+    }
+    @keyframes gp-shoot {
+      0% { opacity: 0; transform: translate(0, 0) rotate(22deg) scaleX(0.4); }
+      20% { opacity: 1; }
+      100% { opacity: 0; transform: translate(78px, 32px) rotate(22deg) scaleX(1.1); }
+    }
+
+    /* 喝水/远眺提醒按钮 & 更新亮点展开 & 台词包小按钮 */
+    .gp-care-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      margin-left: 6px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.16);
+      color: #0284c7;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #${LAYER_ID}[data-dark="true"] .gp-care-btn { color: #7dd3fc; background: rgba(56, 189, 248, 0.22); }
+    .gp-upd-wrap { display: none; flex-direction: column; gap: 3px; }
+    .gp-upd-wrap.is-show { display: flex; }
+    .gp-upd-row { display: flex; align-items: center; gap: 4px; }
+    .gp-upd-row .gp-upd-banner { flex: 1; display: block !important; margin: 0; }
+    .gp-upd-notes-btn {
+      border: 1px solid var(--gp-border);
+      background: var(--gp-bg-soft);
+      color: var(--gp-chip-fg);
+      border-radius: 7px;
+      padding: 3px 6px;
+      font-size: 9.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .gp-upd-notes {
+      display: none;
+      margin: 0;
+      padding: 4px 8px 4px 18px;
+      border-radius: 7px;
+      background: var(--gp-bg-soft);
+      border: 1px solid rgba(139, 108, 224, 0.16);
+      font-size: 9.5px;
+      color: var(--gp-fg);
+      line-height: 1.4;
+    }
+    .gp-upd-notes.is-open { display: block; }
+    .gp-mini-link {
+      border: 1px solid var(--gp-border);
+      background: transparent;
+      color: var(--gp-chip-fg);
+      border-radius: 5px;
+      padding: 1px 4.5px;
+      font-size: 9px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .gp-mini-link:hover { background: var(--gp-btn-hover); }
     #${LAYER_ID} .gp-city-input {
       width: 56px;
       border: 1px solid var(--gp-border);
@@ -2717,6 +2977,10 @@
       #gemini-pet-badge,
       #gemini-pet-frame,
       #gemini-pet-prop,
+      #gemini-pet-toy,
+      #gemini-pet-toy *,
+      .gp-toy-warmglow,
+      #gemini-pet-sky *,
       .gp-tea-steam,
       .gp-tea-steam-b,
       .gp-treat,
@@ -2741,7 +3005,10 @@
       <div id="gemini-pet-frame-art"></div>
       <div id="gemini-pet-in-particles"></div>
     </div>
+    <div id="gemini-pet-sky" aria-hidden="true" data-ag-no-i18n="1"></div>
     <div id="gemini-pet-floor" aria-hidden="true"></div>
+    <div class="gp-toy-warmglow" id="gemini-pet-toy-glow" aria-hidden="true" data-ag-no-i18n="1"></div>
+    <div id="gemini-pet-toy" role="button" tabindex="-1" aria-label="Interactive seasonal prop" data-ag-no-i18n="1"></div>
     <div id="gemini-pet-prop" role="button" tabindex="-1" aria-label="Seasonal prop" data-ag-no-i18n="1"></div>
     <div id="gemini-pet-actor" class="gp-anim-sit" title="Click for 5h / weekly quota · Drag to lift · Double-click to roam/pin">
       <div id="gemini-pet-hint">✦ Check quota</div>
@@ -2759,6 +3026,7 @@
       <button type="button" class="gp-menu-item" data-act="feed"><span class="gp-mi-ico"><span class="gp-mini-ag"></span></span><span class="gp-mi-lbl" id="gp-m-feed">Feed Antigravity</span></button>
       <button type="button" class="gp-menu-item" data-act="star"><span class="gp-mi-ico">⭐</span><span class="gp-mi-lbl" id="gp-m-star">Toss golden star</span></button>
       <button type="button" class="gp-menu-item" data-act="yarn"><span class="gp-mi-ico">🧶</span><span class="gp-mi-lbl" id="gp-m-yarn">Toss yarn ball</span></button>
+      <button type="button" class="gp-menu-item" data-act="toy"><span class="gp-mi-ico" id="gp-m-toy-ico">🔥</span><span class="gp-mi-lbl" id="gp-m-toy">Play with prop</span></button>
       <button type="button" class="gp-menu-item" data-act="stargame"><span class="gp-mi-ico">🎮</span><span class="gp-mi-lbl" id="gp-m-stargame">Catch stars (15s)</span></button>
       <button type="button" class="gp-menu-item" data-act="fortune"><span class="gp-mi-ico">🎴</span><span class="gp-mi-lbl" id="gp-m-fortune">Daily fortune</span></button>
       <div class="gp-menu-sep"></div>
@@ -2916,6 +3184,23 @@
                 <button type="button" data-val="1" class="gp-lbl-on">On</button>
               </div>
             </div>
+            <div class="gp-set-row">
+              <span id="gp-set-care-lbl">Care</span>
+              <div class="gp-seg" id="gp-care-seg">
+                <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+                <button type="button" data-val="45">45m</button>
+                <button type="button" data-val="60">60m</button>
+              </div>
+            </div>
+            <div class="gp-set-row">
+              <span style="display:inline-flex;align-items:center;gap:4px"><span id="gp-set-persona-lbl">Persona</span><button type="button" class="gp-mini-link" id="gp-quotes-imp">Imp</button><button type="button" class="gp-mini-link" id="gp-quotes-exp">Exp</button><input type="file" id="gp-quotes-file" accept=".json,application/json" style="display:none" /></span>
+              <div class="gp-seg" id="gp-persona-seg">
+                <button type="button" data-val="default" id="gp-p-def">Default</button>
+                <button type="button" data-val="tsundere" id="gp-p-tsun">Tsun</button>
+                <button type="button" data-val="sweet" id="gp-p-sweet">Sweet</button>
+                <button type="button" data-val="snarky" id="gp-p-snark">Snarky</button>
+              </div>
+            </div>
           </div>
           <div class="gp-set-group">
             <div class="gp-set-group-title" id="gp-sg-system">Audio & Language</div>
@@ -2941,6 +3226,16 @@
               </div>
             </div>
             <div class="gp-set-row">
+              <span id="gp-set-amb-lbl">Ambience</span>
+              <div class="gp-seg" id="gp-amb-seg">
+                <button type="button" data-val="off" id="gp-amb-off">Off</button>
+                <button type="button" data-val="auto" id="gp-amb-auto">Auto</button>
+                <button type="button" data-val="rain" id="gp-amb-rain">Rain</button>
+                <button type="button" data-val="hearth" id="gp-amb-hearth">Hearth</button>
+                <button type="button" data-val="purr" id="gp-amb-purr">Purr</button>
+              </div>
+            </div>
+            <div class="gp-set-row">
               <span id="gp-set-upd-lbl">Updates</span>
               <div class="gp-seg" id="gp-upd-seg">
                 <button type="button" data-val="0" class="gp-lbl-off">Off</button>
@@ -2948,7 +3243,13 @@
               </div>
             </div>
           </div>
-          <a class="gp-upd-banner" id="gp-upd-banner" target="_blank" rel="noopener noreferrer"></a>
+          <div class="gp-upd-wrap" id="gp-upd-wrap">
+            <div class="gp-upd-row">
+              <a class="gp-upd-banner" id="gp-upd-banner" target="_blank" rel="noopener noreferrer"></a>
+              <button type="button" class="gp-upd-notes-btn" id="gp-upd-notes-btn">▸ Notes</button>
+            </div>
+            <ul class="gp-upd-notes" id="gp-upd-notes"></ul>
+          </div>
           <div class="gp-set-shortcuts"><span id="gp-set-shortcuts">Dbl-click: Roam · Right-click: Menu · Drag: Lift · Alt+Shift+P: Hide</span> · <button type="button" class="gp-tour-skip" id="gp-tour-replay">Guide</button></div>
         </div>
       </div>
@@ -2964,7 +3265,33 @@
   `;
   document.body.appendChild(layer);
 
+  const skyEl = document.getElementById('gemini-pet-sky');
+  const toyEl = document.getElementById('gemini-pet-toy');
+  const toyGlowEl = document.getElementById('gemini-pet-toy-glow');
   const propEl = document.getElementById('gemini-pet-prop');
+  const mToy = document.getElementById('gp-m-toy');
+  const mToyIco = document.getElementById('gp-m-toy-ico');
+  const setCareLbl = document.getElementById('gp-set-care-lbl');
+  const careSeg = document.getElementById('gp-care-seg');
+  const setPersonaLbl = document.getElementById('gp-set-persona-lbl');
+  const personaSeg = document.getElementById('gp-persona-seg');
+  const pDefBtn = document.getElementById('gp-p-def');
+  const pTsunBtn = document.getElementById('gp-p-tsun');
+  const pSweetBtn = document.getElementById('gp-p-sweet');
+  const pSnarkBtn = document.getElementById('gp-p-snark');
+  const quotesImpBtn = document.getElementById('gp-quotes-imp');
+  const quotesExpBtn = document.getElementById('gp-quotes-exp');
+  const quotesFileEl = document.getElementById('gp-quotes-file');
+  const setAmbLbl = document.getElementById('gp-set-amb-lbl');
+  const ambSeg = document.getElementById('gp-amb-seg');
+  const ambOffBtn = document.getElementById('gp-amb-off');
+  const ambAutoBtn = document.getElementById('gp-amb-auto');
+  const ambRainBtn = document.getElementById('gp-amb-rain');
+  const ambHearthBtn = document.getElementById('gp-amb-hearth');
+  const ambPurrBtn = document.getElementById('gp-amb-purr');
+  const updWrapEl = document.getElementById('gp-upd-wrap');
+  const updNotesBtn = document.getElementById('gp-upd-notes-btn');
+  const updNotesEl = document.getElementById('gp-upd-notes');
   const toastEl = document.getElementById('gemini-pet-toast');
   const menuEl = document.getElementById('gemini-pet-menu');
   const recallBtn = document.getElementById('gemini-pet-recall');
@@ -3099,6 +3426,17 @@
     gameTargetPct: 0.5,
     weatherInfo: null,
     nextWeatherDropAt: 0,
+    toyActive: false,
+    toyPending: false,
+    toyPct: 0.08,
+    toySeason: null,
+    toyCooldownAt: 0,
+    toyWarmUntil: 0,
+    nextToyEmberAt: 0,
+    nextShootAt: 0,
+    careNextAt: 0,
+    careShowing: false,
+    updNotesOpen: false,
     cursorX: null,
     cursorY: null,
     cursorLean: 0,
@@ -3585,6 +3923,560 @@
   let lastFloorKey = '';
   let lastFrameKey = '';
   let lastPropKey = '';
+  let lastToyKey = '';
+  let lastSkyKey = '';
+
+  const QUOTES_STORAGE_KEY = '__gemini_pet_quotes_v1';
+  const PERSONA_QUOTES = {
+    tsundere: {
+      zh: {
+        high: ['「哼，额度还多着呢…才不是特意留给你的！」', '「别太得意啦，写错 Bug 本喵可不管哦~」'],
+        mid: ['「勉勉强强陪你继续敲代码好啦…」'],
+        low: ['「喂！快没额度了，快去休息一下啦笨蛋！」'],
+        toy: { winter: '「才、才没有觉得烤火很舒服呢…暖呼呼的。」', spring: '「哼，风筝飞这么高都是风的功劳！」', summer: '「切，风车吹过来还挺凉快的嘛~」', autumn: '「哇！落叶弄到本喵头发上了啦！」' },
+      },
+      en: {
+        high: ['“Hmph, plenty of quota left… not like I saved it for you!”'],
+        mid: ['“F-fine, I guess I can keep coding with you…”'],
+        low: ['“Hey! Quota’s getting low—take a break, dummy!”'],
+        toy: { winter: '“I-it’s not like this campfire feels cozy or anything!”', spring: '“Hmph, the kite only flew that high because of the wind!”', summer: '“Okay fine, that pinwheel breeze is kinda nice~”', autumn: '“Eek! Leaves got in my hair!”' },
+      },
+    },
+    sweet: {
+      zh: {
+        high: ['「今天也要和最喜欢的主人一起加油喵~ ♥」', '「能量满满！随时为你点亮星轨 ✦」'],
+        mid: ['「写代码辛苦啦，累了就摸摸本喵的头哦~」'],
+        low: ['「额度有点少啦，陪我歇一会儿好不好？♥」'],
+        toy: { winter: '「和主人一起围着小篝火真幸福呀~ 🔥」', spring: '「春风好温柔，风筝飞到云朵边啦~ 🪁」', summer: '「转转风车，烦恼都吹走咯~ 🌀」', autumn: '「软绵绵的落叶堆，要不要一起跳呀~ 🍂」' },
+      },
+      en: {
+        high: ['“Cheering for my favorite human today~ ♥”'],
+        mid: ['“You’re doing great—pat my head whenever you need a boost~”'],
+        low: ['“Quota’s getting sleepy… let’s rest together for a bit? ♥”'],
+        toy: { winter: '“Sitting by the warm fire with you feels so happy~ 🔥”', spring: '“Such a gentle breeze—our kite touched the clouds~ 🪁”', summer: '“Spin away all the stress with this cool breeze~ 🌀”', autumn: '“Soft crispy leaves—jump in with me! 🍂”' },
+      },
+    },
+    snarky: {
+      zh: {
+        high: ['「额度管够，就看你今天能造几个新 Bug 咯~」'],
+        mid: ['「半管血了，建议先别随便重构祖传代码哦。」'],
+        low: ['「额度报警啦！再不休息你的代码都要哭了。」'],
+        toy: { winter: '「烤火挺暖，就是别把生产环境也点着了~」', spring: '「风筝线握紧点，别像指针一样跑飞咯。」', summer: '「风车转挺快，比你的构建速度快多了。」', autumn: '「落叶掉这么多，像不像你的 TODO 列表？」' },
+      },
+      en: {
+        high: ['“Plenty of quota left—let’s see how many bugs you ship today~”'],
+        mid: ['“Half tank. Maybe don’t refactor legacy code right now.”'],
+        low: ['“Quota alarm! Even your linter looks tired.”'],
+        toy: { winter: '“Cozy fire—just don’t set prod ablaze too~”', spring: '“Hold that string tight, unlike a dangling pointer.”', summer: '“Still spins faster than your build pipeline.”', autumn: '“So many falling leaves… kinda like your TODO list.”' },
+      },
+    },
+  };
+  let customQuotes = null;
+  try {
+    const rawQ = localStorage.getItem(QUOTES_STORAGE_KEY);
+    if (rawQ) {
+      const parsed = JSON.parse(rawQ);
+      if (parsed && typeof parsed === 'object') customQuotes = parsed;
+    }
+  } catch (_) {}
+
+  function getPersonaLine(bucket, fallback) {
+    const p = state.prefs.persona;
+    const isZh = state.prefs.lang === 'zh';
+    if (p === 'custom' && customQuotes) {
+      const arr = customQuotes[bucket];
+      if (Array.isArray(arr) && arr.length > 0) {
+        const s = String(arr[Math.floor(Math.random() * arr.length)] || '').trim();
+        if (s) return s;
+      }
+    }
+    const preset = PERSONA_QUOTES[p];
+    if (preset) {
+      const pool = (isZh ? preset.zh : preset.en)?.[bucket];
+      if (Array.isArray(pool) && pool.length > 0) {
+        return pool[Math.floor(Math.random() * pool.length)];
+      }
+    }
+    return fallback;
+  }
+
+  function buildToySvg(season, isDark) {
+    if (season === 'winter') {
+      const stroke = isDark ? '#42201d' : '#5b312a';
+      const stoneA = isDark ? '#64748b' : '#94a3b8';
+      const stoneB = isDark ? '#94a3b8' : '#cbd5e1';
+      return `<svg viewBox="0 0 56 54" aria-hidden="true">
+        <defs>
+          <radialGradient id="gp-toy-ember" cx="50%" cy="62%" r="55%">
+            <stop offset="0%" stop-color="#fde047" stop-opacity="0.95"/>
+            <stop offset="48%" stop-color="#f97316" stop-opacity="0.72"/>
+            <stop offset="100%" stop-color="#991b1b" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="gp-toy-log-a" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#b4532a"/>
+            <stop offset="55%" stop-color="#8b3a22"/>
+            <stop offset="100%" stop-color="#582319"/>
+          </linearGradient>
+          <linearGradient id="gp-toy-log-b" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#c96a38"/>
+            <stop offset="55%" stop-color="#9a4224"/>
+            <stop offset="100%" stop-color="#60261b"/>
+          </linearGradient>
+          <linearGradient id="gp-toy-flame-o" x1="50%" y1="100%" x2="50%" y2="0%">
+            <stop offset="0%" stop-color="#ea580c"/>
+            <stop offset="46%" stop-color="#fb923c"/>
+            <stop offset="100%" stop-color="#fb7185"/>
+          </linearGradient>
+          <linearGradient id="gp-toy-flame-m" x1="50%" y1="100%" x2="50%" y2="0%">
+            <stop offset="0%" stop-color="#f59e0b"/>
+            <stop offset="58%" stop-color="#fde047"/>
+            <stop offset="100%" stop-color="#fef08a"/>
+          </linearGradient>
+          <linearGradient id="gp-toy-flame-i" x1="50%" y1="100%" x2="50%" y2="0%">
+            <stop offset="0%" stop-color="#fef3c7"/>
+            <stop offset="100%" stop-color="#ffffff"/>
+          </linearGradient>
+          <radialGradient id="gp-toy-stone-l" cx="72%" cy="32%" r="72%">
+            <stop offset="0%" stop-color="#fdba74"/>
+            <stop offset="46%" stop-color="${stoneB}"/>
+            <stop offset="100%" stop-color="${stoneA}"/>
+          </radialGradient>
+          <radialGradient id="gp-toy-stone-r" cx="28%" cy="32%" r="72%">
+            <stop offset="0%" stop-color="#fdba74"/>
+            <stop offset="46%" stop-color="${stoneB}"/>
+            <stop offset="100%" stop-color="${stoneA}"/>
+          </radialGradient>
+          <radialGradient id="gp-toy-melt" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="${isDark ? '#93c5fd' : '#bfdbfe'}" stop-opacity="${isDark ? '0.26' : '0.62'}"/>
+            <stop offset="68%" stop-color="${isDark ? '#60a5fa' : '#dbeafe'}" stop-opacity="${isDark ? '0.12' : '0.32'}"/>
+            <stop offset="100%" stop-color="#dbeafe" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <!-- 微微融化的雪坑边缘（柔边渐变无硬底边） -->
+        <ellipse cx="28" cy="46.2" rx="22" ry="4.4" fill="url(#gp-toy-melt)"/>
+        <ellipse cx="28" cy="45.6" rx="16.5" ry="2.9" fill="rgba(91, 49, 42, 0.22)"/>
+        <!-- 后排小鹅卵石 -->
+        <ellipse cx="14.5" cy="42.5" rx="4.2" ry="3" fill="url(#gp-toy-stone-l)" stroke="${stroke}" stroke-width="1.15"/>
+        <ellipse cx="41.5" cy="42.5" rx="4.2" ry="3" fill="url(#gp-toy-stone-r)" stroke="${stroke}" stroke-width="1.15"/>
+        <!-- 木缝暗红余烬底光 -->
+        <ellipse cx="28" cy="42.5" rx="11.5" ry="4.5" fill="url(#gp-toy-ember)"/>
+        <!-- 左上至右下交叉原木（带木纹与年轮切面） -->
+        <g transform="rotate(-11 28 41)">
+          <rect x="11" y="38.2" width="33" height="6.2" rx="3.1" fill="url(#gp-toy-log-a)" stroke="${stroke}" stroke-width="1.25"/>
+          <path d="M16 40.3 Q24 39.6 32 40.6" fill="none" stroke="rgba(254, 215, 170, 0.38)" stroke-width="0.9" stroke-linecap="round"/>
+          <ellipse cx="42.6" cy="41.3" rx="2.1" ry="2.9" fill="#f3cfa0" stroke="${stroke}" stroke-width="1.1"/>
+          <ellipse cx="42.6" cy="41.3" rx="0.9" ry="1.3" fill="none" stroke="#9a4224" stroke-width="0.7"/>
+        </g>
+        <!-- 右上至左下交叉原木 -->
+        <g transform="rotate(11 28 41.5)">
+          <rect x="12" y="38.5" width="33" height="6.2" rx="3.1" fill="url(#gp-toy-log-b)" stroke="${stroke}" stroke-width="1.25"/>
+          <path d="M21 40.5 Q29 39.8 38 40.8" fill="none" stroke="rgba(255, 237, 213, 0.42)" stroke-width="0.9" stroke-linecap="round"/>
+          <ellipse cx="13.4" cy="41.6" rx="2.1" ry="2.9" fill="#f5d5a8" stroke="${stroke}" stroke-width="1.1"/>
+          <ellipse cx="13.4" cy="41.6" rx="0.9" ry="1.3" fill="none" stroke="#9a4224" stroke-width="0.7"/>
+        </g>
+        <!-- 多层手绘错位摇曳火舌 -->
+        <g class="gp-flame-outer">
+          <path d="M28 10 C34.5 17.5, 40 24.5, 38.2 34.5 C36.8 40.5, 19.2 40.5, 17.8 34.5 C16 25.5, 20.5 21.5, 22.8 17.5 C23.2 21, 25.2 21.2, 26.2 18.2 C27 15.6, 26.8 12.6, 28 10 Z" fill="url(#gp-toy-flame-o)" stroke="${stroke}" stroke-width="1.25" stroke-linejoin="round"/>
+        </g>
+        <g class="gp-flame-mid">
+          <path d="M28.2 17.5 C33 23.2, 35.6 28.5, 34 35.8 C32.6 39.8, 23.4 39.8, 22 35.8 C20.4 29.2, 23.4 24.6, 25.6 21.8 C26.2 23.8, 27.4 23.2, 28.2 17.5 Z" fill="url(#gp-toy-flame-m)"/>
+        </g>
+        <g class="gp-flame-core">
+          <path d="M28 26.2 C30.6 29.8, 31.6 33.4, 30.2 37.2 C29.2 39, 26.8 39, 25.8 37.2 C24.4 33.6, 25.6 29.8, 28 26.2 Z" fill="url(#gp-toy-flame-i)"/>
+        </g>
+        <!-- 飞溅迷你火苗 -->
+        <g class="gp-flame-wisp-a">
+          <path d="M18.2 22.5 C19.5 24.2, 19.8 25.8, 18.2 26.6 C16.6 25.8, 16.9 24.2, 18.2 22.5 Z" fill="#fb923c"/>
+        </g>
+        <g class="gp-flame-wisp-b">
+          <path d="M37.8 19.8 C39.1 21.4, 39.4 23, 37.8 23.8 C36.2 23, 36.5 21.4, 37.8 19.8 Z" fill="#fde047"/>
+        </g>
+        <!-- 前排圆润受光小鹅卵石 -->
+        <ellipse cx="19.5" cy="46.2" rx="4.6" ry="3.2" fill="url(#gp-toy-stone-l)" stroke="${stroke}" stroke-width="1.2"/>
+        <ellipse cx="28.2" cy="47.2" rx="4.9" ry="3.1" fill="url(#gp-toy-stone-l)" stroke="${stroke}" stroke-width="1.2"/>
+        <ellipse cx="36.8" cy="46.1" rx="4.5" ry="3.1" fill="url(#gp-toy-stone-r)" stroke="${stroke}" stroke-width="1.2"/>
+        <circle cx="20.6" cy="45.1" r="0.9" fill="rgba(255, 247, 237, 0.72)"/>
+        <circle cx="28.2" cy="46.1" r="1" fill="rgba(255, 247, 237, 0.78)"/>
+        <circle cx="35.7" cy="45.1" r="0.9" fill="rgba(255, 247, 237, 0.72)"/>
+      </svg>`;
+    }
+    if (season === 'spring') {
+      const stroke = isDark ? '#542646' : '#6e3558';
+      const strCol = isDark ? 'rgba(249, 168, 212, 0.72)' : 'rgba(157, 78, 122, 0.68)';
+      return `<svg viewBox="0 0 56 54" aria-hidden="true">
+        <defs>
+          <linearGradient id="gp-toy-kite-tr" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fda4af"/>
+            <stop offset="100%" stop-color="#f472b6"/>
+          </linearGradient>
+          <linearGradient id="gp-toy-kite-tl" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fff1f5"/>
+            <stop offset="100%" stop-color="#fbcfe8"/>
+          </linearGradient>
+          <linearGradient id="gp-toy-kite-bl" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#f3e8ff"/>
+            <stop offset="100%" stop-color="#c4b5fd"/>
+          </linearGradient>
+          <linearGradient id="gp-toy-kite-br" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fbcfe8"/>
+            <stop offset="100%" stop-color="#e879f9"/>
+          </linearGradient>
+          <linearGradient id="gp-toy-peg" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#e9c496"/>
+            <stop offset="100%" stop-color="#b57c4c"/>
+          </linearGradient>
+        </defs>
+        <!-- 草坪小木桩与一朵小樱花 -->
+        <ellipse cx="16.5" cy="49.5" rx="7.5" ry="2.2" fill="rgba(16, 185, 129, 0.24)"/>
+        <rect x="14.5" y="42.5" width="3.8" height="7.2" rx="1.6" fill="url(#gp-toy-peg)" stroke="${stroke}" stroke-width="1.1"/>
+        <g transform="translate(21.2 47.2)">
+          <circle cx="0" cy="-2.2" r="1.8" fill="#fbcfe8" stroke="${stroke}" stroke-width="0.65"/>
+          <circle cx="2.1" cy="-0.6" r="1.8" fill="#f9a8d4" stroke="${stroke}" stroke-width="0.65"/>
+          <circle cx="1.3" cy="1.8" r="1.8" fill="#fbcfe8" stroke="${stroke}" stroke-width="0.65"/>
+          <circle cx="-1.3" cy="1.8" r="1.8" fill="#f9a8d4" stroke="${stroke}" stroke-width="0.65"/>
+          <circle cx="-2.1" cy="-0.6" r="1.8" fill="#fbcfe8" stroke="${stroke}" stroke-width="0.65"/>
+          <circle cx="0" cy="0" r="1.15" fill="#fde047"/>
+        </g>
+        <!-- 风筝本体 + 弧线 + 飘带 -->
+        <g class="gp-kite-body">
+          <!-- 优雅弧形细风筝线 -->
+          <path d="M16.6 44.6 Q15.5 34, 29.8 18.8" fill="none" stroke="${strCol}" stroke-width="1.1" stroke-linecap="round"/>
+          <!-- 双层丝带长尾 -->
+          <g class="gp-kite-tail">
+            <path d="M31 28.5 C36 31.5, 31.5 36.2, 37.5 39.2 C41 40.8, 39.5 44.5, 43.2 45.8" fill="none" stroke="#f9a8d4" stroke-width="2.1" stroke-linecap="round"/>
+            <path d="M31 28.5 C36 31.5, 31.5 36.2, 37.5 39.2 C41 40.8, 39.5 44.5, 43.2 45.8" fill="none" stroke="${stroke}" stroke-width="0.7" stroke-linecap="round" opacity="0.55"/>
+            <path d="M31.4 28.2 C38.5 30, 36.5 35.2, 42.5 36.8" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round" opacity="0.62"/>
+            <path d="M31.4 28.2 C38.5 30, 36.5 35.2, 42.5 36.8" fill="none" stroke="#d8b4fe" stroke-width="1.35" stroke-linecap="round"/>
+            <!-- 尾巴小蝴蝶结 -->
+            <path d="M33.2 33.4 L31 32 L31.2 34.8 Z M33.2 33.4 L35.5 32.1 L35.2 34.9 Z" fill="#fef08a" stroke="${stroke}" stroke-width="0.7" stroke-linejoin="round"/>
+            <path d="M38.2 39.4 L36 38.2 L36.3 40.8 Z M38.2 39.4 L40.5 38.1 L40.2 40.8 Z" fill="#f472b6" stroke="${stroke}" stroke-width="0.7" stroke-linejoin="round"/>
+            <path d="M41.8 44.6 L40 43.6 L40.3 45.8 Z M41.8 44.6 L43.8 43.7 L43.4 45.9 Z" fill="#ddd6fe" stroke="${stroke}" stroke-width="0.7" stroke-linejoin="round"/>
+          </g>
+          <!-- 两侧迷你流苏 -->
+          <path d="M16.2 15.8 Q12.8 18.8, 13.8 22.5" fill="none" stroke="#f9a8d4" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M43.8 15.8 Q46.8 18.6, 46 22.2" fill="none" stroke="#c4b5fd" stroke-width="1.6" stroke-linecap="round"/>
+          <!-- 四分区立体菱形纸鸢 -->
+          <polygon points="30,4.5 44,15.8 30,15.8" fill="url(#gp-toy-kite-tr)"/>
+          <polygon points="30,4.5 16,15.8 30,15.8" fill="url(#gp-toy-kite-tl)"/>
+          <polygon points="30,15.8 16,15.8 30,29.5" fill="url(#gp-toy-kite-bl)"/>
+          <polygon points="30,15.8 44,15.8 30,29.5" fill="url(#gp-toy-kite-br)"/>
+          <!-- 纸鸢柔和反光弧与外描边 -->
+          <path d="M22 13.6 Q26 10.2, 29.5 8.5" fill="none" stroke="rgba(255, 255, 255, 0.82)" stroke-width="1.4" stroke-linecap="round"/>
+          <polygon points="30,4.5 44,15.8 30,29.5 16,15.8" fill="none" stroke="${stroke}" stroke-width="1.35" stroke-linejoin="round"/>
+          <!-- 金色竹骨十字与中心星饰 -->
+          <line x1="30" y1="5.2" x2="30" y2="28.8" stroke="#eab308" stroke-width="1.25"/>
+          <path d="M16.8 15.8 Q30 13.6, 43.2 15.8" fill="none" stroke="#eab308" stroke-width="1.2"/>
+          <path d="M30 12.6 L31 14.8 L33.2 15.8 L31 16.8 L30 19 L29 16.8 L26.8 15.8 L29 14.8 Z" fill="#fef08a" stroke="${stroke}" stroke-width="0.8" stroke-linejoin="round"/>
+          <!-- 顶角迷你蝴蝶结 -->
+          <path d="M30 4.5 L27.3 2.5 L27.8 5.4 Z M30 4.5 L32.7 2.5 L32.2 5.4 Z" fill="#f472b6" stroke="${stroke}" stroke-width="0.75" stroke-linejoin="round"/>
+          <circle cx="30" cy="4.5" r="1.15" fill="#fef08a" stroke="${stroke}" stroke-width="0.65"/>
+        </g>
+      </svg>`;
+    }
+    if (season === 'summer') {
+      const stroke = isDark ? '#3a2d4c' : '#4f3a59';
+      const mintA = isDark ? '#4ade80' : '#34d399';
+      const mintB = isDark ? '#15803d' : '#059669';
+      const skyA = isDark ? '#60a5fa' : '#38bdf8';
+      const skyB = isDark ? '#1d4ed8' : '#0284c7';
+      const lemA = isDark ? '#facc15' : '#fde047';
+      const lemB = isDark ? '#ca8a04' : '#eab308';
+      const lilA = isDark ? '#c084fc' : '#d8b4fe';
+      const lilB = isDark ? '#7e22ce' : '#9333ea';
+      return `<svg viewBox="0 0 56 54" aria-hidden="true">
+        <defs>
+          <linearGradient id="gp-toy-bam" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#fde68a"/>
+            <stop offset="55%" stop-color="#e9b86c"/>
+            <stop offset="100%" stop-color="#b9833a"/>
+          </linearGradient>
+          <linearGradient id="gp-toy-pw-1" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#a7f3d0"/>
+            <stop offset="100%" stop-color="${mintA}"/>
+          </linearGradient>
+          <linearGradient id="gp-toy-pw-2" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#bae6fd"/>
+            <stop offset="100%" stop-color="${skyA}"/>
+          </linearGradient>
+          <linearGradient id="gp-toy-pw-3" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fef9c3"/>
+            <stop offset="100%" stop-color="${lemA}"/>
+          </linearGradient>
+          <linearGradient id="gp-toy-pw-4" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#f3e8ff"/>
+            <stop offset="100%" stop-color="${lilA}"/>
+          </linearGradient>
+        </defs>
+        <!-- 草坪小土坡与三叶草簇 -->
+        <ellipse cx="28" cy="47.5" rx="13" ry="3.2" fill="rgba(16, 185, 129, 0.25)"/>
+        <path d="M18.5 47.2 Q28 41.5, 37.5 47.2 Z" fill="${isDark ? '#166534' : '#4ade80'}" stroke="${stroke}" stroke-width="1.15" stroke-linejoin="round"/>
+        <g class="gp-pw-head">
+          <!-- 暖蜜细竹棍（带竹节） -->
+          <rect x="26.3" y="21" width="3.4" height="24.8" rx="1.7" fill="url(#gp-toy-bam)" stroke="${stroke}" stroke-width="1.15"/>
+          <line x1="26.5" y1="31.5" x2="29.5" y2="31.5" stroke="${stroke}" stroke-width="0.95"/>
+          <line x1="26.5" y1="39" x2="29.5" y2="39" stroke="${stroke}" stroke-width="0.95"/>
+          <!-- 4 片折纸立体折叠风车叶（硬朗折痕 + 折角阴影面） -->
+          <g class="gp-pw-blades">
+            <!-- 上右：薄荷绿（后立纸面 + 前折角折面） -->
+            <g>
+              <polygon points="28,21 28,6.5 39.2,13.6 33.8,21" fill="url(#gp-toy-pw-1)" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"/>
+              <polygon points="28,21 39.2,13.6 33.8,21" fill="${mintB}" opacity="0.62" stroke="${stroke}" stroke-width="0.95" stroke-linejoin="round"/>
+              <line x1="28" y1="21" x2="39.2" y2="13.6" stroke="${stroke}" stroke-width="0.9" opacity="0.72"/>
+              <line x1="29.6" y1="9.2" x2="36.2" y2="13.3" stroke="rgba(255,255,255,0.72)" stroke-width="1" stroke-linecap="round"/>
+            </g>
+            <!-- 下右：天青蓝 -->
+            <g transform="rotate(90 28 21)">
+              <polygon points="28,21 28,6.5 39.2,13.6 33.8,21" fill="url(#gp-toy-pw-2)" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"/>
+              <polygon points="28,21 39.2,13.6 33.8,21" fill="${skyB}" opacity="0.58" stroke="${stroke}" stroke-width="0.95" stroke-linejoin="round"/>
+              <line x1="28" y1="21" x2="39.2" y2="13.6" stroke="${stroke}" stroke-width="0.9" opacity="0.72"/>
+              <line x1="29.6" y1="9.2" x2="36.2" y2="13.3" stroke="rgba(255,255,255,0.72)" stroke-width="1" stroke-linecap="round"/>
+            </g>
+            <!-- 下左：柠檬黄 -->
+            <g transform="rotate(180 28 21)">
+              <polygon points="28,21 28,6.5 39.2,13.6 33.8,21" fill="url(#gp-toy-pw-3)" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"/>
+              <polygon points="28,21 39.2,13.6 33.8,21" fill="${lemB}" opacity="0.55" stroke="${stroke}" stroke-width="0.95" stroke-linejoin="round"/>
+              <line x1="28" y1="21" x2="39.2" y2="13.6" stroke="${stroke}" stroke-width="0.9" opacity="0.72"/>
+              <line x1="29.6" y1="9.2" x2="36.2" y2="13.3" stroke="rgba(255,255,255,0.78)" stroke-width="1" stroke-linecap="round"/>
+            </g>
+            <!-- 上左：丁香紫 -->
+            <g transform="rotate(270 28 21)">
+              <polygon points="28,21 28,6.5 39.2,13.6 33.8,21" fill="url(#gp-toy-pw-4)" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"/>
+              <polygon points="28,21 39.2,13.6 33.8,21" fill="${lilB}" opacity="0.55" stroke="${stroke}" stroke-width="0.95" stroke-linejoin="round"/>
+              <line x1="28" y1="21" x2="39.2" y2="13.6" stroke="${stroke}" stroke-width="0.9" opacity="0.72"/>
+              <line x1="29.6" y1="9.2" x2="36.2" y2="13.3" stroke="rgba(255,255,255,0.72)" stroke-width="1" stroke-linecap="round"/>
+            </g>
+          </g>
+          <!-- 圆润木质小轴心帽 -->
+          <circle cx="28" cy="21" r="3.4" fill="#fff1d6" stroke="${stroke}" stroke-width="1.25"/>
+          <circle cx="26.9" cy="19.9" r="1.05" fill="#ffffff"/>
+        </g>
+        <!-- 前景小三叶草 -->
+        <g transform="translate(21.5 45.2)">
+          <circle cx="-1.8" cy="0" r="1.9" fill="#34d399" stroke="${stroke}" stroke-width="0.85"/>
+          <circle cx="1.8" cy="0" r="1.9" fill="#34d399" stroke="${stroke}" stroke-width="0.85"/>
+          <circle cx="0" cy="-1.9" r="1.9" fill="#6ee7b7" stroke="${stroke}" stroke-width="0.85"/>
+        </g>
+        <g transform="translate(34.5 45.8)">
+          <circle cx="-1.5" cy="0" r="1.6" fill="#22c55e" stroke="${stroke}" stroke-width="0.8"/>
+          <circle cx="1.5" cy="0" r="1.6" fill="#4ade80" stroke="${stroke}" stroke-width="0.8"/>
+          <circle cx="0" cy="-1.6" r="1.6" fill="#86efac" stroke="${stroke}" stroke-width="0.8"/>
+        </g>
+      </svg>`;
+    }
+    const stroke = isDark ? '#4a2118' : '#633022';
+    const maple = 'M0 -9 L2 -4.2 L7.2 -5.2 L4.4 -0.8 L8.4 2.2 L3.2 3.2 L3.8 6.4 L0 4.6 L-3.8 6.4 L-3.2 3.2 L-8.4 2.2 L-4.4 -0.8 L-7.2 -5.2 L-2 -4.2 Z';
+    const ginkgo = 'M0 5.5 C-5.5 3.5, -8.2 -1.2, -6.2 -5.6 C-3.6 -7.2, -1 -5.2, 0 -3.2 C1 -5.2, 3.6 -7.2, 6.2 -5.6 C8.2 -1.2, 5.5 3.5, 0 5.5 Z';
+    return `<svg viewBox="0 0 56 54" aria-hidden="true">
+      <defs>
+        <linearGradient id="gp-toy-lf-red" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#f87171"/>
+          <stop offset="100%" stop-color="#c2410c"/>
+        </linearGradient>
+        <linearGradient id="gp-toy-lf-org" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#fdba74"/>
+          <stop offset="100%" stop-color="#ea580c"/>
+        </linearGradient>
+        <linearGradient id="gp-toy-lf-gld" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#fef08a"/>
+          <stop offset="100%" stop-color="#eab308"/>
+        </linearGradient>
+        <linearGradient id="gp-toy-lf-amb" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#fde047"/>
+          <stop offset="100%" stop-color="#d97706"/>
+        </linearGradient>
+        <radialGradient id="gp-toy-acorn" cx="35%" cy="32%" r="65%">
+          <stop offset="0%" stop-color="#e09a5c"/>
+          <stop offset="100%" stop-color="#8b4513"/>
+        </radialGradient>
+      </defs>
+      <g class="gp-leaf-mound">
+        <!-- 地面柔和落叶投影 -->
+        <ellipse cx="28" cy="46.8" rx="22" ry="4" fill="rgba(124, 45, 18, 0.22)"/>
+        <!-- 后层大叶片（绯红枫叶 & 琥珀银杏，底部圆润收拢不露尖刺） -->
+        <g transform="translate(15.5 39.5) rotate(-26) scale(1.04)">
+          <path d="${maple}" fill="url(#gp-toy-lf-red)" stroke="${stroke}" stroke-width="1.15" stroke-linejoin="round"/>
+          <path d="M0 -6.2 L0 3.8 M0 -1.5 L-4.5 -3 M0 -1.5 L4.5 -3" fill="none" stroke="rgba(255, 241, 224, 0.45)" stroke-width="0.7" stroke-linecap="round"/>
+        </g>
+        <g transform="translate(41 39.5) rotate(26) scale(1.04)">
+          <path d="${maple}" fill="url(#gp-toy-lf-red)" stroke="${stroke}" stroke-width="1.15" stroke-linejoin="round"/>
+          <path d="M0 -6.2 L0 3.8 M0 -1.5 L-4.5 -3 M0 -1.5 L4.5 -3" fill="none" stroke="rgba(255, 241, 224, 0.45)" stroke-width="0.7" stroke-linecap="round"/>
+        </g>
+        <g transform="translate(23 34.5) rotate(-18) scale(1.12)">
+          <path d="${ginkgo}" fill="url(#gp-toy-lf-amb)" stroke="${stroke}" stroke-width="1.1" stroke-linejoin="round"/>
+          <path d="M0 4.5 L-3.2 -3.6 M0 4.5 L0 -2.4 M0 4.5 L3.2 -3.6" fill="none" stroke="rgba(120, 53, 15, 0.42)" stroke-width="0.65" stroke-linecap="round"/>
+        </g>
+        <g transform="translate(34.5 34.2) rotate(22) scale(1.12)">
+          <path d="${ginkgo}" fill="url(#gp-toy-lf-gld)" stroke="${stroke}" stroke-width="1.1" stroke-linejoin="round"/>
+          <path d="M0 4.5 L-3.2 -3.6 M0 4.5 L0 -2.4 M0 4.5 L3.2 -3.6" fill="none" stroke="rgba(120, 53, 15, 0.42)" stroke-width="0.65" stroke-linecap="round"/>
+        </g>
+        <!-- 中层交错蓬松枫叶与银杏叶 -->
+        <g transform="translate(28.5 31.2) rotate(6) scale(1.05)">
+          <path d="${maple}" fill="url(#gp-toy-lf-org)" stroke="${stroke}" stroke-width="1.15" stroke-linejoin="round"/>
+          <path d="M0 -6 L0 3.5 M0 -1 L-4.2 -2.6 M0 -1 L4.2 -2.6" fill="none" stroke="rgba(255, 247, 237, 0.52)" stroke-width="0.7" stroke-linecap="round"/>
+        </g>
+        <g transform="translate(12.2 41.4) rotate(-42) scale(0.92)">
+          <path d="${ginkgo}" fill="url(#gp-toy-lf-gld)" stroke="${stroke}" stroke-width="1.15" stroke-linejoin="round"/>
+        </g>
+        <g transform="translate(44.2 41.4) rotate(42) scale(0.92)">
+          <path d="${ginkgo}" fill="url(#gp-toy-lf-amb)" stroke="${stroke}" stroke-width="1.15" stroke-linejoin="round"/>
+        </g>
+        <!-- 前层高光枫叶与银杏叶（贴底齐整） -->
+        <g transform="translate(21 41.2) rotate(-10) scale(1.02)">
+          <path d="${maple}" fill="url(#gp-toy-lf-org)" stroke="${stroke}" stroke-width="1.15" stroke-linejoin="round"/>
+          <path d="M0 -6 L0 3.5 M0 -1.2 L-4.2 -2.8 M0 -1.2 L4.2 -2.8" fill="none" stroke="rgba(255, 251, 235, 0.62)" stroke-width="0.72" stroke-linecap="round"/>
+        </g>
+        <g transform="translate(36 41.4) rotate(14) scale(1.04)">
+          <path d="${ginkgo}" fill="url(#gp-toy-lf-gld)" stroke="${stroke}" stroke-width="1.15" stroke-linejoin="round"/>
+          <path d="M0 4.5 L-3 -3.5 M0 4.5 L0 -2.2 M0 4.5 L3 -3.5" fill="none" stroke="rgba(146, 64, 14, 0.42)" stroke-width="0.68" stroke-linecap="round"/>
+        </g>
+        <g transform="translate(28.5 41.6) rotate(4) scale(0.96)">
+          <path d="${ginkgo}" fill="url(#gp-toy-lf-red)" stroke="${stroke}" stroke-width="1.15" stroke-linejoin="round"/>
+          <path d="M0 4.2 L-2.6 -3.2 M0 4.2 L0 -2.2 M0 4.2 L2.6 -3.2" fill="none" stroke="rgba(254, 215, 170, 0.56)" stroke-width="0.68" stroke-linecap="round"/>
+        </g>
+        <!-- 顶端翘起的小叶子 + 迷你圆润小橡果 -->
+        <g class="gp-leaf-perk">
+          <g transform="translate(22.2 28.5) rotate(-26) scale(0.74)">
+            <path d="${maple}" fill="url(#gp-toy-lf-gld)" stroke="${stroke}" stroke-width="1.25" stroke-linejoin="round"/>
+          </g>
+          <g transform="translate(34.2 31.2) rotate(22)">
+            <path d="M-2.2 0.2 C-2.4 3.4, -1.2 5.2, 0 5.6 C1.2 5.2, 2.4 3.4, 2.2 0.2 Z" fill="url(#gp-toy-acorn)" stroke="${stroke}" stroke-width="0.95" stroke-linejoin="round"/>
+            <ellipse cx="0" cy="0.2" rx="3" ry="1.8" fill="#7c2d12" stroke="${stroke}" stroke-width="0.95"/>
+            <path d="M0 -1.5 Q0.6 -3, 1.5 -3.2" fill="none" stroke="${stroke}" stroke-width="1" stroke-linecap="round"/>
+            <circle cx="-0.8" cy="2.1" r="0.65" fill="rgba(255, 247, 237, 0.72)"/>
+          </g>
+        </g>
+      </g>
+    </svg>`;
+  }
+
+  function getSkyPeriod() {
+    const h = new Date().getHours();
+    if (h >= 5 && h < 8) return 'dawn';
+    if (h >= 8 && h < 17) return 'day';
+    if (h >= 17 && h < 20) return 'dusk';
+    return 'night';
+  }
+
+  function buildSkySvg(period, isClear) {
+    if (period === 'night') {
+      return `<svg viewBox="0 0 110 44" aria-hidden="true">
+        <path d="M78 12 A10 10 0 1 0 88 26 A7.5 7.5 0 1 1 78 12 Z" fill="#fef08a" opacity="0.92"/>
+        <circle class="gp-tw" cx="22" cy="14" r="1.7" fill="#fef9c3"/>
+        <circle class="gp-tw2" cx="44" cy="9" r="1.4" fill="#e0e7ff"/>
+        <circle class="gp-tw" cx="58" cy="24" r="1.2" fill="#fde68a"/>
+        <circle class="gp-tw2" cx="98" cy="10" r="1.5" fill="#f5f3ff"/>
+        ${isClear ? '<path class="gp-tw" d="M32 22 L34 18 L36 22 L40 24 L36 26 L34 30 L32 26 L28 24 Z" fill="#fef08a" opacity="0.8"/>' : ''}
+      </svg>`;
+    }
+    if (period === 'dawn' || period === 'dusk') {
+      const col = period === 'dawn' ? '#fdba74' : '#fb7185';
+      const glow = period === 'dawn' ? '#fef08a' : '#f59e0b';
+      return `<svg viewBox="0 0 110 44" aria-hidden="true">
+        <ellipse cx="78" cy="34" rx="28" ry="16" fill="${col}" opacity="0.22"/>
+        <circle cx="78" cy="30" r="10" fill="${glow}" opacity="0.78"/>
+        <path class="gp-cloud" d="M18 26 H44 A6 6 0 0 0 43 16 A8 8 0 0 0 28 15 A6 6 0 0 0 18 26 Z" fill="${col}" opacity="0.34"/>
+      </svg>`;
+    }
+    return `<svg viewBox="0 0 110 44" aria-hidden="true">
+      ${isClear ? '<circle cx="88" cy="16" r="9" fill="#fde047" opacity="0.78"/><circle cx="88" cy="16" r="15" fill="#fef08a" opacity="0.24"/>' : ''}
+      <path class="gp-cloud" d="M22 28 H54 A7 7 0 0 0 53 16 A9 9 0 0 0 36 14 A6.5 6.5 0 0 0 22 28 Z" fill="rgba(255,255,255,0.72)" stroke="rgba(148,163,184,0.22)" stroke-width="1"/>
+    </svg>`;
+  }
+
+  /* 零素材纯 Web Audio 环境白噪音引擎（雨声 / 炉火 / 猫呼噜） */
+  const ambient = { ctx: null, mode: 'off', src: null, gain: null, crackleTimer: 0 };
+  function stopAmbient() {
+    if (ambient.crackleTimer) { window.clearInterval(ambient.crackleTimer); ambient.crackleTimer = 0; }
+    try { if (ambient.src) ambient.src.stop(); } catch (_) {}
+    try { if (ambient.ctx) ambient.ctx.close().catch(() => {}); } catch (_) {}
+    ambient.ctx = null;
+    ambient.src = null;
+    ambient.gain = null;
+    ambient.mode = 'off';
+  }
+  function resolveAmbientMode() {
+    if (state.prefs.quiet || state.prefs.hideUntil > Date.now()) return 'off';
+    const pref = state.prefs.ambient || 'off';
+    if (pref !== 'auto') return pref;
+    if (state.prefs.weatherEnabled && state.weatherInfo?.kind === 'rain') return 'rain';
+    if (getActiveSeason() === 'winter') return 'hearth';
+    if (getSkyPeriod() === 'night') return 'purr';
+    return 'off';
+  }
+  function syncAmbientAudio() {
+    const want = resolveAmbientMode();
+    if (want === ambient.mode) return;
+    stopAmbient();
+    if (want === 'off') return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const bufSize = ctx.sampleRate * 2;
+      const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < bufSize; i++) {
+        const white = Math.random() * 2 - 1;
+        lastOut = (lastOut + 0.04 * white) / 1.04;
+        data[i] = want === 'rain' ? white * 0.45 : lastOut * 2.4;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      if (want === 'rain') {
+        filter.type = 'bandpass';
+        filter.frequency.value = 1100;
+        filter.Q.value = 0.65;
+        gain.gain.value = 0.032;
+      } else if (want === 'hearth') {
+        filter.type = 'lowpass';
+        filter.frequency.value = 420;
+        gain.gain.value = 0.045;
+      } else {
+        filter.type = 'lowpass';
+        filter.frequency.value = 140;
+        gain.gain.value = 0.055;
+        const lfo = ctx.createOscillator();
+        const lfoG = ctx.createGain();
+        lfo.frequency.value = 1.15;
+        lfoG.gain.value = 0.025;
+        lfo.connect(lfoG);
+        lfoG.connect(gain.gain);
+        lfo.start();
+      }
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start();
+      ambient.ctx = ctx;
+      ambient.src = src;
+      ambient.gain = gain;
+      ambient.mode = want;
+      if (want === 'hearth') {
+        ambient.crackleTimer = window.setInterval(() => {
+          if (!ambient.ctx || ambient.mode !== 'hearth' || Math.random() > 0.35) return;
+          try {
+            const osc = ambient.ctx.createOscillator();
+            const g = ambient.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.value = 600 + Math.random() * 1400;
+            const t0 = ambient.ctx.currentTime;
+            g.gain.setValueAtTime(0.018, t0);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.03);
+            osc.connect(g);
+            g.connect(ambient.ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + 0.035);
+          } catch (_) {}
+        }, 550);
+      }
+    } catch (_) {
+      stopAmbient();
+    }
+  }
   let lastStyledBox = null;
   let nextSeasonDropAt = Date.now() + 700;
   let activeSeasonParticles = 0;
@@ -3669,6 +4561,10 @@
       floorEl.style.opacity = '0';
       propEl.style.opacity = '0';
       propEl.style.pointerEvents = 'none';
+      toyEl.style.opacity = '0';
+      toyEl.style.pointerEvents = 'none';
+      toyGlowEl.classList.remove('is-show');
+      skyEl.style.opacity = '0';
       frameEl.style.opacity = '0';
       frameEl.removeAttribute('data-season');
       frameEl.classList.remove('gp-focused');
@@ -3738,6 +4634,57 @@
     } else {
       propEl.style.opacity = '0';
       propEl.style.pointerEvents = 'none';
+    }
+
+    // 同步可互动主道具（支持沿输入栏上沿水平拖动，默认靠左）
+    if (fw > 260) {
+      const toyW = 54;
+      const defaultLeft = rect.left + 15;
+      const minLeft = rect.left + 8;
+      const maxLeft = rect.left + Math.max(8, rect.width - toyW - 54);
+      const tx = Math.round(
+        state.prefs.toyPct != null
+          ? Math.max(minLeft, Math.min(maxLeft, rect.left + rect.width * state.prefs.toyPct - toyW / 2))
+          : defaultLeft,
+      );
+      const ty = Math.round(rect.top - (season === 'spring' ? 49 : 46));
+      toyEl.style.left = `${tx}px`;
+      toyEl.style.top = `${ty}px`;
+      toyEl.style.opacity = '1';
+      toyEl.style.pointerEvents = 'auto';
+      const toyKey = `${season}|${isDark ? 1 : 0}`;
+      if (toyKey !== lastToyKey) {
+        lastToyKey = toyKey;
+        toyEl.innerHTML = buildToySvg(season, isDark);
+      }
+      if (season === 'winter') {
+        toyGlowEl.style.left = `${tx - 42}px`;
+        toyGlowEl.style.top = `${Math.round(rect.top - 32)}px`;
+        toyGlowEl.classList.add('is-show');
+      } else {
+        toyGlowEl.classList.remove('is-show');
+      }
+      state.toyPct = Math.max(0.05, Math.min(0.92, (tx + toyW / 2 - rect.left) / Math.max(240, rect.width)));
+    } else {
+      toyEl.style.opacity = '0';
+      toyEl.style.pointerEvents = 'none';
+      toyGlowEl.classList.remove('is-show');
+    }
+
+    // 同步昼夜小天象（输入栏上方靠右轻背景）
+    if (fw > 240) {
+      const period = getSkyPeriod();
+      const isClear = !state.prefs.weatherEnabled || !state.weatherInfo || state.weatherInfo.kind === 'clear';
+      skyEl.style.left = `${Math.round(rect.left + rect.width - 152)}px`;
+      skyEl.style.top = `${Math.round(rect.top - 68)}px`;
+      skyEl.style.opacity = isDark ? '0.9' : '0.78';
+      const sKey = `${period}|${isClear ? 1 : 0}`;
+      if (sKey !== lastSkyKey) {
+        lastSkyKey = sKey;
+        skyEl.innerHTML = buildSkySvg(period, isClear);
+      }
+    } else {
+      skyEl.style.opacity = '0';
     }
   }
 
@@ -4642,14 +5589,15 @@
     if (min == null) return tr.qEmpty;
     if (min >= 75) {
       const lv = getBondLevel(state.bond.xp);
+      if (state.prefs.persona !== 'default') return getPersonaLine('high', tr.qHigh);
       if (lv >= 5 && Array.isArray(tr.qBondLv5) && Math.random() > 0.35) {
         return tr.qBondLv5[Math.floor(Math.random() * tr.qBondLv5.length)];
       }
       return lv >= 3 && Math.random() > 0.5 ? tr.qBondHi : tr.qHigh;
     }
-    if (min >= 40) return tr.qMid;
-    if (min >= 18) return tr.qLow;
-    return tr.qCrit;
+    if (min >= 40) return getPersonaLine('mid', tr.qMid);
+    if (min >= 18) return getPersonaLine('low', tr.qLow);
+    return getPersonaLine('low', tr.qCrit);
   }
 
   function renderQuotaRow(label, win) {
@@ -4903,10 +5851,37 @@
     const showUpd = Boolean(state.prefs.checkUpdates && state.updateInfo && state.updateInfo.hasUpdate);
     updDotEl.classList.toggle('is-show', showUpd);
     updBannerEl.classList.toggle('is-show', showUpd);
+    updWrapEl.classList.toggle('is-show', showUpd);
     if (showUpd) {
       updBannerEl.textContent = tr.updateAvail(state.updateInfo.latest);
       updBannerEl.href = state.updateInfo.url;
+      const notes = Array.isArray(state.updateInfo.notes) ? state.updateInfo.notes : [];
+      updNotesBtn.style.display = notes.length ? '' : 'none';
+      updNotesBtn.textContent = state.updNotesOpen ? tr.updNotesHide : tr.updNotesToggle;
+      updNotesEl.innerHTML = notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('');
+      updNotesEl.classList.toggle('is-open', Boolean(state.updNotesOpen && notes.length));
     }
+    const toyIcoMap = { winter: '🔥', spring: '🪁', summer: '🌀', autumn: '🍂' };
+    mToy.textContent = tr.menuToy;
+    mToyIco.textContent = toyIcoMap[getActiveSeason() || 'winter'] || '🔥';
+    setCareLbl.textContent = tr.careLabel;
+    careSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.val) === Number(state.prefs.careMin || 0)));
+    setPersonaLbl.textContent = tr.personaLabel;
+    pDefBtn.textContent = tr.personaDefault;
+    pTsunBtn.textContent = tr.personaTsundere;
+    pSweetBtn.textContent = tr.personaSweet;
+    pSnarkBtn.textContent = tr.personaSnarky;
+    quotesImpBtn.textContent = tr.quotesImport;
+    quotesExpBtn.textContent = tr.quotesExport;
+    personaSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.val === (state.prefs.persona || 'default')));
+    setAmbLbl.textContent = tr.ambientLabel;
+    ambOffBtn.textContent = tr.ambOff;
+    ambAutoBtn.textContent = tr.ambAuto;
+    ambRainBtn.textContent = tr.ambRain;
+    ambHearthBtn.textContent = tr.ambHearth;
+    ambPurrBtn.textContent = tr.ambPurr;
+    ambSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.val === (state.prefs.ambient || 'off')));
+    syncAmbientAudio();
     layer.dataset.gpOutfit = getActiveOutfit();
     rebuildOutfitSeg();
     ssAutoBtn.textContent = tr.seasonAuto;
@@ -5189,6 +6164,10 @@
       || name === FRAMES.typing2
       || name === FRAMES.send1
       || name === FRAMES.send2
+      || name === FRAMES.toyCampfire
+      || name === FRAMES.toyKite
+      || name === FRAMES.toyPinwheel
+      || name === FRAMES.toyLeafpile
       || /^sit_/.test(name || '');
   }
 
@@ -5400,6 +6379,56 @@
       if ((hr === 23 && mn >= 30) || hr < 4) {
         state.lateNightShown = true;
         showToast(L().toastNight, 5500);
+      }
+    }
+
+    // 轻关怀提醒（喝水 / 远眺 20s，带「喝了！」按钮）
+    if (state.prefs.careMin > 0 && !state.prefs.quiet && state.mode !== 'sleep') {
+      if (!state.careNextAt) state.careNextAt = now + state.prefs.careMin * 60_000;
+      if (now >= state.careNextAt) {
+        state.careNextAt = now + state.prefs.careMin * 60_000;
+        const trC = L();
+        toastEl.classList.remove('gp-is-fortune');
+        toastEl.innerHTML = `💧 ${escapeHtml(trC.careToast)} <button type="button" class="gp-care-btn" id="gp-care-done-btn">${escapeHtml(trC.careDoneBtn)}</button>`;
+        toastEl.classList.add('gp-show');
+        state.careShowing = true;
+        positionToast();
+        requestAnimationFrame(positionToast);
+        window.clearTimeout(state.toastTimer);
+        state.toastTimer = window.setTimeout(() => { state.careShowing = false; hideToast(); }, 18_000);
+        const dBtn = document.getElementById('gp-care-done-btn');
+        if (dBtn) {
+          dBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            state.careShowing = false;
+            addBondXp('care', 1);
+            burstSparkles(6);
+            triggerHappy(2200);
+            playSfx('star');
+            showToast(L().careDoneToast, 2600);
+          });
+        }
+        playChime();
+      }
+    }
+
+    // 篝火微火星 & 晴夜流星
+    if (!reducedMotion && r) {
+      const sNowAmb = getActiveSeason();
+      if (sNowAmb === 'winter' && now >= state.nextToyEmberAt) {
+        state.nextToyEmberAt = now + (now < state.toyWarmUntil ? 260 : 880) + Math.random() * 480;
+        const tRect = toyEl.getBoundingClientRect();
+        const ex = tRect.width > 0 ? (tRect.left + tRect.width * 0.5) : (r.left + r.width * state.toyPct);
+        spawnParticle('•', ex + (Math.random() * 16 - 8), r.top - 24, Math.random() > 0.4 ? '#fdba74' : '#fde047', { dx: Math.random() * 14 - 7, dy: -26 - Math.random() * 18, size: 7, dur: 1.15 });
+      }
+      if (sNowAmb && getSkyPeriod() === 'night' && (!state.prefs.weatherEnabled || !state.weatherInfo || state.weatherInfo.kind === 'clear') && now >= state.nextShootAt) {
+        state.nextShootAt = now + 22_000 + Math.random() * 24_000;
+        const ss = document.createElement('span');
+        ss.className = 'gp-shooting-star';
+        ss.style.left = `${Math.round(r.left + r.width - 170 + Math.random() * 40)}px`;
+        ss.style.top = `${Math.round(r.top - 66 + Math.random() * 14)}px`;
+        layer.appendChild(ss);
+        window.setTimeout(() => ss.remove(), 900);
       }
     }
 
@@ -5714,6 +6743,10 @@
       || state.mode === 'dizzy'
       || state.mode === 'peek'
       || state.mode === 'shiver'
+      || state.mode === 'toy_campfire'
+      || state.mode === 'toy_kite'
+      || state.mode === 'toy_pinwheel'
+      || state.mode === 'toy_leafpile'
     ) {
       if (now >= state.happyUntil) {
         state.mode = 'sit';
@@ -5729,16 +6762,22 @@
           dur: 0.78,
         });
       } else if (state.mode === 'shiver' && now >= state.nextAmbientAt) {
-        state.nextAmbientAt = now + 1150;
-        const ar = actor.getBoundingClientRect();
-        spawnBreathPuff(ar.left + ar.width * 0.52, ar.top + 48);
-        if (Math.random() > 0.65) {
-          spawnParticle('❄', ar.left + ar.width * (0.3 + Math.random() * 0.35), ar.top + 10, '#bae6fd', {
-            dx: 2,
-            dy: 6,
-            size: 9,
-            dur: 1.2,
-          });
+        const sWarm = getActiveSeason();
+        if (sWarm === 'winter' && (Math.abs(state.pct - state.toyPct) < 0.22 || now < state.toyWarmUntil)) {
+          state.toyWarmUntil = Math.max(state.toyWarmUntil, now + 5000);
+          triggerTransientPose('toy_campfire', FRAMES.toyCampfire, 'gp-anim-sit', 5200);
+        } else {
+          state.nextAmbientAt = now + 1150;
+          const ar = actor.getBoundingClientRect();
+          spawnBreathPuff(ar.left + ar.width * 0.52, ar.top + 48);
+          if (Math.random() > 0.65) {
+            spawnParticle('❄', ar.left + ar.width * (0.3 + Math.random() * 0.35), ar.top + 10, '#bae6fd', {
+              dx: 2,
+              dy: 6,
+              size: 9,
+              dur: 1.2,
+            });
+          }
         }
       } else if (state.mode === 'pat' && now >= state.patNextHeartAt) {
         state.patNextHeartAt = now + 1050;
@@ -5828,6 +6867,9 @@
             playSfx('eat');
             showToast(L().toastFed, 2800);
           }
+        } else if (state.toyPending) {
+          state.toyPending = false;
+          performToyReaction(state.toySeason || getActiveSeason() || 'winter');
         } else {
           state.mode = 'sit';
           setFrame(FRAMES.sitIdle);
@@ -6031,10 +7073,32 @@
           } else {
             state.nextActionAt = now + (5200 + Math.random() * 4400);
           }
+        } else if (sNow === 'winter' && (Math.abs(state.pct - state.toyPct) < 0.18 || now < state.toyWarmUntil) && hasOwnFrame('toy_campfire') && roll < 0.44) {
+          // 靠近篝火时不时自动伸手烤火取暖（伴随淡淡火星）
+          state.toyWarmUntil = Math.max(state.toyWarmUntil, now + 5600);
+          triggerTransientPose('toy_campfire', FRAMES.toyCampfire, 'gp-anim-sit', 5600);
+          const trF = toyEl.getBoundingClientRect();
+          if (trF.width > 0) {
+            for (let i = 0; i < 4; i++) {
+              spawnParticle(i % 2 ? '✦' : '•', trF.left + trF.width * 0.5 + (Math.random() * 14 - 7), trF.top + 14, i % 2 ? '#fde047' : '#fb923c', { dx: Math.random() * 16 - 8, dy: -22 - Math.random() * 14, size: 8, dur: 1.1 });
+            }
+          }
+        } else if (sNow === 'spring' && Math.abs(state.pct - state.toyPct) < 0.18 && hasOwnFrame('toy_kite') && roll < 0.28) {
+          triggerTransientPose('toy_kite', FRAMES.toyKite, 'gp-anim-happy', 4400);
+        } else if (sNow === 'summer' && Math.abs(state.pct - state.toyPct) < 0.18 && hasOwnFrame('toy_pinwheel') && roll < 0.28) {
+          triggerTransientPose('toy_pinwheel', FRAMES.toyPinwheel, 'gp-anim-happy', 4400);
+        } else if (sNow === 'autumn' && Math.abs(state.pct - state.toyPct) < 0.18 && hasOwnFrame('toy_leafpile') && roll < 0.28) {
+          triggerTransientPose('toy_leafpile', FRAMES.toyLeafpile, 'gp-anim-land', 4000);
         } else if (sNow === 'winter' && F.shiver && roll < 0.22) {
-          // 冬天抱尾巴轻颤 + 呼白气雾团
-          triggerTransientPose('shiver', FRAMES.shiver, 'gp-anim-shiver', 5200);
-          state.nextAmbientAt = now + 220;
+          const nearFire = Math.abs(state.pct - state.toyPct) < 0.22 || now < state.toyWarmUntil;
+          if (nearFire) {
+            // 坐在篝火旁暖呼呼，不再发抖
+            triggerTransientPose('toy_campfire', FRAMES.toyCampfire, 'gp-anim-sit', 4800);
+          } else {
+            // 冬天抱尾巴轻颤 + 呼白气雾团
+            triggerTransientPose('shiver', FRAMES.shiver, 'gp-anim-shiver', 5200);
+            state.nextAmbientAt = now + 220;
+          }
         } else if (sNow === 'spring' && roll < 0.20) {
           // 春天伸手接住飘落的樱花瓣 → 化作粉色星光消散
           triggerTransientPose('wave', FRAMES.wave, 'gp-anim-wave', 3400);
@@ -6477,6 +7541,67 @@
     }
   };
 
+  const performToyReaction = (s) => {
+    const tr = L();
+    const tr2 = toyEl.getBoundingClientRect();
+    const cx = tr2.left + tr2.width / 2;
+    const cy = tr2.top + tr2.height * 0.4;
+    toyEl.classList.remove('is-active');
+    void toyEl.offsetWidth;
+    toyEl.classList.add('is-active');
+    window.setTimeout(() => toyEl.classList.remove('is-active'), s === 'summer' ? 3800 : 1800);
+    if (s === 'winter') {
+      state.toyWarmUntil = Date.now() + 8000;
+      triggerTransientPose('toy_campfire', FRAMES.toyCampfire, 'gp-anim-sit', 6200);
+      for (let i = 0; i < 10; i++) spawnParticle(i % 2 ? '✦' : '•', cx + (Math.random() * 18 - 9), cy, i % 2 ? '#fde047' : '#fb923c', { dx: Math.random() * 36 - 18, dy: -28 - Math.random() * 20, size: 10, dur: 1.25 });
+      showToast(state.prefs.persona !== 'default' ? (PERSONA_QUOTES[state.prefs.persona]?.[state.prefs.lang === 'zh' ? 'zh' : 'en']?.toy?.winter || customQuotes?.toy?.[0] || tr.toyCampfire) : tr.toyCampfire, 3200);
+    } else if (s === 'spring') {
+      triggerTransientPose('toy_kite', FRAMES.toyKite, 'gp-anim-happy', 4600);
+      for (let i = 0; i < 10; i++) spawnParticle('🌸', cx + (Math.random() * 20 - 10), cy - 8, '#f9a8d4', { dx: 18 + Math.random() * 32, dy: -26 - Math.random() * 20, rot: 210, size: 12, dur: 1.4 });
+      showToast(state.prefs.persona !== 'default' ? (PERSONA_QUOTES[state.prefs.persona]?.[state.prefs.lang === 'zh' ? 'zh' : 'en']?.toy?.spring || tr.toyKite) : tr.toyKite, 3200);
+    } else if (s === 'summer') {
+      triggerTransientPose('toy_pinwheel', FRAMES.toyPinwheel, 'gp-anim-happy', 4600);
+      for (let i = 0; i < 10; i++) spawnParticle(i % 2 ? '✦' : '·', cx + 4, cy, i % 2 ? '#6ee7b7' : '#7dd3fc', { dx: 24 + Math.random() * 36, dy: Math.random() * 20 - 12, size: 11, dur: 1.2 });
+      showToast(state.prefs.persona !== 'default' ? (PERSONA_QUOTES[state.prefs.persona]?.[state.prefs.lang === 'zh' ? 'zh' : 'en']?.toy?.summer || tr.toyPinwheel) : tr.toyPinwheel, 3200);
+    } else {
+      triggerTransientPose('toy_leafpile', FRAMES.toyLeafpile, 'gp-anim-land', 4200);
+      for (let i = 0; i < 14; i++) spawnParticle(i % 3 === 0 ? '🍂' : '🍁', cx + (Math.random() * 24 - 12), cy + 6, i % 2 ? '#f97316' : '#fbbf24', { dx: Math.random() * 68 - 34, dy: -36 - Math.random() * 28, rot: 240, size: 13, dur: 1.45 });
+      showToast(state.prefs.persona !== 'default' ? (PERSONA_QUOTES[state.prefs.persona]?.[state.prefs.lang === 'zh' ? 'zh' : 'en']?.toy?.autumn || tr.toyLeafpile) : tr.toyLeafpile, 3200);
+    }
+    playSfx(s === 'winter' ? 'pat' : 'star');
+    if (Date.now() - state.toyCooldownAt > 15_000) {
+      state.toyCooldownAt = Date.now();
+      addBondXp('toy', 1);
+    }
+  };
+
+  const triggerToyInteract = (e) => {
+    if (e) e.stopPropagation();
+    const s = getActiveSeason();
+    if (!s || !state.boxRect) return;
+    closeMenu();
+    state.toySeason = s;
+    const w = Math.max(240, state.boxRect.width);
+    const offPct = Math.max(0.06, Math.min(0.14, (s === 'winter' ? 52 : 56) / w));
+    const preferRight = s === 'winter' || s === 'spring';
+    const seatRight = state.toyPct + offPct;
+    const seatLeft = state.toyPct - offPct;
+    const seatPct = preferRight
+      ? (seatRight <= 0.94 ? seatRight : Math.max(0.06, seatLeft))
+      : (state.toyPct >= 0.55 ? Math.max(0.06, seatLeft) : Math.min(0.92, seatRight));
+    const dist = Math.abs(seatPct - state.pct);
+    if (dist > 0.04 && !state.dragging && state.mode !== 'fall' && state.mode !== 'land') {
+      state.toyPending = true;
+      state.targetPct = seatPct;
+      state.mode = 'walk';
+      state.walkPhase = 0;
+    } else {
+      state.pct = seatPct;
+      state.targetPct = seatPct;
+      performToyReaction(s);
+    }
+  };
+
   const onPropClick = (e) => {
     e.stopPropagation();
     const s = getActiveSeason();
@@ -6518,6 +7643,7 @@
     if (act === 'feed') { dropTreat(); return; }
     if (act === 'star') { dropStar(); return; }
     if (act === 'yarn') { tossYarnBall(); return; }
+    if (act === 'toy') { triggerToyInteract(e); return; }
     if (act === 'quiet') {
       state.prefs.quiet = !state.prefs.quiet;
       savePrefs(state.prefs);
@@ -6744,6 +7870,145 @@
   actor.addEventListener('mouseleave', onMouseLeave);
   actor.addEventListener('mousemove', onActorMouseMove);
   actor.addEventListener('contextmenu', onContextMenu);
+  const onCareClick = (e) => {
+    const btn = e.target.closest('button[data-val]');
+    if (!btn) return;
+    e.stopPropagation();
+    state.prefs.careMin = Number(btn.dataset.val) || 0;
+    state.careNextAt = state.prefs.careMin > 0 ? Date.now() + state.prefs.careMin * 60_000 : 0;
+    savePrefs(state.prefs);
+    syncSettingsUI();
+  };
+  const onPersonaClick = (e) => {
+    const btn = e.target.closest('button[data-val]');
+    if (!btn) return;
+    e.stopPropagation();
+    state.prefs.persona = btn.dataset.val || 'default';
+    savePrefs(state.prefs);
+    syncSettingsUI();
+    renderQuota();
+    showToast(pickQuote(state.quota), 2800);
+  };
+  const onAmbClick = (e) => {
+    const btn = e.target.closest('button[data-val]');
+    if (!btn) return;
+    e.stopPropagation();
+    state.prefs.ambient = btn.dataset.val || 'off';
+    savePrefs(state.prefs);
+    syncSettingsUI();
+  };
+  const onUpdNotesToggle = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    state.updNotesOpen = !state.updNotesOpen;
+    syncSettingsUI();
+  };
+  const onQuotesExport = (e) => {
+    e.stopPropagation();
+    const tpl = {
+      high: ['“Custom quote when quota is high! ✦”'],
+      mid: ['“Custom mid-quota encouragement~”'],
+      low: ['“Custom low-quota warning!”'],
+      toy: ['“Custom seasonal prop line!”'],
+    };
+    const blob = new Blob([JSON.stringify(customQuotes || tpl, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'gemini-pet-quotes.json';
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  };
+  const onQuotesImportClick = (e) => {
+    e.stopPropagation();
+    quotesFileEl.value = '';
+    quotesFileEl.click();
+  };
+  const onQuotesFileChange = () => {
+    const f = quotesFileEl.files && quotesFileEl.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const obj = JSON.parse(String(reader.result || ''));
+        if (!obj || typeof obj !== 'object') throw new Error('bad');
+        const cleaned = {};
+        for (const k of ['high', 'mid', 'low', 'toy']) {
+          if (Array.isArray(obj[k])) cleaned[k] = obj[k].map((x) => String(x || '').trim()).filter(Boolean).slice(0, 20);
+        }
+        if (!Object.keys(cleaned).length) throw new Error('empty');
+        customQuotes = cleaned;
+        try { localStorage.setItem(QUOTES_STORAGE_KEY, JSON.stringify(cleaned)); } catch (_) {}
+        state.prefs.persona = 'custom';
+        savePrefs(state.prefs);
+        syncSettingsUI();
+        renderQuota();
+        showToast(L().quotesImported, 2600, true);
+      } catch (_) {
+        showToast(L().quotesInvalid, 2600, true);
+      }
+    };
+    reader.readAsText(f);
+  };
+  let toyDrag = null;
+  const onToyPointerDown = (e) => {
+    if (e.button !== 0 || !state.boxRect) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const r = state.boxRect;
+    const tr = toyEl.getBoundingClientRect();
+    toyDrag = {
+      id: e.pointerId,
+      startX: e.clientX,
+      grabOffset: e.clientX - (tr.left + tr.width / 2),
+      moved: false,
+      boxLeft: r.left,
+      boxWidth: r.width,
+    };
+    toyEl.classList.add('is-dragging');
+    try { toyEl.setPointerCapture(e.pointerId); } catch (_) {}
+  };
+  const onToyPointerMove = (e) => {
+    if (!toyDrag || e.pointerId !== toyDrag.id) return;
+    const dx = e.clientX - toyDrag.startX;
+    if (!toyDrag.moved && Math.abs(dx) < 5) return;
+    toyDrag.moved = true;
+    const toyW = 54;
+    const center = e.clientX - toyDrag.grabOffset;
+    const minC = toyDrag.boxLeft + 8 + toyW / 2;
+    const maxC = toyDrag.boxLeft + Math.max(8 + toyW, toyDrag.boxWidth - 54) - toyW / 2;
+    const clampedC = Math.max(minC, Math.min(maxC, center));
+    const pct = Math.max(0.03, Math.min(0.88, (clampedC - toyDrag.boxLeft) / Math.max(240, toyDrag.boxWidth)));
+    state.prefs.toyPct = pct;
+    state.toyPct = pct;
+    const tx = Math.round(clampedC - toyW / 2);
+    toyEl.style.left = `${tx}px`;
+    if (getActiveSeason() === 'winter') {
+      toyGlowEl.style.left = `${tx - 42}px`;
+    }
+  };
+  const onToyPointerUp = (e) => {
+    if (!toyDrag || e.pointerId !== toyDrag.id) return;
+    const wasMoved = toyDrag.moved;
+    try { toyEl.releasePointerCapture(e.pointerId); } catch (_) {}
+    toyEl.classList.remove('is-dragging');
+    toyDrag = null;
+    if (wasMoved) {
+      savePrefs(state.prefs);
+    } else {
+      triggerToyInteract(e);
+    }
+  };
+  toyEl.addEventListener('pointerdown', onToyPointerDown);
+  toyEl.addEventListener('pointermove', onToyPointerMove);
+  toyEl.addEventListener('pointerup', onToyPointerUp);
+  toyEl.addEventListener('pointercancel', onToyPointerUp);
+  careSeg.addEventListener('click', onCareClick);
+  personaSeg.addEventListener('click', onPersonaClick);
+  ambSeg.addEventListener('click', onAmbClick);
+  updNotesBtn.addEventListener('click', onUpdNotesToggle);
+  quotesExpBtn.addEventListener('click', onQuotesExport);
+  quotesImpBtn.addEventListener('click', onQuotesImportClick);
+  quotesFileEl.addEventListener('change', onQuotesFileChange);
   propEl.addEventListener('click', onPropClick);
   toastEl.addEventListener('click', onToastClick);
   bdayInputEl.addEventListener('change', onBdayChange);
@@ -6846,7 +8111,7 @@
     }
   };
   window.__geminiPetSetPose = (pose) => {
-    const allowed = ['sit', 'wink', 'happy', 'sleep', 'pout', 'wave', 'dangle', 'fall', 'think', 'nom', 'stretch', 'peek', 'shiver', 'pat', 'dizzy', 'typing', 'send'];
+    const allowed = ['sit', 'wink', 'happy', 'sleep', 'pout', 'wave', 'dangle', 'fall', 'think', 'nom', 'stretch', 'peek', 'shiver', 'pat', 'dizzy', 'typing', 'send', 'toy_campfire', 'toy_kite', 'toy_pinwheel', 'toy_leafpile'];
     if (!allowed.includes(pose)) return;
     const now = Date.now();
     state.nextActionAt = now + 9000;
@@ -6867,6 +8132,10 @@
     if (pose === 'shiver') { triggerTransientPose('shiver', FRAMES.shiver, 'gp-anim-shiver', 6000); return; }
     if (pose === 'pat') { triggerTransientPose('pat', FRAMES.pat, 'gp-anim-pat', 6000); return; }
     if (pose === 'dizzy') { triggerTransientPose('dizzy', FRAMES.dizzy, 'gp-anim-dizzy', 6000); return; }
+    if (pose === 'toy_campfire') { triggerTransientPose('toy_campfire', FRAMES.toyCampfire, 'gp-anim-sit', 6200); return; }
+    if (pose === 'toy_kite') { triggerTransientPose('toy_kite', FRAMES.toyKite, 'gp-anim-happy', 4600); return; }
+    if (pose === 'toy_pinwheel') { triggerTransientPose('toy_pinwheel', FRAMES.toyPinwheel, 'gp-anim-happy', 4600); return; }
+    if (pose === 'toy_leafpile') { triggerTransientPose('toy_leafpile', FRAMES.toyLeafpile, 'gp-anim-land', 4200); return; }
     state.mode = 'sit'; setFrame(FRAMES.sitIdle); actor.className = 'gp-anim-sit';
   };
   window.__geminiPetSetQuota = (payload) => {
@@ -6918,10 +8187,21 @@
     actor.removeEventListener('mouseleave', onMouseLeave);
     actor.removeEventListener('mousemove', onActorMouseMove);
     actor.removeEventListener('contextmenu', onContextMenu);
+    stopAmbient();
+    toyEl.removeEventListener('pointerdown', onToyPointerDown);
+    toyEl.removeEventListener('pointermove', onToyPointerMove);
+    toyEl.removeEventListener('pointerup', onToyPointerUp);
+    toyEl.removeEventListener('pointercancel', onToyPointerUp);
+    careSeg.removeEventListener('click', onCareClick);
+    personaSeg.removeEventListener('click', onPersonaClick);
+    ambSeg.removeEventListener('click', onAmbClick);
+    updNotesBtn.removeEventListener('click', onUpdNotesToggle);
+    quotesExpBtn.removeEventListener('click', onQuotesExport);
+    quotesImpBtn.removeEventListener('click', onQuotesImportClick);
+    quotesFileEl.removeEventListener('change', onQuotesFileChange);
     propEl.removeEventListener('click', onPropClick);
     toastEl.removeEventListener('click', onToastClick);
     bdayInputEl.removeEventListener('change', onBdayChange);
-    cityInputEl.removeEventListener('change', onCityChange);
     tourReplayBtn.removeEventListener('click', onTourReplay);
     menuEl.removeEventListener('click', onMenuClick);
     recallBtn.removeEventListener('click', onRecall);
@@ -6942,7 +8222,6 @@
     unbindQuiet();
     cityInputEl.removeEventListener('change', onCityChangeEvt);
     cityInputEl.removeEventListener('keydown', onCityKeydown);
-    bdayInputEl.removeEventListener('change', onBdayChange);
     unbindWeather();
     sizeSeg.removeEventListener('click', onSelectSize);
     document.removeEventListener('input', onComposerInput, true);
