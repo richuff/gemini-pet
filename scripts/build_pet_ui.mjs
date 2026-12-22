@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,14 +7,22 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
 const spritesPath = path.join(root, 'assets', 'sprites.json');
-const tplPath = path.join(root, 'sidecars', 'gemini-pet', 'pet_ui.template.js');
+const srcDir = path.join(root, 'sidecars', 'gemini-pet', 'src');
+const legacyTplPath = path.join(root, 'sidecars', 'gemini-pet', 'pet_ui.template.js');
 const outPath = path.join(root, 'sidecars', 'gemini-pet', 'pet_ui.js');
 const packsDir = path.join(root, 'sidecars', 'gemini-pet', 'packs');
 
 const sprites = JSON.parse(readFileSync(spritesPath, 'utf8'));
-const tpl = readFileSync(tplPath, 'utf8');
+let tpl;
+if (existsSync(srcDir)) {
+  const parts = readdirSync(srcDir).filter((f) => f.endsWith('.js')).sort();
+  if (!parts.length) throw new Error(`No .js module files found in ${srcDir}`);
+  tpl = parts.map((f) => readFileSync(path.join(srcDir, f), 'utf8')).join('');
+} else {
+  tpl = readFileSync(legacyTplPath, 'utf8');
+}
 
-// 按服饰拆分懒加载皮肤包：仅将 default 21 帧内嵌进 pet_ui.js，其余套装放入 sidecars/gemini-pet/packs/<outfit>.json
+// 按服饰拆分懒加载皮肤包：仅将 default 帧内嵌进 pet_ui.js，其余套装放入 sidecars/gemini-pet/packs/<outfit>.json
 const KNOWN_OUTFITS = ['santa', 'cny', 'moon', 'witch'];
 const baseFrames = {};
 const outfitPacks = {};

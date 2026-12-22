@@ -36,7 +36,9 @@ A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-
 - **Personas, `quotes.json`, Web Audio Ambience & Sky Vignette**: 4 built-in personas (`Default / Tsun / Sweet / Snarky`) with JSON import/export, zero-asset ambient sounds (`Off / Auto / Rain / Hearth / Purr`), time-of-day sky corner vignette (with shooting stars on clear nights), independent **Care reminder** (`Off / 45m / 60m` with clickable `Done!`), and inline **`▸ Notes`** release highlights.
 - **Interactive Treats, Toys & 15s Mini-Game**: Feed **Antigravity icon candy**, toss a **golden star** to chase or a **draggable bouncing purple yarn ball** (`Esc` to clear), play **Catch stars (15s)** from the right-click menu, click seasonal props, enjoy **headpat combos** (6+ = shy dodge!), **typing flow notes** (`♪`/`♫`), subtle **cursor lean**, and outfit-matched particles & birthday/anniversary wishes.
 - **Polaroid Share Card (`📷 Card`)**: Export a `540×720` PNG snapshot of your current outfit, Bond level, streak, achievements, today's recap, and daily fortune right from the **Bond** tab.
-- **Optional Live Weather (`open-meteo`, default `Off`)**: Free, no-API-key city weather lookup with bilingual condition labels (`☀ Clear 15°` / `🌧 Rain 12°` / `❄ Snow -1°`), Chinese city name support, Enter-to-query, loading/error pills, rain streaks/ripples, and auto snow in `Season = Auto`.
+- **Footer Weather Pill & Header Countdown**: Live weather (`☀ Clear 15°` / `⛅ Cloudy 14°`) sits right next to `Just now` across all 4 tabs (cached `30 min` in `state.json`), and the nearest festival/birthday countdown (`🎄 Christmas in 3d`) sits right beside the panel title (hover for next 3).
+- **Backup/Restore, 4 Share-Card Themes & RPS Mini-Game**: One-click JSON backup/restore in Settings, 4 export themes (`Classic / Stars / Frost / Sakura`), instant **`✊ ✋ ✌`** Rock-Paper-Scissors right inside the speech bubble, and smooth **Focus × Ambience** fade-in/out.
+- **Zero-Scroll 2-Column Settings & Modular Build**: Compact 2-column toggle grid (`434px` zero-scroll in both EN & ZH), throttled `rAF` hot paths, durable disk `state.json` persistence, 6 clean modules under `sidecars/gemini-pet/src/`, and `node scripts/check.mjs` smoke validation.
 - **Custom Skin Packs**: Dynamically scans `sidecars/gemini-pet/packs/*.json` with optional `name`/`nameZh`/`icon`/`autoDates`. See [Custom Skin Packs Guide](docs/CUSTOM_SKIN_PACKS.md).
 - **Atmosphere & Idle Care**: Seasonal walking **footprints**, subtle `dawn`/`dusk`/`night` glow, and 5-minute idle auto-sleep with stretch wake-up greeting.
 
@@ -68,7 +70,7 @@ A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-
 
 ### Option 1: Download Release Archive
 
-1. Download `gemini-pet-1.7.1.zip` from [Releases](https://github.com/richuff/gemini-pet/releases).
+1. Download `gemini-pet-1.8.0.zip` from [Releases](https://github.com/richuff/gemini-pet/releases).
 2. Extract it into your plugins directory (Windows: `%USERPROFILE%\.gemini\config\plugins\gemini-pet`; macOS/Linux: `~/.gemini/config/plugins/gemini-pet`).
 3. Enable the plugin:
    ```bash
@@ -90,7 +92,7 @@ powershell -ExecutionPolicy Bypass -File scripts/package-release.ps1
 
 ```text
 gemini-pet/
-├── plugin.json                        # Antigravity plugin manifest (v1.7.1)
+├── plugin.json                        # Antigravity plugin manifest (v1.8.0)
 ├── assets/
 │   ├── logo.png                       # Plugin icon
 │   ├── sprites.json                   # Full 125-frame WebP atlas

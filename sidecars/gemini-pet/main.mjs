@@ -25,7 +25,7 @@ const PACKS_DIR = path.join(__dirname, 'packs');
 const PLUGIN_JSON_PATH = path.resolve(__dirname, '..', '..', 'plugin.json');
 const DATA_DIR = path.join(homedir(), '.gemini', 'antigravity', 'sidecar_data', 'gemini-pet', 'gemini-pet', 'data');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
-const ALLOWED_STATE_KEYS = new Set(['prefs', 'lang', 'bond', 'memo', 'stats', 'qhist', 'quotes']);
+const ALLOWED_STATE_KEYS = new Set(['prefs', 'lang', 'bond', 'memo', 'stats', 'qhist', 'quotes', 'weather']);
 const MAX_STATE_BYTES = 512 * 1024;
 const UPDATE_CHECK_INTERVAL_MS = 24 * 3_600_000;
 
@@ -634,9 +634,9 @@ function compareSemver(a, b) {
 
 let lastUpdateInfo = null;
 let lastUpdateCheckAt = 0;
-let lastWeatherInfo = null;
-let lastWeatherKey = '';
-let lastWeatherCheckAt = 0;
+let lastWeatherInfo = (savedState.weather && savedState.weather.kind && !savedState.weather.error) ? savedState.weather : null;
+let lastWeatherKey = (lastWeatherInfo && typeof savedState.prefs?.weatherCity === 'string') ? savedState.prefs.weatherCity.trim().toLowerCase() : '';
+let lastWeatherCheckAt = (lastWeatherInfo && typeof lastWeatherInfo.updatedAt === 'number') ? lastWeatherInfo.updatedAt : 0;
 
 function fetchHttpsJson(hostname, reqPath, timeoutMs = 8000) {
   return new Promise((resolve) => {
@@ -723,6 +723,7 @@ async function fetchWeatherByCity(rawCity) {
   lastWeatherInfo = info;
   lastWeatherKey = city.toLowerCase();
   lastWeatherCheckAt = now;
+  applyStatePatch(JSON.stringify({ weather: info }));
   LOG(`[Weather] ${info.city}: ${info.kind} (${info.tempC}°C)`);
   return info;
 }

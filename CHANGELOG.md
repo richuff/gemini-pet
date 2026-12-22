@@ -2,6 +2,25 @@
 
 All notable changes to `gemini-pet` are documented in this file.
 
+## [1.8.0] - 2026-12-22
+
+### Added
+- **One-Click Full Backup / Restore (`Settings → Audio & Language → Backup`)**: Export/import a complete `gemini-pet-backup-YYYY-MM-DD.json` covering `prefs`, `lang`, `bond`, `memo`, `stats`, `qhist`, and `quotes`; restoring syncs both `localStorage` and durable disk `state.json` and refreshes all tabs live.
+- **Focus Timer × Ambient Soundscape Fade**: Smoothly fades Web Audio ambience (`Rain` / `Hearth` / `Purr` / `Auto`) in over `1.1s` when Focus starts and gently fades out over `0.85s` when paused, completed, or stopped.
+- **4 Share-Card Border Templates (`♥ Lv.x` tab)**: Switch between **Classic** (`白边`), **Stars** (`星空`), **Frost** (`冰晶`), and **Sakura** (`樱纸`) before exporting the `540×720` PNG card (`prefs.cardTheme`).
+- **Rock-Paper-Scissors Mini-Game (`Right-click → Play → Rock-Paper-Scissors`)**: Instant 1-second rounds right inside the speech bubble (`✊ ✋ ✌`) with pose/line reactions, `+1` bond XP per win, and `+2` bonus sparkles at a 3-win streak.
+- **Header Festival & Birthday Countdown Pill (`#gp-cd-head`)**: Displays the nearest upcoming festival or birthday right beside the `Gemini-chan` title across all 4 tabs (hover tooltip reveals the next 3 countdowns).
+- **Persistent Weather Cache (`30 min` TTL)**: Added `'weather'` to durable `state.json` so restarts immediately display cached weather on frame 0 without waiting for the network.
+- **One-Command Smoke Validator (`scripts/check.mjs`)**: Automatically validates modular `src/` layout, build success, JS syntax, `plugin.json` manifest, all `5 × 25 = 125` WebP frames, lazy packs, `PET_HASH` regex extraction, and all 8 durable state keys.
+
+### Changed
+- **Modular Source Architecture (`sidecars/gemini-pet/src/`)**: Losslessly split the 8,568-line `pet_ui.template.js` into 6 ordered modules (`01_bootstrap_i18n.js` .. `06_loop_events.js`) concatenated by `scripts/build_pet_ui.mjs` (verified byte-for-byte identical SHA-256 hash prior to subsequent features).
+- **Zero-Scroll 2-Column Settings Grid**: Packed short `Off/On` toggles into compact `.gp-set-grid` pairs and tightened EN `Persona` pills so **both ZH and EN** fit completely with zero scroll (`434px === 434px`) and zero horizontal overflow.
+- **Footer Live Weather Pill**: Relocated `#gp-weather-pill` right beside `Just now` / `刚刚更新` in the panel footer (visible on all 4 tabs) and widened the city input in Settings (`56px → 78px`).
+
+### Performance
+- **Idle `rAF` Hot-Path Throttling**: Cached `detectDarkMode()` (`500ms`), `findComposer()` DOM node + rect (`120ms` idle; live during drag/walk/game/bubble), and `hasBlockingModal()` (`250ms`), eliminating per-frame `60fps` full-page style/DOM probes.
+
 ## [1.7.1] - 2026-12-22
 
 ### Fixed
