@@ -2,8 +2,8 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "gemini-pet",
   "displayName": "Gemini-chan Pet",
-  "version": "1.9.0",
-  "description": "Animated Q-version Gemini-chan (哈基米猫娘) desktop pet for Antigravity — 175 lazy-loaded frames across 7 outfits (incl. Starry Night Sailor JK & Sweet Lolita), durable disk state.json persistence, multi-window sync, custom Warn %, morning recap, zero-scroll 2-column Settings, footer weather pill, header countdown, 4 share-card themes, RPS mini-game & JSON backup/restore.",
+  "version": "1.10.0",
+  "description": "Animated Q-version Gemini-chan (哈基米猫娘) desktop pet for Antigravity — 175 lazy-loaded frames across 7 outfits, emoji-free nested Settings Hub & right-click submenus with linear SVG icons, visual Wardrobe & daily random outfit, 5 panel color themes, one-click .json skin import, Companion Recap poster, typing combo, bedtime hint & durable disk state.json persistence.",
   "license": "MIT",
   "logo": "assets/logo.png",
   "author": {

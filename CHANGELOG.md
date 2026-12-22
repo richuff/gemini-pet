@@ -2,6 +2,24 @@
 
 All notable changes to `gemini-pet` are documented in this file.
 
+## [1.10.0] - 2026-12-22
+
+### Changed
+- **Multi-Level Settings Hub (`#gp-settings-panel`) & Emoji-Free Linear SVG Redesign**:
+  - Refactored the flat crowded Settings sheet into a crisp **2-level drill-down Hub (`272px` zero-scroll)** with 5 grouped categories (`Appearance`, `Companion`, `Focus & Alerts`, `Audio`, `System & Data`) showing live right-side value summaries and chevrons.
+  - Clicking any row slides into a clean, airy single-column subpage with a `‹ Back` breadcrumb header (plus `Esc` step-back navigation: Wardrobe → Subpage → Hub → Close) and synchronous `positionBubble()` alignment.
+  - Replaced scattered color emojis across Settings, subpages, Wardrobe headers/cards, Season/Outfit tracks, and the right-click menu with **20+ uniform `14px` monochrome linear SVG icons (`stroke="currentColor"`)** — keeping color solely for `#gp-theme-dots` and character thumbnails.
+- **Nested Right-Click Context Menu (`#gemini-pet-menu`)**: Compacted into 3 hover/click submenu branches (`Play ›`, `Quick Controls ›`, `Look & Scene ›` incl. direct `Open Wardrobe`), hairline divider, `Settings`, and `Hide 1 hour` (`Alt+Shift+P` keycap), with automatic viewport edge-flipping and full `Esc` dismissal.
+
+### Added
+- **Visual Wardrobe & Daily Random Outfit (`Appearance → Outfit → Wardrobe`)**: 3-column thumbnail grid (`3+3+1`, compact `align-content: start`) displaying real `sit_idle` sprites, theme-matched active border, and deterministic **`Daily random`** toggle (`prefs.randomDaily`, persisted in `state.json`).
+- **5 Panel Color Themes (`prefs.uiTheme`)**: Live light/dark-aware swatches for **Lilac**, **Sakura**, **Mint**, **Latte**, and **Obsidian**.
+- **One-Click Skin Pack `.json` Import**: Added `+ Import .json` inside the Wardrobe modal backed by strict validation (`id`, `<= 3 MB`, `sit_idle` data URI) and atomic write (`tmp` + `rename`) in `main.mjs` (`importPack:`).
+- **Companion Recap Poster (`♥ Lv.x → Recap`)**: Exports a `540×720` PNG poster summarizing total messages, completed tasks, focus minutes, treats fed, favorite outfit, latest coding hour, and achievements using the selected share-card border theme.
+- **Typing Flow Combo Milestones**: Pure CSS one-shot floating `♪ Combo ×30 / ×80 / ×150!` feedback with zero per-frame JS overhead (auto-muted in Quiet / reduced-motion modes).
+- **Gentle Late-Night Bedtime Hint (`00:30–04:00`)**: At most once per night (`bond.bedtimeHintDay`), skipped during Quiet mode or active generation.
+- **Animated README Demo GIF & Showcase**: Added `docs/v1.10-demo.gif` (`162 KB`) and `docs/v1.10-showcase.png`.
+
 ## [1.9.0] - 2026-12-22
 
 ### Added

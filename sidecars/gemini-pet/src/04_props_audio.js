@@ -1108,11 +1108,12 @@
       : `<button type="button" class="gp-fortune-btn" id="gp-fortune-draw-btn">🎴 ${escapeHtml(tr.fortuneBtn)}</button>`;
     bondDrawerEl.innerHTML = `
       <div class="gp-bd-hero">
-        <div class="gp-bd-head">
-          <span class="gp-bd-lv">♥ Lv.${lv}</span>
-          <div style="display:flex;align-items:center;gap:7px">
-            <span class="gp-bd-streak">${escapeHtml(tr.bondDayBadge(days))} · 🔥 ${escapeHtml(tr.bondStreak(state.bond.streak || 1))}</span>
-            <button type="button" class="gp-card-btn" id="gp-share-card-btn">📷 ${escapeHtml(tr.shareCardBtn)}</button>
+        <div class="gp-bd-head" style="gap:4px">
+          <span class="gp-bd-lv" style="white-space:nowrap">♥ Lv.${lv}</span>
+          <div style="display:flex;align-items:center;gap:4px;min-width:0">
+            <span class="gp-bd-streak" style="font-size:9px;white-space:nowrap">${escapeHtml(tr.bondDayBadge(days).replace(/\s+/g, ''))}·🔥${escapeHtml(tr.bondStreak(state.bond.streak || 1).replace(/\s+/g, ''))}</span>
+            <button type="button" class="gp-card-btn" id="gp-share-card-btn" style="padding:2px 5px;font-size:9px;white-space:nowrap">📷 ${escapeHtml(tr.shareCardBtn)}</button>
+            <button type="button" class="gp-card-btn" id="gp-recap-card-btn" style="padding:2px 5px;font-size:9px;white-space:nowrap">📊 ${escapeHtml(tr.recapBtn)}</button>
           </div>
         </div>
         <div class="gp-bd-xp-row"><div class="gp-bd-xp-track"><div class="gp-bd-xp-fill" style="width:${pct}%"></div></div><span class="gp-bd-xp-txt">${escapeHtml(xpTxt)}</span></div>
@@ -1141,6 +1142,13 @@
         exportShareCard();
       };
     }
+    const recapBtn = document.getElementById('gp-recap-card-btn');
+    if (recapBtn) {
+      recapBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        exportRecapPoster();
+      };
+    }
     const ctWrap = document.getElementById('gp-card-themes');
     if (ctWrap) {
       ctWrap.onclick = (ev) => {
@@ -1152,6 +1160,139 @@
         renderBondDrawer();
       };
     }
+  }
+
+  function renderWardrobe() {
+    if (!wardrobeEl || !wdGridEl) return;
+    const tr = L();
+    const isZh = state.prefs.lang === 'zh';
+    if (wdTitleTxt) wdTitleTxt.textContent = tr.wardrobeTitle;
+    wdDailyLbl.textContent = tr.wardrobeDaily;
+    wdDailyChk.checked = Boolean(state.prefs.randomDaily);
+    wdImpBtn.textContent = tr.wardrobeImport;
+    const list = ['default', ...OUTFIT_ORDER.filter((k) => k !== 'auto' && k !== 'default' && hasOutfitPack(k))];
+    list.forEach((k) => { if (k !== 'default') ensurePackLoaded(k); });
+    const activePref = state.prefs.outfit || 'auto';
+    const activeReal = getActiveOutfit();
+    const fallbackNames = {
+      default: isZh ? '星轨常服' : 'Default',
+      santa: isZh ? '圣诞' : 'Santa',
+      cny: isZh ? '新年' : 'CNY',
+      moon: isZh ? '中秋' : 'Moon',
+      witch: isZh ? '万圣魔女' : 'Witch',
+      jk: isZh ? '水手服 JK' : 'JK Sailor',
+      lolita: isZh ? '洛丽塔' : 'Lolita',
+    };
+    wdGridEl.innerHTML = list.map((k) => {
+      const meta = CUSTOM_PACK_META[k];
+      const name = meta ? (isZh ? meta.nameZh : meta.name) : (fallbackNames[k] || k);
+      const src = (k === 'default' ? F.sit_idle : F[`${k}_sit_idle`]) || F.sit_idle || '';
+      const isOn = activePref === k || (activePref === 'auto' && activeReal === k);
+      return `<button type="button" class="gp-wd-card${isOn ? ' on' : ''}" data-wd-outfit="${escapeHtml(k)}">${src ? `<img src="${src}" alt="" />` : ''}<span>${escapeHtml(name)}</span></button>`;
+    }).join('');
+  }
+
+  function exportRecapPoster() {
+    try {
+      const isZh = state.prefs.lang === 'zh';
+      const canvas = document.createElement('canvas');
+      canvas.width = 540;
+      canvas.height = 720;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const theme = state.prefs.cardTheme || 'polaroid';
+      const bgMap = {
+        polaroid: ['#f5f0ff', '#fff9fc', '#4c1d95', '#6b5b8c'],
+        starlight: ['#1e1b4b', '#312e81', '#fef08a', '#c7d2fe'],
+        frost: ['#e0f2fe', '#f8fafc', '#0369a1', '#475569'],
+        sakura: ['#ffe4e6', '#fff1f2', '#be123c', '#881337'],
+      };
+      const [c1, c2, fg, sub] = bgMap[theme] || bgMap.polaroid;
+      const g = ctx.createLinearGradient(0, 0, 540, 720);
+      g.addColorStop(0, c1);
+      g.addColorStop(1, c2);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 540, 720);
+      ctx.strokeStyle = theme === 'starlight' ? 'rgba(255,255,255,0.22)' : 'rgba(139,108,224,0.28)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(20, 20, 500, 680);
+
+      const b = state.bond || {};
+      const days = Math.max(1, dateDiffDays(b.firstDay || localDateStr(), localDateStr()) + 1);
+      const lv = getBondLevel(b.xp || 0);
+      const counts = b.outfitCounts || {};
+      const favKey = Object.entries(counts).sort((a, z) => z[1] - a[1])[0]?.[0] || getActiveOutfit();
+      const favMeta = CUSTOM_PACK_META[favKey];
+      const favName = favMeta ? (isZh ? favMeta.nameZh : favMeta.name) : favKey;
+      const lateHr = typeof b.latestCodingHour === 'number' && b.latestCodingHour >= 0 ? `${String(b.latestCodingHour).padStart(2, '0')}:xx` : '--';
+      const totalSent = Math.max(b.totalSent || 0, state.todayStats?.sent || 0);
+      const totalDone = Math.max(b.totalDone || 0, state.todayStats?.done || 0);
+      const totalFocus = Math.max(b.totalFocusMin || 0, state.todayStats?.focusMin || 0);
+      const totalFed = Math.max(b.totalFed || 0, state.todayStats?.fed || 0);
+      const achDone = ACHIEVEMENTS.filter((a) => a.check(b)).length;
+
+      ctx.fillStyle = fg;
+      ctx.font = 'bold 28px "Segoe UI","Microsoft YaHei UI",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(isZh ? '✦ Gemini娘 · 陪伴月报' : '✦ Gemini-chan · Companion Recap', 270, 74);
+      ctx.fillStyle = sub;
+      ctx.font = '15px "Segoe UI","Microsoft YaHei UI",sans-serif';
+      ctx.fillText(`${localDateStr()}  ·  Lv.${lv}  ·  ${days}${isZh ? '天' : 'd'}  ·  ${achDone}/${ACHIEVEMENTS.length} 🏆`, 270, 104);
+
+      const drawStatsAndSave = () => {
+        const tiles = [
+          [isZh ? '累计发消息' : 'Messages', String(totalSent)],
+          [isZh ? '完成任务' : 'Completed', String(totalDone)],
+          [isZh ? '专注总分钟' : 'Focus Min', `${totalFocus}m`],
+          [isZh ? '投喂次数' : 'Treats Fed', String(totalFed)],
+          [isZh ? '最常穿服饰' : 'Fav Outfit', `${OUTFIT_ICONS[favKey] || '✦'} ${favName}`],
+          [isZh ? '最晚编码时段' : 'Latest Hour', lateHr],
+        ];
+        tiles.forEach(([lbl, val], i) => {
+          const x = 44 + (i % 2) * 234;
+          const y = 398 + Math.floor(i / 2) * 86;
+          ctx.fillStyle = theme === 'starlight' ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.78)';
+          ctx.beginPath();
+          ctx.roundRect(x, y, 218, 72, 14);
+          ctx.fill();
+          ctx.fillStyle = sub;
+          ctx.font = '13px "Segoe UI","Microsoft YaHei UI",sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(lbl, x + 16, y + 26);
+          ctx.fillStyle = fg;
+          ctx.font = 'bold 21px "Segoe UI","Microsoft YaHei UI",sans-serif';
+          ctx.fillText(val, x + 16, y + 56);
+        });
+        ctx.textAlign = 'center';
+        ctx.fillStyle = sub;
+        ctx.font = '13px "Segoe UI","Microsoft YaHei UI",sans-serif';
+        ctx.fillText(isZh ? '感谢每一次并肩写代码 ✦ gemini-pet' : 'Thanks for coding together ✦ gemini-pet', 270, 680);
+
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = `gemini-chan-recap-${localDateStr()}.png`;
+        a.click();
+        playSfx('star');
+        showToast(L().recapDone, 3200, true);
+      };
+
+      const outfit = getActiveOutfit();
+      const src = (outfit !== 'default' && (F[`${outfit}_wave`] || F[`${outfit}_sit_happy`] || F[`${outfit}_sit_idle`])) || F.wave || F.sit_happy || F.sit_idle;
+      if (src) {
+        const im = new Image();
+        im.onload = () => {
+          const sc = Math.min(260 / im.width, 250 / im.height);
+          const nw = im.width * sc;
+          const nh = im.height * sc;
+          ctx.drawImage(im, 270 - nw / 2, 376 - nh, nw, nh);
+          drawStatsAndSave();
+        };
+        im.onerror = drawStatsAndSave;
+        im.src = src;
+      } else {
+        drawStatsAndSave();
+      }
+    } catch (_) {}
   }
 
   function exportShareCard() {
@@ -1476,6 +1617,24 @@
     }
     state.todayStats[field] = (state.todayStats[field] || 0) + delta;
     saveTodayStats(state.todayStats);
+    // 累计月报统计（最常穿服饰 / 最晚编码时段 / 总次数）
+    if (state.bond) {
+      const mapField = { sent: 'totalSent', done: 'totalDone', focusMin: 'totalFocusMin', fed: 'totalFed' };
+      const tk = mapField[field];
+      if (tk) state.bond[tk] = (state.bond[tk] || 0) + delta;
+      if (!state.bond.outfitCounts || typeof state.bond.outfitCounts !== 'object') state.bond.outfitCounts = {};
+      const actO = getActiveOutfit();
+      state.bond.outfitCounts[actO] = (state.bond.outfitCounts[actO] || 0) + 1;
+      const hr = new Date().getHours();
+      if (hr >= 0 && hr <= 4) {
+        if (state.bond.latestCodingHour < 0 || state.bond.latestCodingHour > 4 || hr > state.bond.latestCodingHour) {
+          state.bond.latestCodingHour = hr;
+        }
+      } else if (state.bond.latestCodingHour < 0 || (state.bond.latestCodingHour >= 5 && hr > state.bond.latestCodingHour)) {
+        state.bond.latestCodingHour = hr;
+      }
+      saveBond(state.bond);
+    }
     if (state.activeTab === 'notes') renderStatsCard();
   }
 
@@ -1607,18 +1766,48 @@
     burstSparkles(7);
   }
 
+  function closeMenuBranches() {
+    menuEl.querySelectorAll('.gp-menu-branch').forEach((br) => {
+      br.classList.remove('is-open', 'is-flip-left');
+      const sub = br.querySelector('.gp-submenu');
+      if (sub) sub.style.top = '';
+    });
+  }
+
+  function openMenuBranch(branchEl) {
+    closeMenuBranches();
+    if (!branchEl) return;
+    branchEl.classList.add('is-open');
+    const sub = branchEl.querySelector('.gp-submenu');
+    if (!sub) return;
+    sub.style.top = '-5px';
+    const brRect = branchEl.getBoundingClientRect();
+    const sw = sub.offsetWidth || 188;
+    const sh = sub.offsetHeight || 160;
+    if (brRect.right + sw + 12 > window.innerWidth) {
+      branchEl.classList.add('is-flip-left');
+    }
+    const subTopAbs = brRect.top - 5;
+    if (subTopAbs + sh > window.innerHeight - 10) {
+      const shift = Math.min(brRect.top - 10, (subTopAbs + sh) - (window.innerHeight - 10));
+      sub.style.top = `${Math.round(-5 - shift)}px`;
+    }
+  }
+
   function closeMenu() {
     state.menuOpen = false;
+    closeMenuBranches();
     menuEl.classList.remove('gp-open');
   }
 
   function openMenu(x, y) {
     syncSettingsUI();
+    closeMenuBranches();
     state.menuOpen = true;
     menuEl.classList.add('gp-open');
     const ar = actor.getBoundingClientRect();
-    const mw = menuEl.offsetWidth || 168;
-    const mh = menuEl.offsetHeight || 205;
+    const mw = menuEl.offsetWidth || 192;
+    const mh = menuEl.offsetHeight || 180;
     const left = Math.max(10, Math.min(window.innerWidth - mw - 10, x - mw / 2));
     const top = Math.max(10, Math.min(window.innerHeight - mh - 10, ar.top - mh - 12));
     menuEl.style.left = `${Math.round(left)}px`;

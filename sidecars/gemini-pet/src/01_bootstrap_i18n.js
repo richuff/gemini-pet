@@ -89,6 +89,39 @@
   const SEASON_ORDER = ['auto', 'spring', 'summer', 'autumn', 'winter', 'off'];
   const OUTFIT_ORDER = ['auto', 'default', 'santa', 'cny', 'moon', 'witch', 'jk', 'lolita'];
   const OUTFIT_ICONS = { default: '✦', santa: '🎄', cny: '🏮', moon: '🌕', witch: '🎃', jk: '🏫', lolita: '🎀' };
+  const OUTFIT_SHORT_NAMES = {
+    en: { auto: 'Auto', default: 'Base', santa: 'Santa', cny: 'CNY', moon: 'Moon', witch: 'Witch', jk: 'JK', lolita: 'Lolita' },
+    zh: { auto: '自动', default: '常服', santa: '圣诞', cny: '新年', moon: '中秋', witch: '万圣', jk: 'JK', lolita: '洛丽塔' },
+  };
+  const SEASON_SHORT_NAMES = {
+    en: { auto: 'Auto', spring: 'Spr', summer: 'Sum', autumn: 'Aut', winter: 'Win', off: 'Off' },
+    zh: { auto: '自动', spring: '春', summer: '夏', autumn: '秋', winter: '冬', off: '关' },
+  };
+  const GP_SVG_PATHS = {
+    palette: '<circle cx="13.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".6" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".6" fill="currentColor"/><path d="M12 2a10 10 0 0 0 0 20c1.4 0 2.2-.9 2.2-2 0-.6-.2-1.1-.5-1.5-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.3A4.5 4.5 0 0 0 22 10.7C22 5.9 17.5 2 12 2Z"/>',
+    sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    volume: '<path d="M11 5L6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12"/>',
+    volumeOff: '<path d="M11 5L6 9H3v6h3l5 4V5Z"/><path d="M22 9l-6 6"/><path d="M16 9l6 6"/>',
+    sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>',
+    hanger: '<path d="M12 6a2 2 0 1 0-2-2"/><path d="M12 6v2l8 5.5a1.5 1.5 0 0 1-.8 2.7H4.8a1.5 1.5 0 0 1-.8-2.7L12 8Z"/>',
+    leaf: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.9-5.5 5.1-6.7"/>',
+    gamepad: '<rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4"/><circle cx="16.5" cy="10.5" r=".7" fill="currentColor"/><circle cx="18.5" cy="13.5" r=".7" fill="currentColor"/>',
+    toggle: '<rect x="2" y="6" width="20" height="12" rx="6"/><circle cx="16" cy="12" r="3"/>',
+    gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+    star: '<polygon points="12 3 14.9 8.9 21.4 9.8 16.7 14.4 17.8 20.9 12 17.8 6.2 20.9 7.3 14.4 2.6 9.8 9.1 8.9 12 3"/>',
+    disc: '<circle cx="12" cy="12" r="9"/><path d="M5 9c4 2 10 2 14 0M5 15c4-2 10-2 14 0M12 3c2 4 2 14 0 18"/>',
+    flame: '<path d="M12 3c2 3 5 5.3 5 9.5a5 5 0 0 1-10 0C7 9.4 9.2 6.8 10.6 5.4c.2 1.6 1 2.6 1.9 3.1C12.1 6.3 11.9 4.6 12 3Z"/>',
+    hand: '<path d="M18 11V6a1.5 1.5 0 0 0-3 0v4"/><path d="M15 10V4.5a1.5 1.5 0 0 0-3 0V10"/><path d="M12 10V5.5a1.5 1.5 0 0 0-3 0V12"/><path d="M9 12v-1.5a1.5 1.5 0 0 0-3 0V15a6 6 0 0 0 12 0v-4Z"/>',
+    ticket: '<path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4V7Z"/><path d="M12 8v8"/>',
+    move: '<path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/>',
+    minimize: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M13 13h5v4h-5z"/>',
+    refresh: '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>',
+    eyeOff: '<path d="M17.9 17.9A10.1 10.1 0 0 1 12 20c-7 0-10-8-10-8a18.5 18.5 0 0 1 5.1-5.9"/><path d="M9.9 4.2A9.1 9.1 0 0 1 12 4c7 0 10 8 10 8a18.5 18.5 0 0 1-2.2 3.2"/><path d="M2 2l20 20"/>',
+    chevRight: '<path d="M9 6l6 6-6 6"/>',
+    chevLeft: '<path d="M15 6l-6 6 6 6"/>',
+  };
+  const gpSvg = (name, size = 14) => `<svg class="gp-svg-ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GP_SVG_PATHS[name] || ''}</svg>`;
   const OUTFIT_PARTICLES = {
     santa: { glyphs: ['❄', '🔔', '✦', '⋆'], colors: ['#fef08a', '#f87171', '#e0f2fe', '#ffffff'] },
     cny: { glyphs: ['🏮', '✦', '💰', '⋆'], colors: ['#facc15', '#ef4444', '#fb923c', '#fde047'] },
@@ -521,7 +554,7 @@
       rpsLose: (g) => `${g} Hehe, I win! Rematch? ♪`,
       rpsDraw: (g) => `${g} Tie! Great minds think alike ✦`,
       cdToday: (n) => `🎉 Today is ${n}!`,
-      cdDays: (n, d) => `${n} in ${d}d`,
+      cdDays: (n, d) => `${n} ${d}d`,
       cdBday: 'Birthday',
       cdXmas: 'Christmas',
       cdNY: 'New Year',
@@ -531,6 +564,33 @@
       toastLowPct: (p) => `Quota dipped below ${p}% — pace yourself~`,
       toastCritPct: (p) => `Quota below ${p}%! Time for a little break!`,
       morningRecap: (s) => `☀️ Yesterday: ${s.sent} sent · ${s.done} done · ${s.focusMin}m focus · ${s.fed} fed! Ready today? ✦`,
+      wardrobeBtn: 'Wardrobe',
+      wardrobeTitle: 'Outfit Wardrobe',
+      wardrobeDaily: 'Daily random',
+      wardrobeImport: '+ Import .json',
+      packImported: (id) => `Imported skin pack "${id}"! 🎀`,
+      packImportFail: (e) => `Skin import failed (${e})`,
+      themeLabel: 'Theme',
+      themeNames: { lilac: 'Lilac', sakura: 'Sakura', mint: 'Mint', latte: 'Latte', obsidian: 'Obsidian' },
+      recapBtn: 'Recap',
+      recapDone: 'Recap poster exported! 📊',
+      typingCombo: (n) => `♪ Combo ×${n}!`,
+      bedtimeHint: 'Late night already~ Remember to rest your eyes soon 🌙',
+      setBack: 'Back',
+      hubAppearance: 'Appearance',
+      hubAppearanceSub: 'Theme, season & outfit',
+      hubCompanion: 'Companion',
+      hubCompanionSub: 'Weather, persona & quiet',
+      hubFocus: 'Focus & Alerts',
+      hubFocusSub: 'Timer, warn line & care',
+      hubAudio: 'Audio',
+      hubAudioSub: 'Chime, SFX & ambience',
+      hubSystem: 'System & Data',
+      hubSystemSub: 'Language, updates & backup',
+      menuBranchPlay: 'Play',
+      menuBranchQuick: 'Quick Controls',
+      menuBranchLook: 'Look & Scene',
+      menuWardrobe: 'Open Wardrobe',
     },
     zh: {
       actorTitle: '单击查看周额度/五小时额度 · 拖拽提起 · 双击切换漫步/固定',
@@ -757,6 +817,33 @@
       toastLowPct: (p) => `额度低于 ${p}% 啦，稍微省着点用哦~`,
       toastCritPct: (p) => `额度不足 ${p}%！快歇口气呀！`,
       morningRecap: (s) => `☀️ 昨日战绩：发 ${s.sent} · 完成 ${s.done} · 专注 ${s.focusMin}m · 投喂 ${s.fed}，今天继续加油鸭 ✦`,
+      wardrobeBtn: '衣橱',
+      wardrobeTitle: '换装衣橱',
+      wardrobeDaily: '每日随机',
+      wardrobeImport: '+ 导入皮肤包',
+      packImported: (id) => `已导入皮肤包「${id}」！🎀`,
+      packImportFail: (e) => `皮肤包导入失败（${e}）`,
+      themeLabel: '主题',
+      themeNames: { lilac: '星轨紫', sakura: '樱粉', mint: '薄荷', latte: '拿铁', obsidian: '曜石' },
+      recapBtn: '月报',
+      recapDone: '陪伴月报海报已导出！📊',
+      typingCombo: (n) => `♪ 连击 ×${n}!`,
+      bedtimeHint: '夜深啦～记得早点休息，别太熬夜哦 🌙',
+      setBack: '返回',
+      hubAppearance: '外观与主题',
+      hubAppearanceSub: '配色、季节、服饰与尺寸',
+      hubCompanion: '互动与天气',
+      hubCompanionSub: '天气联动、性格、生日与静音',
+      hubFocus: '专注与提醒',
+      hubFocusSub: '专注番茄、预警线与轻关怀',
+      hubAudio: '声音与环境',
+      hubAudioSub: '提示音、轻音效与白噪音',
+      hubSystem: '系统与数据',
+      hubSystemSub: '语言、检查更新与存档备份',
+      menuBranchPlay: '互动玩耍',
+      menuBranchQuick: '快捷开关',
+      menuBranchLook: '装扮与场景',
+      menuWardrobe: '打开衣橱',
     },
   };
   const detectSeason = () => {
@@ -808,12 +895,14 @@
           cursorTrail: Boolean(p.cursorTrail),
           cardTheme: ['polaroid', 'starlight', 'frost', 'sakura'].includes(p.cardTheme) ? p.cardTheme : 'polaroid',
           warnPct: [15, 20, 30, 40].includes(Number(p.warnPct)) ? Number(p.warnPct) : 20,
+          uiTheme: ['lilac', 'sakura', 'mint', 'latte', 'obsidian'].includes(p.uiTheme) ? p.uiTheme : 'lilac',
+          randomDaily: Boolean(p.randomDaily),
         };
       }
     } catch (_) {}
     let hasBondHistory = false;
     try { hasBondHistory = Boolean(localStorage.getItem(BOND_STORAGE_KEY)); } catch (_) {}
-    return { pct: 0.86, wander: true, season: 'auto', lang: savedLang || 'en', sound: false, alerts: true, pomo: 0, outfit: 'auto', aura: true, hideUntil: 0, scale: 1, dimIdle: false, sfx: false, resetBell: false, birthday: '', onboarded: hasBondHistory, checkUpdates: true, collapsedPools: [], weatherEnabled: false, weatherCity: '', quiet: false, stillMode: false, persona: 'default', ambient: 'off', careMin: 0, toyPct: null, miniMode: false, cursorTrail: false, cardTheme: 'polaroid', warnPct: 20 };
+    return { pct: 0.86, wander: true, season: 'auto', lang: savedLang || 'en', sound: false, alerts: true, pomo: 0, outfit: 'auto', aura: true, hideUntil: 0, scale: 1, dimIdle: false, sfx: false, resetBell: false, birthday: '', onboarded: hasBondHistory, checkUpdates: true, collapsedPools: [], weatherEnabled: false, weatherCity: '', quiet: false, stillMode: false, persona: 'default', ambient: 'off', careMin: 0, toyPct: null, miniMode: false, cursorTrail: false, cardTheme: 'polaroid', warnPct: 20, uiTheme: 'lilac', randomDaily: false };
   };
   const loadBond = () => {
     const today = localDateStr();
@@ -844,11 +933,21 @@
           outfitsSeen: Array.isArray(p.outfitsSeen) ? p.outfitsSeen.filter((x) => typeof x === 'string') : [],
           lastCelebratedKey: typeof p.lastCelebratedKey === 'string' ? p.lastCelebratedKey : '',
           starGameBest: typeof p.starGameBest === 'number' ? p.starGameBest : 0,
+          totalSent: typeof p.totalSent === 'number' ? p.totalSent : 0,
+          totalDone: typeof p.totalDone === 'number' ? p.totalDone : 0,
+          totalFocusMin: typeof p.totalFocusMin === 'number' ? p.totalFocusMin : 0,
+          totalFed: typeof p.totalFed === 'number' ? p.totalFed : 0,
+          outfitCounts: (p.outfitCounts && typeof p.outfitCounts === 'object') ? p.outfitCounts : {},
+          latestCodingHour: typeof p.latestCodingHour === 'number' ? p.latestCodingHour : -1,
+          bedtimeHintDay: typeof p.bedtimeHintDay === 'string' ? p.bedtimeHintDay : '',
+          dailyOutfitDay: typeof p.dailyOutfitDay === 'string' ? p.dailyOutfitDay : '',
+          dailyOutfit: typeof p.dailyOutfit === 'string' ? p.dailyOutfit : '',
+          morningRecapDay: typeof p.morningRecapDay === 'string' ? p.morningRecapDay : '',
         };
       }
     } catch (_) {}
     if (!b) {
-      b = { firstDay: today, xp: 0, pats: 0, feeds: 0, checks: 0, stars: 0, fortunes: 0, fortuneDay: '', streak: 1, lastActiveDay: today, nightSeen: isNightNow, outfitsSeen: [], lastCelebratedKey: '', starGameBest: 0 };
+      b = { firstDay: today, xp: 0, pats: 0, feeds: 0, checks: 0, stars: 0, fortunes: 0, fortuneDay: '', streak: 1, lastActiveDay: today, nightSeen: isNightNow, outfitsSeen: [], lastCelebratedKey: '', starGameBest: 0, totalSent: 0, totalDone: 0, totalFocusMin: 0, totalFed: 0, outfitCounts: {}, latestCodingHour: -1, bedtimeHintDay: '', dailyOutfitDay: '', dailyOutfit: '', morningRecapDay: '' };
     }
     try { localStorage.setItem(BOND_STORAGE_KEY, JSON.stringify(b)); } catch (_) {}
     return b;

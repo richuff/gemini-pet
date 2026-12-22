@@ -396,6 +396,17 @@
         }
       }
     }
+    // #8 深夜 00:30–04:00 温柔催睡（每晚最多提醒 1 次）
+    if (!state.prefs.quiet && !state.isGenerating && !state.bubbleOpen && !hide) {
+      const dtNow = new Date(now);
+      const mins = dtNow.getHours() * 60 + dtNow.getMinutes();
+      const todayStr = localDateStr();
+      if (mins >= 30 && mins <= 240 && state.bond.bedtimeHintDay !== todayStr && now - state.lastActivityAt < 10_000 && now - state.lastInteractAt > 20_000) {
+        state.bond.bedtimeHintDay = todayStr;
+        saveBond(state.bond);
+        showToast(L().bedtimeHint, 5200);
+      }
+    }
     // 低频检测可见报错/重试提示（约每 2s 一次，28s 冷却不刷屏）
     if (now - state.lastErrCheckAt > 2000 && now - state.lastErrToastAt > 28_000 && state.prefs.alerts) {
       state.lastErrCheckAt = now;
@@ -1086,7 +1097,27 @@
       return;
     }
     state.typingUntil = now + 2600;
-    // 打字心流音符律动（10s 内连续输入 ≥12 次，轻飘 ♪/♫）
+    // 打字心流音符律动（10s 内连续输入 ≥12 次，轻飘 ♪/♫）+ #7 纯 CSS 连击里程碑
+    if (now - state.typingStreakAt > 6000) {
+      state.typingStreak = 0;
+      state.typingComboMilestone = 0;
+    }
+    state.typingStreak += 1;
+    state.typingStreakAt = now;
+    if (!state.prefs.quiet && !reducedMotion) {
+      const hitMs = [30, 80, 150].find((m) => state.typingStreak >= m && state.typingComboMilestone < m);
+      if (hitMs) {
+        state.typingComboMilestone = hitMs;
+        const arC = actor.getBoundingClientRect();
+        const fx = document.createElement('div');
+        fx.className = 'gp-combo-fx';
+        fx.textContent = L().typingCombo(hitMs);
+        fx.style.left = `${Math.round(arC.left + arC.width / 2)}px`;
+        fx.style.top = `${Math.round(arC.top - 4)}px`;
+        layer.appendChild(fx);
+        window.setTimeout(() => fx.remove(), 1200);
+      }
+    }
     state.typingHits.push(now);
     const cutoff = now - 10_000;
     while (state.typingHits.length && state.typingHits[0] < cutoff) state.typingHits.shift();
@@ -1157,7 +1188,9 @@
     if (e.key === 'Escape') {
       if (state.gameActive) endStarGame(true);
       if (state.yarn) clearYarnBall();
-      if (state.menuOpen) closeMenu();
+      if (state.menuOpen) { closeMenu(); return; }
+      if (wardrobeEl && wardrobeEl.classList.contains('is-open')) { wardrobeEl.classList.remove('is-open'); return; }
+      if (state.bubbleOpen && state.activeTab === 'settings' && state.setSub) { setSettingsSub(''); return; }
       if (state.bubbleOpen) setBubbleOpen(false);
       return;
     }
@@ -1357,11 +1390,39 @@
     openMenu(e.clientX, e.clientY);
   };
 
+  const onMenuHover = (e) => {
+    const br = e.target.closest('.gp-menu-branch');
+    if (br && !br.classList.contains('is-open')) {
+      openMenuBranch(br);
+    } else if (!br && e.target.closest('.gp-menu-item[data-act]')) {
+      closeMenuBranches();
+    }
+  };
+
   const onMenuClick = (e) => {
+    const brBtn = e.target.closest('.gp-branch-btn');
+    if (brBtn) {
+      e.stopPropagation();
+      const br = brBtn.closest('.gp-menu-branch');
+      if (br) {
+        if (br.classList.contains('is-open')) closeMenuBranches();
+        else openMenuBranch(br);
+      }
+      return;
+    }
     const btn = e.target.closest('button[data-act]');
     if (!btn) return;
     e.stopPropagation();
     const act = btn.dataset.act;
+    if (act === 'wardrobe') {
+      closeMenu();
+      setBubbleOpen(true);
+      setActiveTab('settings');
+      setSettingsSub('appearance');
+      renderWardrobe();
+      wardrobeEl.classList.add('is-open');
+      return;
+    }
     if (act === 'feed') { dropTreat(); return; }
     if (act === 'star') { dropStar(); return; }
     if (act === 'yarn') { tossYarnBall(); return; }
@@ -1416,6 +1477,7 @@
       closeMenu();
       setBubbleOpen(true);
       setActiveTab('settings');
+      setSettingsSub('');
       return;
     }
     if (act === 'hide') {
@@ -1754,6 +1816,95 @@
     syncSettingsUI();
   };
   warnSeg.addEventListener('click', onWarnClick);
+  const onThemeDotClick = (e) => {
+    const btn = e.target.closest('button[data-theme]');
+    if (!btn) return;
+    e.stopPropagation();
+    state.prefs.uiTheme = btn.dataset.theme || 'lilac';
+    savePrefs(state.prefs);
+    syncSettingsUI();
+  };
+  const onWardrobeOpen = (e) => {
+    e.stopPropagation();
+    renderWardrobe();
+    wardrobeEl.classList.add('is-open');
+  };
+  const onWardrobeClose = (e) => {
+    if (e) e.stopPropagation();
+    wardrobeEl.classList.remove('is-open');
+  };
+  const onWardrobePick = (e) => {
+    const card = e.target.closest('button[data-wd-outfit]');
+    if (!card) return;
+    e.stopPropagation();
+    const k = card.dataset.wdOutfit;
+    state.prefs.outfit = k;
+    savePrefs(state.prefs);
+    if (k !== 'default') ensurePackLoaded(k);
+    recordOutfitSeen(k);
+    setFrame(FRAMES.sitIdle);
+    syncSettingsUI();
+    renderWardrobe();
+  };
+  const onWardrobeDaily = (e) => {
+    e.stopPropagation();
+    state.prefs.randomDaily = Boolean(wdDailyChk.checked);
+    if (state.prefs.randomDaily) state.prefs.outfit = 'auto';
+    savePrefs(state.prefs);
+    const activeO = getActiveOutfit();
+    ensurePackLoaded(activeO);
+    setFrame(FRAMES.sitIdle);
+    syncSettingsUI();
+    renderWardrobe();
+  };
+  const onWdImpClick = (e) => {
+    e.stopPropagation();
+    packFileEl.value = '';
+    packFileEl.click();
+  };
+  const onPackFileChange = () => {
+    const f = packFileEl.files && packFileEl.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        if (typeof window.__geminiPetBridge === 'function') {
+          window.__geminiPetBridge(`importPack:${String(reader.result || '')}`);
+        }
+      } catch (_) {
+        showToast(L().packImportFail('err'), 3200, true);
+      }
+    };
+    reader.readAsText(f);
+  };
+  window.__geminiPetOnPackImported = (res) => {
+    if (res && res.ok) {
+      showToast(L().packImported(res.id), 3600, true);
+      if (wardrobeEl.classList.contains('is-open')) renderWardrobe();
+    } else {
+      showToast(L().packImportFail(res?.err || 'invalid'), 3600, true);
+    }
+  };
+  const onHubClick = (e) => {
+    const btn = e.target.closest('button[data-open-sub]');
+    if (!btn) return;
+    e.stopPropagation();
+    setSettingsSub(btn.dataset.openSub);
+  };
+  const onSubBack = (e) => {
+    e.stopPropagation();
+    setSettingsSub('');
+  };
+  setHubEl.addEventListener('click', onHubClick);
+  setBackBtn.addEventListener('click', onSubBack);
+  menuEl.addEventListener('mouseover', onMenuHover);
+  themeDotsEl.addEventListener('click', onThemeDotClick);
+  wardrobeBtn.addEventListener('click', onWardrobeOpen);
+  wdCloseBtn.addEventListener('click', onWardrobeClose);
+  wdGridEl.addEventListener('click', onWardrobePick);
+  wdDailyChk.addEventListener('change', onWardrobeDaily);
+  wdImpBtn.addEventListener('click', onWdImpClick);
+  packFileEl.addEventListener('change', onPackFileChange);
   bakExpBtn.addEventListener('click', onBackupExport);
   bakImpBtn.addEventListener('click', onBackupImportClick);
   bakFileEl.addEventListener('change', onBackupFileChange);
@@ -2025,6 +2176,7 @@
     loadedPacks.add(outfit);
     loadingPacks.delete(outfit);
     if (getActiveOutfit() === outfit) setFrame(state.facing);
+    if (wardrobeEl && wardrobeEl.classList.contains('is-open')) renderWardrobe();
     syncSettingsUI();
   };
   window.__geminiPetSetOutfit = (o) => {
@@ -2191,6 +2343,17 @@
     careSeg.removeEventListener('click', onCareClick);
     personaSeg.removeEventListener('click', onPersonaClick);
     warnSeg.removeEventListener('click', onWarnClick);
+    setHubEl.removeEventListener('click', onHubClick);
+    setBackBtn.removeEventListener('click', onSubBack);
+    menuEl.removeEventListener('mouseover', onMenuHover);
+    themeDotsEl.removeEventListener('click', onThemeDotClick);
+    wardrobeBtn.removeEventListener('click', onWardrobeOpen);
+    wdCloseBtn.removeEventListener('click', onWardrobeClose);
+    wdGridEl.removeEventListener('click', onWardrobePick);
+    wdDailyChk.removeEventListener('change', onWardrobeDaily);
+    wdImpBtn.removeEventListener('click', onWdImpClick);
+    packFileEl.removeEventListener('change', onPackFileChange);
+    delete window.__geminiPetOnPackImported;
     bakExpBtn.removeEventListener('click', onBackupExport);
     bakImpBtn.removeEventListener('click', onBackupImportClick);
     bakFileEl.removeEventListener('change', onBackupFileChange);

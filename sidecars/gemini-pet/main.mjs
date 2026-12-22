@@ -1028,6 +1028,63 @@ class PageSession {
               }
             }
           }
+        } else if (cmd.startsWith('importPack:')) {
+          const rawJson = cmd.slice('importPack:'.length);
+          let ok = false;
+          let importedId = '';
+          let errKey = 'invalid';
+          try {
+            if (rawJson.length > 3 * 1024 * 1024) {
+              errKey = 'size';
+            } else {
+              const parsed = JSON.parse(rawJson);
+              const rawId = String(parsed?.outfit || parsed?.id || '').toLowerCase().trim();
+              if (!/^[a-z0-9_-]{1,24}$/.test(rawId) || rawId === 'default' || rawId === 'auto') {
+                errKey = 'id';
+              } else if (!parsed?.frames || typeof parsed.frames !== 'object' || typeof parsed.frames.sit_idle !== 'string' || !/^data:image\/(webp|png);base64,/i.test(parsed.frames.sit_idle)) {
+                errKey = 'frames';
+              } else {
+                const cleanFrames = {};
+                for (const [fk, fv] of Object.entries(parsed.frames)) {
+                  if (/^[a-z0-9_-]{1,40}$/.test(fk) && typeof fv === 'string' && /^data:image\/(webp|png);base64,/i.test(fv)) {
+                    const bare = fk.startsWith(`${rawId}_`) ? fk : `${rawId}_${fk}`;
+                    cleanFrames[bare] = fv;
+                  }
+                }
+                if (!cleanFrames[`${rawId}_sit_idle`] && parsed.frames.sit_idle) {
+                  cleanFrames[`${rawId}_sit_idle`] = parsed.frames.sit_idle;
+                }
+                const outObj = {
+                  outfit: rawId,
+                  name: typeof parsed.name === 'string' ? parsed.name.slice(0, 32) : rawId,
+                  nameZh: typeof parsed.nameZh === 'string' ? parsed.nameZh.slice(0, 24) : (typeof parsed.name === 'string' ? parsed.name.slice(0, 24) : rawId),
+                  icon: typeof parsed.icon === 'string' ? parsed.icon.slice(0, 6) : '🎀',
+                  width: Number(parsed.width) || 260,
+                  height: Number(parsed.height) || 224,
+                  autoDates: Array.isArray(parsed.autoDates) ? parsed.autoDates.slice(0, 6) : [],
+                  frames: cleanFrames,
+                };
+                if (!existsSync(PACKS_DIR)) mkdirSync(PACKS_DIR, { recursive: true });
+                const dest = path.join(PACKS_DIR, `${rawId}.json`);
+                const tmp = `${dest}.tmp`;
+                writeFileSync(tmp, JSON.stringify(outObj), 'utf8');
+                renameSync(tmp, dest);
+                ok = true;
+                importedId = rawId;
+              }
+            }
+          } catch (_) {
+            errKey = 'invalid';
+          }
+          if (ok) {
+            for (const s of sessions.values()) {
+              await s.pushPackManifest();
+            }
+          }
+          await this.send('Runtime.evaluate', {
+            expression: `window.__geminiPetOnPackImported && window.__geminiPetOnPackImported(${JSON.stringify({ ok, id: importedId, err: errKey })})`,
+            returnByValue: false,
+          });
         }
       }
       if (msg.method === 'Page.frameNavigated' || msg.method === 'Page.loadEventFired') {

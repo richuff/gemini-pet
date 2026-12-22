@@ -24,29 +24,54 @@
     <div id="gemini-pet-toast" role="status" aria-live="polite"></div>
     <div id="gemini-pet-game-hud" aria-live="polite"></div>
     <div id="gemini-pet-menu" role="menu">
-      <div class="gp-menu-sec" id="gp-ms-play">Play</div>
-      <button type="button" class="gp-menu-item" data-act="feed"><span class="gp-mi-ico"><span class="gp-mini-ag"></span></span><span class="gp-mi-lbl" id="gp-m-feed">Feed Antigravity</span></button>
-      <button type="button" class="gp-menu-item" data-act="star"><span class="gp-mi-ico">⭐</span><span class="gp-mi-lbl" id="gp-m-star">Toss golden star</span></button>
-      <button type="button" class="gp-menu-item" data-act="yarn"><span class="gp-mi-ico">🧶</span><span class="gp-mi-lbl" id="gp-m-yarn">Toss yarn ball</span></button>
-      <button type="button" class="gp-menu-item" data-act="toy"><span class="gp-mi-ico" id="gp-m-toy-ico">🔥</span><span class="gp-mi-lbl" id="gp-m-toy">Play with prop</span></button>
-      <button type="button" class="gp-menu-item" data-act="stargame"><span class="gp-mi-ico">🎮</span><span class="gp-mi-lbl" id="gp-m-stargame">Catch stars (15s)</span></button>
-      <button type="button" class="gp-menu-item" data-act="rps"><span class="gp-mi-ico">✊</span><span class="gp-mi-lbl" id="gp-m-rps">Rock-Paper-Scissors</span></button>
-      <button type="button" class="gp-menu-item" data-act="fortune"><span class="gp-mi-ico">🎴</span><span class="gp-mi-lbl" id="gp-m-fortune">Daily fortune</span></button>
+      <div class="gp-menu-branch" data-branch="play">
+        <button type="button" class="gp-menu-item gp-branch-btn"><span class="gp-mi-ico">${gpSvg('gamepad', 14)}</span><span class="gp-mi-lbl" id="gp-ms-play">Play</span><span class="gp-mi-chev">${gpSvg('chevRight', 13)}</span></button>
+        <div class="gp-submenu" role="menu">
+          <button type="button" class="gp-menu-item" data-act="feed"><span class="gp-mi-ico">${gpSvg('gift', 14)}</span><span class="gp-mi-lbl" id="gp-m-feed">Feed Antigravity</span></button>
+          <button type="button" class="gp-menu-item" data-act="star"><span class="gp-mi-ico">${gpSvg('star', 14)}</span><span class="gp-mi-lbl" id="gp-m-star">Toss golden star</span></button>
+          <button type="button" class="gp-menu-item" data-act="yarn"><span class="gp-mi-ico">${gpSvg('disc', 14)}</span><span class="gp-mi-lbl" id="gp-m-yarn">Toss yarn ball</span></button>
+          <button type="button" class="gp-menu-item" data-act="toy"><span class="gp-mi-ico" id="gp-m-toy-ico">${gpSvg('flame', 14)}</span><span class="gp-mi-lbl" id="gp-m-toy">Play with prop</span></button>
+          <button type="button" class="gp-menu-item" data-act="stargame"><span class="gp-mi-ico">${gpSvg('gamepad', 14)}</span><span class="gp-mi-lbl" id="gp-m-stargame">Catch stars (15s)</span></button>
+          <button type="button" class="gp-menu-item" data-act="rps"><span class="gp-mi-ico">${gpSvg('hand', 14)}</span><span class="gp-mi-lbl" id="gp-m-rps">Rock-Paper-Scissors</span></button>
+          <button type="button" class="gp-menu-item" data-act="fortune"><span class="gp-mi-ico">${gpSvg('ticket', 14)}</span><span class="gp-mi-lbl" id="gp-m-fortune">Daily fortune</span></button>
+        </div>
+      </div>
+      <div class="gp-menu-branch" data-branch="quick">
+        <button type="button" class="gp-menu-item gp-branch-btn"><span class="gp-mi-ico">${gpSvg('toggle', 14)}</span><span class="gp-mi-lbl" id="gp-ms-quick">Quick Controls</span><span class="gp-mi-chev">${gpSvg('chevRight', 13)}</span></button>
+        <div class="gp-submenu" role="menu">
+          <button type="button" class="gp-menu-item" data-act="wander"><span class="gp-mi-ico">${gpSvg('move', 14)}</span><span class="gp-mi-lbl" id="gp-m-wander">Motion</span><span class="gp-menu-hint" id="gp-m-wander-v">Roam</span></button>
+          <button type="button" class="gp-menu-item" data-act="quiet"><span class="gp-mi-ico">${gpSvg('volumeOff', 14)}</span><span class="gp-mi-lbl" id="gp-m-quiet">Quiet mode</span><span class="gp-menu-hint" id="gp-m-quiet-v">Off</span></button>
+          <button type="button" class="gp-menu-item" data-act="mini"><span class="gp-mi-ico">${gpSvg('minimize', 14)}</span><span class="gp-mi-lbl" id="gp-m-mini">Mini mode</span><span class="gp-menu-hint" id="gp-m-mini-v">Off</span></button>
+          <button type="button" class="gp-menu-item" data-act="pomo"><span class="gp-mi-ico">${gpSvg('clock', 14)}</span><span class="gp-mi-lbl" id="gp-m-pomo">Focus timer</span><span class="gp-menu-hint" id="gp-m-pomo-v">Off</span></button>
+        </div>
+      </div>
+      <div class="gp-menu-branch" data-branch="look">
+        <button type="button" class="gp-menu-item gp-branch-btn"><span class="gp-mi-ico">${gpSvg('hanger', 14)}</span><span class="gp-mi-lbl" id="gp-ms-look">Look &amp; Scene</span><span class="gp-mi-chev">${gpSvg('chevRight', 13)}</span></button>
+        <div class="gp-submenu" role="menu">
+          <button type="button" class="gp-menu-item" data-act="season"><span class="gp-mi-ico" id="gp-m-season-ico">${gpSvg('leaf', 14)}</span><span class="gp-mi-lbl" id="gp-m-season">Season</span><span class="gp-menu-hint" id="gp-m-season-v">Auto</span></button>
+          <button type="button" class="gp-menu-item" data-act="outfit"><span class="gp-mi-ico" id="gp-m-outfit-ico">${gpSvg('hanger', 14)}</span><span class="gp-mi-lbl" id="gp-m-outfit">Outfit</span><span class="gp-menu-hint" id="gp-m-outfit-v">Auto</span></button>
+          <button type="button" class="gp-menu-item" data-act="wardrobe"><span class="gp-mi-ico">${gpSvg('palette', 14)}</span><span class="gp-mi-lbl" id="gp-m-wardrobe">Open Wardrobe</span></button>
+          <button type="button" class="gp-menu-item" data-act="pose"><span class="gp-mi-ico">${gpSvg('refresh', 14)}</span><span class="gp-mi-lbl" id="gp-m-pose">Next pose</span><span class="gp-menu-hint" id="gp-m-pose-v">Cycle</span></button>
+        </div>
+      </div>
       <div class="gp-menu-sep"></div>
-      <div class="gp-menu-sec" id="gp-ms-quick">Quick</div>
-      <button type="button" class="gp-menu-item" data-act="wander"><span class="gp-mi-ico">🐾</span><span class="gp-mi-lbl" id="gp-m-wander">Motion</span><span class="gp-menu-hint" id="gp-m-wander-v">Roam</span></button>
-      <button type="button" class="gp-menu-item" data-act="quiet"><span class="gp-mi-ico">🔇</span><span class="gp-mi-lbl" id="gp-m-quiet">Quiet mode</span><span class="gp-menu-hint" id="gp-m-quiet-v">Off</span></button>
-      <button type="button" class="gp-menu-item" data-act="mini"><span class="gp-mi-ico">🫧</span><span class="gp-mi-lbl" id="gp-m-mini">Mini mode</span><span class="gp-menu-hint" id="gp-m-mini-v">Off</span></button>
-      <button type="button" class="gp-menu-item" data-act="pomo"><span class="gp-mi-ico">🍅</span><span class="gp-mi-lbl" id="gp-m-pomo">Focus timer</span><span class="gp-menu-hint" id="gp-m-pomo-v">Off</span></button>
-      <button type="button" class="gp-menu-item" data-act="season"><span class="gp-mi-ico" id="gp-m-season-ico">❄</span><span class="gp-mi-lbl" id="gp-m-season">Season</span><span class="gp-menu-hint" id="gp-m-season-v">Auto</span></button>
-      <button type="button" class="gp-menu-item" data-act="outfit"><span class="gp-mi-ico" id="gp-m-outfit-ico">🎄</span><span class="gp-mi-lbl" id="gp-m-outfit">Outfit</span><span class="gp-menu-hint" id="gp-m-outfit-v">Auto</span></button>
-      <button type="button" class="gp-menu-item" data-act="pose"><span class="gp-mi-ico">✨</span><span class="gp-mi-lbl" id="gp-m-pose">Next pose</span><span class="gp-menu-hint" id="gp-m-pose-v">↻</span></button>
-      <div class="gp-menu-sep"></div>
-      <button type="button" class="gp-menu-item" data-act="settings"><span class="gp-mi-ico">⚙</span><span class="gp-mi-lbl" id="gp-m-settings">Settings</span></button>
-      <button type="button" class="gp-menu-item" data-act="hide"><span class="gp-mi-ico">☾</span><span class="gp-mi-lbl" id="gp-m-hide">Hide 1 hour</span><span class="gp-menu-kbd">Alt+Shift+P</span></button>
+      <button type="button" class="gp-menu-item" data-act="settings"><span class="gp-mi-ico">${gpSvg('sliders', 14)}</span><span class="gp-mi-lbl" id="gp-m-settings">Settings</span></button>
+      <button type="button" class="gp-menu-item" data-act="hide"><span class="gp-mi-ico">${gpSvg('eyeOff', 14)}</span><span class="gp-mi-lbl" id="gp-m-hide">Hide 1 hour</span><span class="gp-menu-kbd">Alt+Shift+P</span></button>
     </div>
     <button type="button" id="gemini-pet-recall">✦ Call Gemini-chan</button>
     <div id="gemini-pet-bubble" role="dialog" aria-label="Gemini-chan Quota Panel">
+      <div id="gp-wardrobe" role="dialog" aria-label="Outfit Wardrobe">
+        <div class="gp-wd-head">
+          <span id="gp-wd-title" style="display:inline-flex;align-items:center;gap:6px">${gpSvg('hanger', 14)}<span id="gp-wd-title-txt">Outfit Wardrobe</span></span>
+          <button type="button" class="gp-close" id="gp-wd-close" aria-label="Close">×</button>
+        </div>
+        <div class="gp-wd-tools">
+          <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="gp-wd-daily" /><span id="gp-wd-daily-lbl">Daily random</span></label>
+          <button type="button" class="gp-mini-link" id="gp-wd-imp">+ Import .json</button>
+          <input type="file" id="gp-pack-file" accept=".json,application/json" style="display:none" />
+        </div>
+        <div class="gp-wd-grid" id="gp-wd-grid"></div>
+      </div>
       <div class="gp-head">
         <div class="gp-title-wrap">
           <svg class="gp-star-icon" viewBox="0 0 24 24" fill="none">
@@ -97,41 +122,124 @@
       </div>
       <div class="gp-tab-pane" id="gp-pane-settings">
         <div class="gp-settings-panel" id="gp-settings-panel">
-          <div class="gp-set-group">
-            <div class="gp-set-group-title" id="gp-sg-appearance">Appearance</div>
-            <div class="gp-set-row">
-              <span id="gp-set-season-lbl">Season</span>
-              <div class="gp-seg" id="gp-season-seg">
-                <button type="button" data-season="auto" id="gp-ss-auto">Auto</button>
-                <button type="button" data-season="spring">🌸</button>
-                <button type="button" data-season="summer">🌿</button>
-                <button type="button" data-season="autumn">🍁</button>
-                <button type="button" data-season="winter">❄</button>
-                <button type="button" data-season="off" id="gp-ss-off">Off</button>
+          <!-- 第 1 层：设置首页 Hub -->
+          <div class="gp-set-hub" id="gp-set-hub">
+            <button type="button" class="gp-hub-item" data-open-sub="appearance">
+              <span class="gp-hub-ico">${gpSvg('palette', 14)}</span>
+              <span class="gp-hub-meta">
+                <span class="gp-hub-title" id="gp-sg-appearance-txt">Appearance &amp; Theme</span>
+                <span class="gp-hub-sub" id="gp-hs-appearance">Palette, season, outfit &amp; size</span>
+              </span>
+              <span class="gp-hub-val" id="gp-hv-appearance"></span>
+              <span class="gp-hub-chev">${gpSvg('chevRight', 13)}</span>
+            </button>
+            <button type="button" class="gp-hub-item" data-open-sub="companion">
+              <span class="gp-hub-ico">${gpSvg('sparkles', 14)}</span>
+              <span class="gp-hub-meta">
+                <span class="gp-hub-title" id="gp-sg-companion">Companion &amp; Weather</span>
+                <span class="gp-hub-sub" id="gp-hs-companion">Weather, persona, birthday &amp; quiet</span>
+              </span>
+              <span class="gp-hub-val" id="gp-hv-companion"></span>
+              <span class="gp-hub-chev">${gpSvg('chevRight', 13)}</span>
+            </button>
+            <button type="button" class="gp-hub-item" data-open-sub="focus">
+              <span class="gp-hub-ico">${gpSvg('clock', 14)}</span>
+              <span class="gp-hub-meta">
+                <span class="gp-hub-title" id="gp-sg-focus">Focus &amp; Alerts</span>
+                <span class="gp-hub-sub" id="gp-hs-focus">Pomodoro, warn line &amp; care</span>
+              </span>
+              <span class="gp-hub-val" id="gp-hv-focus"></span>
+              <span class="gp-hub-chev">${gpSvg('chevRight', 13)}</span>
+            </button>
+            <button type="button" class="gp-hub-item" data-open-sub="audio">
+              <span class="gp-hub-ico">${gpSvg('volume', 14)}</span>
+              <span class="gp-hub-meta">
+                <span class="gp-hub-title" id="gp-sg-audio">Audio &amp; Ambience</span>
+                <span class="gp-hub-sub" id="gp-hs-audio">Chime, mini SFX &amp; soundscape</span>
+              </span>
+              <span class="gp-hub-val" id="gp-hv-audio"></span>
+              <span class="gp-hub-chev">${gpSvg('chevRight', 13)}</span>
+            </button>
+            <button type="button" class="gp-hub-item" data-open-sub="system">
+              <span class="gp-hub-ico">${gpSvg('sliders', 14)}</span>
+              <span class="gp-hub-meta">
+                <span class="gp-hub-title" id="gp-sg-system">System &amp; Data</span>
+                <span class="gp-hub-sub" id="gp-hs-system">Language, updates &amp; backup</span>
+              </span>
+              <span class="gp-hub-val" id="gp-hv-system"></span>
+              <span class="gp-hub-chev">${gpSvg('chevRight', 13)}</span>
+            </button>
+            <div class="gp-upd-wrap" id="gp-upd-wrap">
+              <div class="gp-upd-row">
+                <a class="gp-upd-banner" id="gp-upd-banner" target="_blank" rel="noopener noreferrer"></a>
+                <button type="button" class="gp-upd-notes-btn" id="gp-upd-notes-btn">▸ Notes</button>
               </div>
+              <ul class="gp-upd-notes" id="gp-upd-notes"></ul>
             </div>
-            <div class="gp-set-row">
-              <span id="gp-set-outfit-lbl">Outfit</span>
-              <div class="gp-seg" id="gp-outfit-seg">
-                <button type="button" data-outfit="auto" id="gp-of-auto">Auto</button>
-                <button type="button" data-outfit="default">✦</button>
-                <button type="button" data-outfit="santa">🎄</button>
-                <button type="button" data-outfit="cny">🏮</button>
-                <button type="button" data-outfit="moon">🌕</button>
-                <button type="button" data-outfit="witch" style="display:none">🎃</button>
-                <button type="button" data-outfit="jk" style="display:none">🏫</button>
-                <button type="button" data-outfit="lolita" style="display:none">🎀</button>
+            <div class="gp-set-shortcuts"><span id="gp-set-shortcuts">Dbl-click: Roam · Right-click: Menu · Drag: Lift · Alt+Shift+P: Hide</span> · <button type="button" class="gp-tour-skip" id="gp-tour-replay">Guide</button></div>
+          </div>
+
+          <!-- 第 2 层：子页面面包屑栏 -->
+          <div class="gp-sub-head" id="gp-sub-head" style="display:none">
+            <button type="button" class="gp-sub-back" id="gp-set-back">${gpSvg('chevLeft', 13)}<span id="gp-set-back-txt">Back</span></button>
+            <span class="gp-sub-title" id="gp-sub-title"></span>
+          </div>
+
+          <!-- 子页 1：外观与主题 -->
+          <div class="gp-set-sub" data-sub="appearance">
+            <div class="gp-set-group">
+              <div class="gp-set-row">
+                <span id="gp-set-theme-lbl">Theme</span>
+                <span class="gp-theme-dots" id="gp-theme-dots" data-ag-no-i18n="1">
+                  <button type="button" class="gp-theme-dot" data-theme="lilac" style="background:linear-gradient(135deg,#a78bfa,#f472b6)" title="Lilac"></button>
+                  <button type="button" class="gp-theme-dot" data-theme="sakura" style="background:linear-gradient(135deg,#f9a8d4,#fb7185)" title="Sakura"></button>
+                  <button type="button" class="gp-theme-dot" data-theme="mint" style="background:linear-gradient(135deg,#6ee7b7,#38bdf8)" title="Mint"></button>
+                  <button type="button" class="gp-theme-dot" data-theme="latte" style="background:linear-gradient(135deg,#fcd39c,#b4783e)" title="Latte"></button>
+                  <button type="button" class="gp-theme-dot" data-theme="obsidian" style="background:linear-gradient(135deg,#334155,#0f172a)" title="Obsidian"></button>
+                </span>
               </div>
-            </div>
-            <div class="gp-set-row">
-              <span id="gp-set-size-lbl">Size</span>
-              <div class="gp-seg" id="gp-size-seg">
-                <button type="button" data-scale="0.85" id="gp-sz-s">S</button>
-                <button type="button" data-scale="1" id="gp-sz-m">M</button>
-                <button type="button" data-scale="1.18" id="gp-sz-l">L</button>
+              <div class="gp-set-row">
+                <span id="gp-set-season-lbl">Season</span>
+                <div class="gp-seg" id="gp-season-seg">
+                  <button type="button" data-season="auto" id="gp-ss-auto">Auto</button>
+                  <button type="button" data-season="spring">Spr</button>
+                  <button type="button" data-season="summer">Sum</button>
+                  <button type="button" data-season="autumn">Aut</button>
+                  <button type="button" data-season="winter">Win</button>
+                  <button type="button" data-season="off" id="gp-ss-off">Off</button>
+                </div>
               </div>
-            </div>
-            <div class="gp-set-grid">
+              <div class="gp-set-row gp-set-row-stack">
+                <div class="gp-set-row-top">
+                  <span id="gp-set-outfit-lbl">Outfit</span>
+                  <button type="button" class="gp-mini-link" id="gp-wardrobe-btn">${gpSvg('hanger', 12)}<span id="gp-wardrobe-btn-txt">Wardrobe</span></button>
+                </div>
+                <div class="gp-seg" id="gp-outfit-seg">
+                  <button type="button" data-outfit="auto" id="gp-of-auto">Auto</button>
+                  <button type="button" data-outfit="default">Base</button>
+                  <button type="button" data-outfit="santa">Santa</button>
+                  <button type="button" data-outfit="cny">CNY</button>
+                  <button type="button" data-outfit="moon">Moon</button>
+                  <button type="button" data-outfit="witch" style="display:none">Witch</button>
+                  <button type="button" data-outfit="jk" style="display:none">JK</button>
+                  <button type="button" data-outfit="lolita" style="display:none">Lolita</button>
+                </div>
+              </div>
+              <div class="gp-set-row">
+                <span id="gp-set-size-lbl">Size</span>
+                <div class="gp-seg" id="gp-size-seg">
+                  <button type="button" data-scale="0.85" id="gp-sz-s">S</button>
+                  <button type="button" data-scale="1" id="gp-sz-m">M</button>
+                  <button type="button" data-scale="1.18" id="gp-sz-l">L</button>
+                </div>
+              </div>
+              <div class="gp-set-row">
+                <span id="gp-set-behav-lbl">Style</span>
+                <div class="gp-seg" id="gp-behav-seg">
+                  <button type="button" data-val="0" id="gp-bh-lively">Lively</button>
+                  <button type="button" data-val="1" id="gp-bh-still">Still</button>
+                </div>
+              </div>
               <div class="gp-set-row">
                 <span id="gp-set-dim-lbl">Idle Dim</span>
                 <div class="gp-seg" id="gp-dim-seg">
@@ -147,48 +255,44 @@
                 </div>
               </div>
             </div>
-            <div class="gp-set-row">
-              <span id="gp-set-behav-lbl">Style</span>
-              <div class="gp-seg" id="gp-behav-seg">
-                <button type="button" data-val="0" id="gp-bh-lively">Lively</button>
-                <button type="button" data-val="1" id="gp-bh-still">Still</button>
-              </div>
-            </div>
-            <div class="gp-set-row">
-              <span id="gp-set-weather-lbl">Weather</span>
-              <div style="display:flex;align-items:center;gap:4px">
-                <input type="text" class="gp-city-input" id="gp-city-input" maxlength="40" placeholder="City" />
-                <div class="gp-seg" id="gp-weather-seg">
-                  <button type="button" data-val="0" class="gp-lbl-off">Off</button>
-                  <button type="button" data-val="1" class="gp-lbl-on">On</button>
+          </div>
+
+          <!-- 子页 2：互动与天气 -->
+          <div class="gp-set-sub" data-sub="companion">
+            <div class="gp-set-group">
+              <div class="gp-set-row">
+                <span id="gp-set-weather-lbl">Weather</span>
+                <div style="display:flex;align-items:center;gap:5px">
+                  <input type="text" class="gp-city-input" id="gp-city-input" maxlength="40" placeholder="City" />
+                  <div class="gp-seg" id="gp-weather-seg">
+                    <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+                    <button type="button" data-val="1" class="gp-lbl-on">On</button>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
-          <div class="gp-set-group">
-            <div class="gp-set-group-title" id="gp-sg-companion">Companion</div>
-            <div class="gp-set-row">
-              <span id="gp-set-warn-lbl">Warn</span>
-              <div class="gp-seg" id="gp-warn-seg">
-                <button type="button" data-val="15">15%</button>
-                <button type="button" data-val="20">20%</button>
-                <button type="button" data-val="30">30%</button>
-                <button type="button" data-val="40">40%</button>
+              <div class="gp-set-row gp-set-row-stack">
+                <div class="gp-set-row-top">
+                  <span id="gp-set-persona-lbl">Persona</span>
+                  <span style="display:inline-flex;align-items:center;gap:4px">
+                    <button type="button" class="gp-mini-link" id="gp-quotes-imp">Import</button>
+                    <button type="button" class="gp-mini-link" id="gp-quotes-exp">Export</button>
+                    <input type="file" id="gp-quotes-file" accept=".json,application/json" style="display:none" />
+                  </span>
+                </div>
+                <div class="gp-seg" id="gp-persona-seg" style="justify-content:space-between">
+                  <button type="button" data-val="default" id="gp-p-def">Default</button>
+                  <button type="button" data-val="tsundere" id="gp-p-tsun">Tsun</button>
+                  <button type="button" data-val="sweet" id="gp-p-sweet">Sweet</button>
+                  <button type="button" data-val="snarky" id="gp-p-snark">Snarky</button>
+                </div>
               </div>
-            </div>
-            <div class="gp-set-row">
-              <span id="gp-set-pomo-lbl">Focus</span>
-              <div class="gp-seg" id="gp-pomo-seg">
-                <button type="button" data-val="0" class="gp-lbl-off">Off</button>
-                <button type="button" data-val="25">25m</button>
-                <button type="button" data-val="45">45m</button>
-                <button type="button" data-val="60">60m</button>
-              </div>
-            </div>
-            <div class="gp-set-grid">
               <div class="gp-set-row">
-                <span id="gp-set-alerts-lbl">Alerts</span>
-                <div class="gp-seg" id="gp-alerts-seg">
+                <span id="gp-set-bday-lbl">Birthday</span>
+                <input type="text" class="gp-bday-input" id="gp-bday-input" maxlength="5" placeholder="MM-DD" />
+              </div>
+              <div class="gp-set-row">
+                <span id="gp-set-quiet-lbl">Quiet</span>
+                <div class="gp-seg" id="gp-quiet-seg">
                   <button type="button" data-val="0" class="gp-lbl-off">Off</button>
                   <button type="button" data-val="1" class="gp-lbl-on">On</button>
                 </div>
@@ -201,56 +305,50 @@
                 </div>
               </div>
             </div>
-            <div class="gp-set-grid">
+          </div>
+
+          <!-- 子页 3：专注与提醒 -->
+          <div class="gp-set-sub" data-sub="focus">
+            <div class="gp-set-group">
               <div class="gp-set-row">
-                <span id="gp-set-quiet-lbl">Quiet</span>
-                <div class="gp-seg" id="gp-quiet-seg">
+                <span id="gp-set-pomo-lbl">Focus</span>
+                <div class="gp-seg" id="gp-pomo-seg">
+                  <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+                  <button type="button" data-val="25">25m</button>
+                  <button type="button" data-val="45">45m</button>
+                  <button type="button" data-val="60">60m</button>
+                </div>
+              </div>
+              <div class="gp-set-row">
+                <span id="gp-set-warn-lbl">Warn</span>
+                <div class="gp-seg" id="gp-warn-seg">
+                  <button type="button" data-val="15">15%</button>
+                  <button type="button" data-val="20">20%</button>
+                  <button type="button" data-val="30">30%</button>
+                  <button type="button" data-val="40">40%</button>
+                </div>
+              </div>
+              <div class="gp-set-row">
+                <span id="gp-set-alerts-lbl">Alerts</span>
+                <div class="gp-seg" id="gp-alerts-seg">
                   <button type="button" data-val="0" class="gp-lbl-off">Off</button>
                   <button type="button" data-val="1" class="gp-lbl-on">On</button>
                 </div>
               </div>
               <div class="gp-set-row">
-                <span id="gp-set-bday-lbl">Birthday</span>
-                <input type="text" class="gp-bday-input" id="gp-bday-input" maxlength="5" placeholder="MM-DD" />
-              </div>
-            </div>
-            <div class="gp-set-row">
-              <span id="gp-set-care-lbl">Care</span>
-              <div class="gp-seg" id="gp-care-seg">
-                <button type="button" data-val="0" class="gp-lbl-off">Off</button>
-                <button type="button" data-val="45">45m</button>
-                <button type="button" data-val="60">60m</button>
-              </div>
-            </div>
-            <div class="gp-set-row">
-              <span style="display:inline-flex;align-items:center;gap:4px"><span id="gp-set-persona-lbl">Persona</span><button type="button" class="gp-mini-link" id="gp-quotes-imp">Imp</button><button type="button" class="gp-mini-link" id="gp-quotes-exp">Exp</button><input type="file" id="gp-quotes-file" accept=".json,application/json" style="display:none" /></span>
-              <div class="gp-seg" id="gp-persona-seg">
-                <button type="button" data-val="default" id="gp-p-def">Default</button>
-                <button type="button" data-val="tsundere" id="gp-p-tsun">Tsun</button>
-                <button type="button" data-val="sweet" id="gp-p-sweet">Sweet</button>
-                <button type="button" data-val="snarky" id="gp-p-snark">Snarky</button>
+                <span id="gp-set-care-lbl">Care</span>
+                <div class="gp-seg" id="gp-care-seg">
+                  <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+                  <button type="button" data-val="45">45m</button>
+                  <button type="button" data-val="60">60m</button>
+                </div>
               </div>
             </div>
           </div>
-          <div class="gp-set-group">
-            <div class="gp-set-group-title" id="gp-sg-system">Audio & Language</div>
-            <div class="gp-set-grid">
-              <div class="gp-set-row">
-                <span id="gp-set-lang-lbl">Language</span>
-                <div class="gp-seg" id="gp-lang-seg">
-                  <button type="button" data-lang="en">EN</button>
-                  <button type="button" data-lang="zh">中文</button>
-                </div>
-              </div>
-              <div class="gp-set-row">
-                <span id="gp-set-upd-lbl">Updates</span>
-                <div class="gp-seg" id="gp-upd-seg">
-                  <button type="button" data-val="0" class="gp-lbl-off">Off</button>
-                  <button type="button" data-val="1" class="gp-lbl-on">On</button>
-                </div>
-              </div>
-            </div>
-            <div class="gp-set-grid">
+
+          <!-- 子页 4：声音与环境 -->
+          <div class="gp-set-sub" data-sub="audio">
+            <div class="gp-set-group">
               <div class="gp-set-row">
                 <span id="gp-set-sound-lbl">Chime</span>
                 <div class="gp-seg" id="gp-sound-seg">
@@ -265,34 +363,46 @@
                   <button type="button" data-val="1" class="gp-lbl-on">On</button>
                 </div>
               </div>
-            </div>
-            <div class="gp-set-row">
-              <span id="gp-set-amb-lbl">Ambience</span>
-              <div class="gp-seg" id="gp-amb-seg">
-                <button type="button" data-val="off" id="gp-amb-off">Off</button>
-                <button type="button" data-val="auto" id="gp-amb-auto">Auto</button>
-                <button type="button" data-val="rain" id="gp-amb-rain">Rain</button>
-                <button type="button" data-val="hearth" id="gp-amb-hearth">Hearth</button>
-                <button type="button" data-val="purr" id="gp-amb-purr">Purr</button>
-              </div>
-            </div>
-            <div class="gp-set-row">
-              <span id="gp-set-backup-lbl">Backup</span>
-              <div style="display:inline-flex;align-items:center;gap:4px">
-                <button type="button" class="gp-mini-link" id="gp-bak-exp">Export</button>
-                <button type="button" class="gp-mini-link" id="gp-bak-imp">Import</button>
-                <input type="file" id="gp-bak-file" accept=".json,application/json" style="display:none" />
+              <div class="gp-set-row">
+                <span id="gp-set-amb-lbl">Ambience</span>
+                <div class="gp-seg" id="gp-amb-seg">
+                  <button type="button" data-val="off" id="gp-amb-off">Off</button>
+                  <button type="button" data-val="auto" id="gp-amb-auto">Auto</button>
+                  <button type="button" data-val="rain" id="gp-amb-rain">Rain</button>
+                  <button type="button" data-val="hearth" id="gp-amb-hearth">Hearth</button>
+                  <button type="button" data-val="purr" id="gp-amb-purr">Purr</button>
+                </div>
               </div>
             </div>
           </div>
-          <div class="gp-upd-wrap" id="gp-upd-wrap">
-            <div class="gp-upd-row">
-              <a class="gp-upd-banner" id="gp-upd-banner" target="_blank" rel="noopener noreferrer"></a>
-              <button type="button" class="gp-upd-notes-btn" id="gp-upd-notes-btn">▸ Notes</button>
+
+          <!-- 子页 5：系统与数据 -->
+          <div class="gp-set-sub" data-sub="system">
+            <div class="gp-set-group">
+              <div class="gp-set-row">
+                <span id="gp-set-lang-lbl">Language</span>
+                <div class="gp-seg" id="gp-lang-seg">
+                  <button type="button" data-lang="en">EN</button>
+                  <button type="button" data-lang="zh">中文</button>
+                </div>
+              </div>
+              <div class="gp-set-row">
+                <span id="gp-set-upd-lbl">Updates</span>
+                <div class="gp-seg" id="gp-upd-seg">
+                  <button type="button" data-val="0" class="gp-lbl-off">Off</button>
+                  <button type="button" data-val="1" class="gp-lbl-on">On</button>
+                </div>
+              </div>
+              <div class="gp-set-row">
+                <span id="gp-set-backup-lbl">Backup</span>
+                <div style="display:inline-flex;align-items:center;gap:5px">
+                  <button type="button" class="gp-mini-link" id="gp-bak-exp">Export</button>
+                  <button type="button" class="gp-mini-link" id="gp-bak-imp">Import</button>
+                  <input type="file" id="gp-bak-file" accept=".json,application/json" style="display:none" />
+                </div>
+              </div>
             </div>
-            <ul class="gp-upd-notes" id="gp-upd-notes"></ul>
           </div>
-          <div class="gp-set-shortcuts"><span id="gp-set-shortcuts">Dbl-click: Roam · Right-click: Menu · Drag: Lift · Alt+Shift+P: Hide</span> · <button type="button" class="gp-tour-skip" id="gp-tour-replay">Guide</button></div>
         </div>
       </div>
       <div class="gp-foot">
@@ -352,7 +462,39 @@
   const paneNotes = document.getElementById('gp-pane-notes');
   const paneBond = document.getElementById('gp-pane-bond');
   const paneSettings = document.getElementById('gp-pane-settings');
-  const sgAppearance = document.getElementById('gp-sg-appearance');
+  const sgAppearance = document.getElementById('gp-sg-appearance-txt');
+  const setHubEl = document.getElementById('gp-set-hub');
+  const subHeadEl = document.getElementById('gp-sub-head');
+  const setBackBtn = document.getElementById('gp-set-back');
+  const setBackTxt = document.getElementById('gp-set-back-txt');
+  const subTitleEl = document.getElementById('gp-sub-title');
+  const setThemeLbl = document.getElementById('gp-set-theme-lbl');
+  const wardrobeBtnTxt = document.getElementById('gp-wardrobe-btn-txt');
+  const wdTitleTxt = document.getElementById('gp-wd-title-txt');
+  const sgFocus = document.getElementById('gp-sg-focus');
+  const sgAudio = document.getElementById('gp-sg-audio');
+  const hsAppearance = document.getElementById('gp-hs-appearance');
+  const hsCompanion = document.getElementById('gp-hs-companion');
+  const hsFocus = document.getElementById('gp-hs-focus');
+  const hsAudio = document.getElementById('gp-hs-audio');
+  const hsSystem = document.getElementById('gp-hs-system');
+  const hvAppearance = document.getElementById('gp-hv-appearance');
+  const hvCompanion = document.getElementById('gp-hv-companion');
+  const hvFocus = document.getElementById('gp-hv-focus');
+  const hvAudio = document.getElementById('gp-hv-audio');
+  const hvSystem = document.getElementById('gp-hv-system');
+  const msLook = document.getElementById('gp-ms-look');
+  const mWardrobe = document.getElementById('gp-m-wardrobe');
+  const themeDotsEl = document.getElementById('gp-theme-dots');
+  const wardrobeBtn = document.getElementById('gp-wardrobe-btn');
+  const wardrobeEl = document.getElementById('gp-wardrobe');
+  const wdTitleEl = document.getElementById('gp-wd-title');
+  const wdCloseBtn = document.getElementById('gp-wd-close');
+  const wdDailyChk = document.getElementById('gp-wd-daily');
+  const wdDailyLbl = document.getElementById('gp-wd-daily-lbl');
+  const wdImpBtn = document.getElementById('gp-wd-imp');
+  const packFileEl = document.getElementById('gp-pack-file');
+  const wdGridEl = document.getElementById('gp-wd-grid');
   const sgCompanion = document.getElementById('gp-sg-companion');
   const sgSystem = document.getElementById('gp-sg-system');
   const pomoBarEl = document.getElementById('gp-pomo-bar');
@@ -517,6 +659,7 @@
     facing: 'idle',
     bubbleOpen: false,
     activeTab: 'quota',
+    setSub: '',
     menuOpen: false,
     quota: null,
     refreshing: false,
@@ -539,6 +682,9 @@
     lastGenCheckAt: 0,
     isGenerating: false,
     genStartedAt: 0,
+    typingStreak: 0,
+    typingStreakAt: 0,
+    typingComboMilestone: 0,
     userCancelledAt: 0,
     lastErrCheckAt: 0,
     lastErrSig: '',
@@ -628,6 +774,17 @@
   }
   const getActiveOutfit = () => {
     const pref = state.prefs.outfit || 'auto';
+    if (pref === 'auto' && state.prefs.randomDaily) {
+      const today = localDateStr();
+      const pool = ['default', ...OUTFIT_ORDER.filter((k) => k !== 'auto' && k !== 'default' && hasOutfitPack(k))];
+      if (state.bond.dailyOutfitDay !== today || !pool.includes(state.bond.dailyOutfit)) {
+        const seed = today.split('-').reduce((a, n) => a * 31 + Number(n), 7);
+        state.bond.dailyOutfitDay = today;
+        state.bond.dailyOutfit = pool[Math.abs(seed) % pool.length] || 'default';
+        saveBond(state.bond);
+      }
+      return state.bond.dailyOutfit;
+    }
     const picked = pref === 'auto' ? (detectFestivalHat() || 'default') : pref;
     if (picked !== 'default' && !hasOutfitPack(picked)) return 'default';
     return picked;

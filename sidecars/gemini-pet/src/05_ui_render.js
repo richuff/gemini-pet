@@ -50,14 +50,38 @@
     `;
   }
 
+  function setSettingsSub(sub) {
+    const valid = ['appearance', 'companion', 'focus', 'audio', 'system'].includes(sub) ? sub : '';
+    state.setSub = valid;
+    if (setHubEl) setHubEl.classList.toggle('is-hidden', Boolean(valid));
+    if (subHeadEl) subHeadEl.style.display = valid ? 'flex' : 'none';
+    const tr = L();
+    const titleMap = {
+      appearance: tr.hubAppearance,
+      companion: tr.hubCompanion,
+      focus: tr.hubFocus,
+      audio: tr.hubAudio,
+      system: tr.hubSystem,
+    };
+    if (subTitleEl) subTitleEl.textContent = valid ? (titleMap[valid] || '') : '';
+    settingsPanel.querySelectorAll('.gp-set-sub').forEach((el) => {
+      el.classList.toggle('is-active', el.dataset.sub === valid);
+    });
+    settingsPanel.scrollTop = 0;
+    positionBubble();
+    requestAnimationFrame(positionBubble);
+  }
+
   function setActiveTab(tab) {
     const valid = tab === 'notes' || tab === 'bond' || tab === 'settings' ? tab : 'quota';
     state.activeTab = valid;
+    if (wardrobeEl) wardrobeEl.classList.remove('is-open');
     tabsEl.querySelectorAll('.gp-tab').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === valid));
     paneQuota.classList.toggle('is-active', valid === 'quota');
     paneNotes.classList.toggle('is-active', valid === 'notes');
     paneBond.classList.toggle('is-active', valid === 'bond');
     paneSettings.classList.toggle('is-active', valid === 'settings');
+    if (valid === 'settings') setSettingsSub('');
     if (valid === 'bond') renderBondDrawer();
     if (valid === 'notes') {
       dailyWrapEl.innerHTML = buildDailyBarHtml(state.qHist, state.prefs.lang === 'zh');
@@ -126,17 +150,26 @@
     });
   }
 
+  function getOutfitLabel(k, isZh) {
+    const map = isZh ? OUTFIT_SHORT_NAMES.zh : OUTFIT_SHORT_NAMES.en;
+    if (map[k]) return map[k];
+    const meta = CUSTOM_PACK_META[k];
+    if (meta) return (isZh ? meta.nameZh : meta.name) || k;
+    return k;
+  }
+
   function rebuildOutfitSeg() {
     const prev = outfitSeg.querySelectorAll('button[data-outfit]');
     const existing = new Set(Array.from(prev).map((b) => b.dataset.outfit));
+    const isZh = state.prefs.lang === 'zh';
     for (const k of OUTFIT_ORDER) {
       if (existing.has(k)) continue;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.dataset.outfit = k;
-      btn.textContent = OUTFIT_ICONS[k] || '🎀';
+      btn.textContent = getOutfitLabel(k, isZh);
       const meta = CUSTOM_PACK_META[k];
-      if (meta) btn.title = state.prefs.lang === 'zh' ? meta.nameZh : meta.name;
+      if (meta) btn.title = isZh ? meta.nameZh : meta.name;
       outfitSeg.appendChild(btn);
     }
   }
@@ -243,9 +276,32 @@
     tNotesLbl.textContent = tr.tabNotes;
     tBondLbl.textContent = tr.tabBond(getBondLevel(state.bond.xp));
     tSettingsLbl.textContent = tr.tabSettings;
-    sgAppearance.textContent = tr.grpAppearance;
-    sgCompanion.textContent = tr.grpCompanion;
-    sgSystem.textContent = tr.grpSystem;
+    sgAppearance.textContent = tr.hubAppearance;
+    sgCompanion.textContent = tr.hubCompanion;
+    if (sgFocus) sgFocus.textContent = tr.hubFocus;
+    if (sgAudio) sgAudio.textContent = tr.hubAudio;
+    sgSystem.textContent = tr.hubSystem;
+    if (hsAppearance) hsAppearance.textContent = tr.hubAppearanceSub;
+    if (hsCompanion) hsCompanion.textContent = tr.hubCompanionSub;
+    if (hsFocus) hsFocus.textContent = tr.hubFocusSub;
+    if (hsAudio) hsAudio.textContent = tr.hubAudioSub;
+    if (hsSystem) hsSystem.textContent = tr.hubSystemSub;
+    if (setBackTxt) setBackTxt.textContent = tr.setBack;
+    if (setThemeLbl) setThemeLbl.textContent = tr.themeLabel;
+    if (state.setSub && subTitleEl) {
+      const tMap = { appearance: tr.hubAppearance, companion: tr.hubCompanion, focus: tr.hubFocus, audio: tr.hubAudio, system: tr.hubSystem };
+      subTitleEl.textContent = tMap[state.setSub] || '';
+    }
+    const themeNm = tr.themeNames?.[state.prefs.uiTheme || 'lilac'] || 'Lilac';
+    const outfitNm = getOutfitLabel(state.prefs.outfit === 'auto' ? getActiveOutfit() : (state.prefs.outfit || 'default'), isZh);
+    if (hvAppearance) hvAppearance.textContent = `${themeNm} · ${outfitNm}`;
+    const personaMap = { default: tr.personaDefault, tsundere: tr.personaTsundere, sweet: tr.personaSweet, snarky: tr.personaSnarky };
+    const weatherSum = state.prefs.weatherEnabled && state.prefs.weatherCity ? state.prefs.weatherCity : (personaMap[state.prefs.persona] || tr.personaDefault);
+    if (hvCompanion) hvCompanion.textContent = state.prefs.quiet ? `${weatherSum} · ${tr.quietLabel}` : weatherSum;
+    if (hvFocus) hvFocus.textContent = `${state.prefs.pomo ? `${state.prefs.pomo}m` : tr.off} · ${state.prefs.warnPct || 20}%`;
+    const ambMap = { off: tr.ambOff, auto: tr.ambAuto, rain: tr.ambRain, hearth: tr.ambHearth, purr: tr.ambPurr };
+    if (hvAudio) hvAudio.textContent = ambMap[state.prefs.ambient || 'off'] || tr.off;
+    if (hvSystem) hvSystem.textContent = isZh ? '中文' : 'EN';
     setLangLbl.textContent = tr.langLabel;
     setSeasonLbl.textContent = tr.seasonLabel;
     setSoundLbl.textContent = tr.soundLabel;
@@ -279,9 +335,7 @@
       updNotesEl.innerHTML = notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('');
       updNotesEl.classList.toggle('is-open', Boolean(state.updNotesOpen && notes.length));
     }
-    const toyIcoMap = { winter: '🔥', spring: '🪁', summer: '🌀', autumn: '🍂' };
     mToy.textContent = tr.menuToy;
-    mToyIco.textContent = toyIcoMap[getActiveSeason() || 'winter'] || '🔥';
     setCareLbl.textContent = tr.careLabel;
     careSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.val) === Number(state.prefs.careMin || 0)));
     setPersonaLbl.textContent = tr.personaLabel;
@@ -301,13 +355,28 @@
     ambSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.val === (state.prefs.ambient || 'off')));
     syncAmbientAudio();
     layer.dataset.gpOutfit = getActiveOutfit();
+    layer.dataset.uiTheme = state.prefs.uiTheme || 'lilac';
+    if (themeDotsEl) {
+      themeDotsEl.querySelectorAll('.gp-theme-dot').forEach((d) => {
+        const k = d.dataset.theme;
+        d.classList.toggle('on', k === (state.prefs.uiTheme || 'lilac'));
+        d.title = tr.themeNames?.[k] || k;
+      });
+    }
+    if (wardrobeBtn) wardrobeBtn.title = tr.wardrobeBtn;
+    if (wardrobeBtnTxt) wardrobeBtnTxt.textContent = tr.wardrobeBtn;
     rebuildOutfitSeg();
-    ssAutoBtn.textContent = tr.seasonAuto;
-    ssOffBtn.textContent = tr.seasonOff;
+    const sNames = isZh ? SEASON_SHORT_NAMES.zh : SEASON_SHORT_NAMES.en;
+    seasonSeg.querySelectorAll('button[data-season]').forEach((b) => {
+      const sk = b.dataset.season;
+      if (sNames[sk]) b.textContent = sNames[sk];
+    });
     feedBtn.title = tr.menuFeed;
     feedLbl.textContent = tr.feedBtn;
-    msPlay.textContent = tr.menuSecPlay;
-    msQuick.textContent = tr.menuSecQuick;
+    msPlay.textContent = tr.menuBranchPlay;
+    msQuick.textContent = tr.menuBranchQuick;
+    if (msLook) msLook.textContent = tr.menuBranchLook;
+    if (mWardrobe) mWardrobe.textContent = tr.menuWardrobe;
     mFeed.textContent = tr.menuFeed;
     mStar.textContent = tr.menuStar;
     mYarn.textContent = tr.menuYarn;
@@ -363,14 +432,10 @@
     mPomoV.textContent = state.prefs.pomo ? tr.pomoMin(state.prefs.pomo) : tr.off;
     mSeason.textContent = tr.seasonLabel;
     const sPref = state.prefs.season;
-    const sAct = getActiveSeason();
-    mSeasonIco.textContent = sPref === 'off' ? '🚫' : (SEASON_META[sPref === 'auto' ? sAct : sPref]?.icon || '❄');
     mSeasonV.textContent = sPref === 'off' ? tr.seasonOff : sPref === 'auto' ? tr.seasonAuto : (isZh ? (SEASON_META[sPref]?.short || sPref) : (SEASON_META[sPref]?.shortEn || sPref));
     mOutfit.textContent = tr.outfitLabel;
     const oPref = state.prefs.outfit || 'auto';
-    const oAct = getActiveOutfit();
-    mOutfitIco.textContent = OUTFIT_ICONS[oPref === 'auto' ? oAct : oPref] || '✦';
-    mOutfitV.textContent = oPref === 'auto' ? tr.seasonAuto : (OUTFIT_ICONS[oPref] || oPref);
+    mOutfitV.textContent = oPref === 'auto' ? tr.seasonAuto : getOutfitLabel(oPref, isZh);
     mSettings.textContent = tr.menuSettings;
     mHide.textContent = tr.menuHide;
     recallBtn.textContent = tr.recallText;
@@ -382,8 +447,9 @@
     outfitSeg.querySelectorAll('button').forEach((b) => {
       const k = b.dataset.outfit;
       if (k !== 'auto' && k !== 'default') b.style.display = hasOutfitPack(k) ? '' : 'none';
+      b.textContent = getOutfitLabel(k, isZh);
       const meta = CUSTOM_PACK_META[k];
-      if (meta) b.title = state.prefs.lang === 'zh' ? meta.nameZh : meta.name;
+      if (meta) b.title = isZh ? meta.nameZh : meta.name;
       b.classList.toggle('on', k === (state.prefs.outfit || 'auto'));
     });
     auraSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.val === '1') === Boolean(state.prefs.aura)));

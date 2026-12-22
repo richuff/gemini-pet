@@ -4,7 +4,9 @@ English | [简体中文](README.zh-CN.md)
 
 A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-right of the Google Antigravity composer. Ships with **175 hand-drawn frames across 7 complete outfits (lazy-loaded)** — including **Starry Night Sailor JK** and **Starlight Sweet Lolita** — draggable storybook-style **interactive seasonal props** (campfire, kite, pinwheel, leaf pile), live **5-hour** and **weekly** quota tracking, optional live **weather**, **Web Audio ambience**, personas & `quotes.json`, share card export, gentle care reminders, and **spring / summer / autumn / winter** composer themes.
 
-![v1.9.0 Showcase: 4-Tab Workbench, JK Sailor & Sweet Lolita](docs/v1.9-showcase.png)
+![Animated JK, Lolita & Seasonal Props Demo](docs/v1.10-demo.gif)
+
+![v1.10.0 Showcase: Nested Settings Hub, Wardrobe & Linear SVG Menu](docs/v1.10-showcase.png)
 
 ## Features
 
@@ -37,7 +39,9 @@ A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-
 - **Polaroid Share Card (`📷 Card`)**: Export a `540×720` PNG snapshot of your current outfit, Bond level, streak, achievements, today's recap, and daily fortune right from the **Bond** tab.
 - **Footer Weather Pill & Header Countdown**: Live weather (`☀ Clear 15°` / `⛅ Cloudy 14°`) sits right next to `Just now` across all 4 tabs (cached `30 min` in `state.json`), and the nearest festival/birthday countdown (`🎄 Christmas in 3d`) sits right beside the panel title (hover for next 3).
 - **Backup/Restore, 4 Share-Card Themes & RPS Mini-Game**: One-click JSON backup/restore in Settings, 4 export themes (`Classic / Stars / Frost / Sakura`), instant **`✊ ✋ ✌`** Rock-Paper-Scissors right inside the speech bubble, and smooth **Focus × Ambience** fade-in/out.
-- **Zero-Scroll 2-Column Settings & Modular Build**: Compact 2-column toggle grid (zero-scroll in both EN & ZH), custom quota **Warn** threshold (`15/20/30/40%`), multi-window live state sync, once-per-day yesterday **morning recap**, throttled `rAF` hot paths, durable disk `state.json` persistence, 6 clean modules under `sidecars/gemini-pet/src/`, and `node scripts/check.mjs` smoke validation.
+- **Visual Wardrobe, 5 Color Themes & One-Click `.json` Skin Import**: Open the compact **Wardrobe** thumbnail grid (`Appearance → Wardrobe` or right-click `Look & Scene → Open Wardrobe`), toggle **`Daily random`**, switch between **Lilac / Sakura / Mint / Latte / Obsidian** panel themes (light & dark), or import custom `.json` packs without touching plugin folders.
+- **Companion Recap Poster (`📊 Recap`) & Typing/Bedtime Polish**: Export a `540×720` lifetime stats poster (messages, tasks, focus min, favorite outfit, latest coding hour, achievements) from the **Bond** tab; enjoy pure CSS typing combo milestones (`×30/×80/×150`) and a once-per-night bedtime reminder (`00:30–04:00`, Quiet-mode aware).
+- **Emoji-Free Multi-Level Settings Hub & Nested Context Menu**: Redesigned Settings into a calm `272px` drill-down Hub (`Appearance / Companion / Focus & Alerts / Audio / System & Data`) with `‹ Back` subpages, live value summaries, uniform `14px` monochrome linear SVG icons, and edge-aware nested right-click submenus (`Play ›`, `Quick Controls ›`, `Look & Scene ›`).
 - **Custom Skin Packs**: Dynamically scans `sidecars/gemini-pet/packs/*.json` with optional `name`/`nameZh`/`icon`/`autoDates`. See [Custom Skin Packs Guide](docs/CUSTOM_SKIN_PACKS.md).
 - **Atmosphere & Idle Care**: Seasonal walking **footprints**, subtle `dawn`/`dusk`/`night` glow, and 5-minute idle auto-sleep with stretch wake-up greeting.
 
@@ -69,7 +73,7 @@ A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-
 
 ### Option 1: Download Release Archive
 
-1. Download `gemini-pet-1.9.0.zip` from [Releases](https://github.com/richuff/gemini-pet/releases).
+1. Download `gemini-pet-1.10.0.zip` from [Releases](https://github.com/richuff/gemini-pet/releases).
 2. Extract it into your plugins directory (Windows: `%USERPROFILE%\.gemini\config\plugins\gemini-pet`; macOS/Linux: `~/.gemini/config/plugins/gemini-pet`).
 3. Enable the plugin:
    ```bash
@@ -91,7 +95,7 @@ powershell -ExecutionPolicy Bypass -File scripts/package-release.ps1
 
 ```text
 gemini-pet/
-├── plugin.json                        # Antigravity plugin manifest (v1.9.0)
+├── plugin.json                        # Antigravity plugin manifest (v1.10.0)
 ├── assets/
 │   ├── logo.png                       # Plugin icon
 │   ├── sprites.json                   # Full 175-frame WebP atlas
