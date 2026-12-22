@@ -2,6 +2,14 @@
 
 All notable changes to `gemini-pet` are documented in this file.
 
+## [1.7.1] - 2026-12-22
+
+### Fixed
+- **Durable Disk Persistence Across Restarts (`state.json`)**: Antigravity assigns a new random `http://127.0.0.1:<port>` origin on every restart, which previously wiped browser `localStorage` and reset all settings back to defaults.
+  - `sidecars/gemini-pet/main.mjs` now persists all 7 durable stores (`prefs`, `lang`, `bond`, `memo`, `stats`, `qhist`, `quotes`) atomically (`tmp` + `rename`, `120ms` debounce, `512 KB` cap, `exit` flush) to `~/.gemini/antigravity/sidecar_data/gemini-pet/gemini-pet/data/state.json`.
+  - Injects `window.__geminiPetSavedState` **before** evaluating `pet_ui.js` so saved language, season, outfit, weather city, campfire position, bond level, memos, and stats hydrate on frame 0 with zero flash of defaults.
+  - `pet_ui.template.js` auto-migrates any existing `localStorage` data on first boot if `state.json` is empty and flushes pending writes on `beforeunload` and cleanup.
+
 ## [1.7.0] - 2026-12-21
 
 ### Added
