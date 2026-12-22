@@ -18,6 +18,54 @@
   const QHIST_STORAGE_KEY = '__gemini_pet_qhist_v1';
   const MEMO_STORAGE_KEY = '__gemini_pet_memo_v1';
   const STATS_STORAGE_KEY = '__gemini_pet_stats_v1';
+  const LANG_STORAGE_KEY = 'gemini-pet:lang';
+  const QUOTES_STORAGE_KEY = '__gemini_pet_quotes_v1';
+
+  // 从 sidecar 磁盘 state.json 恢复持久化状态（解决 Antigravity 重启更换随机 localhost 端口导致 localStorage 丢失的问题）
+  const DISK_KEY_MAP = {
+    prefs: STORAGE_KEY,
+    lang: LANG_STORAGE_KEY,
+    bond: BOND_STORAGE_KEY,
+    memo: MEMO_STORAGE_KEY,
+    stats: STATS_STORAGE_KEY,
+    qhist: QHIST_STORAGE_KEY,
+    quotes: QUOTES_STORAGE_KEY,
+  };
+  let _diskHadData = false;
+  try {
+    const _ds = window.__geminiPetSavedState;
+    if (_ds && typeof _ds === 'object' && !Array.isArray(_ds)) {
+      for (const [field, lsKey] of Object.entries(DISK_KEY_MAP)) {
+        if (!Object.prototype.hasOwnProperty.call(_ds, field) || _ds[field] == null) continue;
+        _diskHadData = true;
+        const val = field === 'lang' ? String(_ds[field]) : JSON.stringify(_ds[field]);
+        localStorage.setItem(lsKey, val);
+      }
+    }
+  } catch (_) {}
+
+  let _diskPatch = {};
+  let _diskFlushTimer = 0;
+  const flushDiskState = () => {
+    if (_diskFlushTimer) {
+      window.clearTimeout(_diskFlushTimer);
+      _diskFlushTimer = 0;
+    }
+    if (!Object.keys(_diskPatch).length) return;
+    const payload = _diskPatch;
+    _diskPatch = {};
+    try {
+      if (typeof window.__geminiPetBridge === 'function') {
+        window.__geminiPetBridge(`saveState:${JSON.stringify(payload)}`);
+      }
+    } catch (_) {}
+  };
+  const queueDiskSave = (field, value) => {
+    _diskPatch[field] = value;
+    if (_diskFlushTimer) window.clearTimeout(_diskFlushTimer);
+    _diskFlushTimer = window.setTimeout(flushDiskState, 180);
+  };
+
   const loadTodayStats = () => {
     const today = localDateStr();
     try {
@@ -33,8 +81,8 @@
   };
   const saveTodayStats = (s) => {
     try { localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(s)); } catch (_) {}
+    queueDiskSave('stats', s);
   };
-  const LANG_STORAGE_KEY = 'gemini-pet:lang';
   const SEASON_ORDER = ['auto', 'spring', 'summer', 'autumn', 'winter', 'off'];
   const OUTFIT_ORDER = ['auto', 'default', 'santa', 'cny', 'moon', 'witch'];
   const OUTFIT_ICONS = { default: '✦', santa: '🎄', cny: '🏮', moon: '🌕', witch: '🎃' };
@@ -62,7 +110,9 @@
     return [];
   };
   const saveMemos = (arr) => {
-    try { localStorage.setItem(MEMO_STORAGE_KEY, JSON.stringify(arr.slice(0, 3))); } catch (_) {}
+    const trimmed = arr.slice(0, 3);
+    try { localStorage.setItem(MEMO_STORAGE_KEY, JSON.stringify(trimmed)); } catch (_) {}
+    queueDiskSave('memo', trimmed);
   };
   const POMO_ORDER = [0, 25, 45, 60];
   const SCALE_OPTIONS = [0.85, 1, 1.18];
@@ -79,6 +129,7 @@
   };
   const saveQHist = (h) => {
     try { localStorage.setItem(QHIST_STORAGE_KEY, JSON.stringify(h)); } catch (_) {}
+    queueDiskSave('qhist', h);
   };
   const getWinPct = (w) => {
     if (!w) return null;
@@ -751,6 +802,7 @@
   };
   const saveBond = (b) => {
     try { localStorage.setItem(BOND_STORAGE_KEY, JSON.stringify(b)); } catch (_) {}
+    queueDiskSave('bond', b);
   };
   const getBondLevel = (xp) => Math.min(10, 1 + Math.floor(Math.sqrt(xp / 4)));
   const getBondLevelXp = (lv) => (lv <= 1 ? 0 : (lv - 1) * (lv - 1) * 4);
@@ -783,6 +835,8 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
       localStorage.setItem(LANG_STORAGE_KEY, p.lang || 'en');
     } catch (_) {}
+    queueDiskSave('prefs', p);
+    queueDiskSave('lang', p.lang || 'en');
   };
 
   // 自动适配 17 帧（含 8 个基础帧 + 9 个新增交互/情绪/摔落帧），并兼容旧版回退
@@ -4014,7 +4068,6 @@
   let lastToyKey = '';
   let lastSkyKey = '';
 
-  const QUOTES_STORAGE_KEY = '__gemini_pet_quotes_v1';
   const PERSONA_QUOTES = {
     tsundere: {
       zh: {
@@ -8087,6 +8140,7 @@
         if (!Object.keys(cleaned).length) throw new Error('empty');
         customQuotes = cleaned;
         try { localStorage.setItem(QUOTES_STORAGE_KEY, JSON.stringify(cleaned)); } catch (_) {}
+        queueDiskSave('quotes', cleaned);
         state.prefs.persona = 'custom';
         savePrefs(state.prefs);
         syncSettingsUI();
@@ -8418,6 +8472,8 @@
     actor.removeEventListener('mousemove', onActorMouseMove);
     actor.removeEventListener('contextmenu', onContextMenu);
     stopAmbient();
+    flushDiskState();
+    window.removeEventListener('beforeunload', flushDiskState);
     miniPillEl.removeEventListener('click', onMiniExpand);
     miniBtn.removeEventListener('click', onMiniBtnClick);
     window.removeEventListener('pointermove', onTrailPointerMove);
@@ -8485,6 +8541,20 @@
     delete window.__geminiPetHash;
   };
 
+  window.addEventListener('beforeunload', flushDiskState);
+  if (!_diskHadData) {
+    // 首次升级迁移：把当前窗口里已有的数据立刻同步落盘到 state.json
+    try {
+      queueDiskSave('prefs', state.prefs);
+      queueDiskSave('lang', state.prefs.lang || 'en');
+      queueDiskSave('bond', state.bond);
+      queueDiskSave('stats', state.todayStats);
+      queueDiskSave('memo', state.memos);
+      queueDiskSave('qhist', state.qHist);
+      if (customQuotes) queueDiskSave('quotes', customQuotes);
+      window.setTimeout(flushDiskState, 300);
+    } catch (_) {}
+  }
   if (state.prefs.pomo > 0) resetPomoTimer(false);
   if (state.prefs.weatherEnabled && state.prefs.weatherCity) requestBridge(`weather:${state.prefs.weatherCity}`);
   renderQuota();

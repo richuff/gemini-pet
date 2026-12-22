@@ -9,7 +9,7 @@
  *   3. 通过 CDP Runtime.addBinding('__geminiPetBridge') 接收 UI 点击刷新请求，即时推送最新额度
  */
 
-import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, renameSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
@@ -23,7 +23,76 @@ const __dirname = path.dirname(__filename);
 const UI_SCRIPT_PATH = path.join(__dirname, 'pet_ui.js');
 const PACKS_DIR = path.join(__dirname, 'packs');
 const PLUGIN_JSON_PATH = path.resolve(__dirname, '..', '..', 'plugin.json');
+const DATA_DIR = path.join(homedir(), '.gemini', 'antigravity', 'sidecar_data', 'gemini-pet', 'gemini-pet', 'data');
+const STATE_FILE = path.join(DATA_DIR, 'state.json');
+const ALLOWED_STATE_KEYS = new Set(['prefs', 'lang', 'bond', 'memo', 'stats', 'qhist', 'quotes']);
+const MAX_STATE_BYTES = 512 * 1024;
 const UPDATE_CHECK_INTERVAL_MS = 24 * 3_600_000;
+
+function loadSavedState() {
+  try {
+    if (!existsSync(STATE_FILE)) return {};
+    const raw = readFileSync(STATE_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out = {};
+    for (const k of Object.keys(parsed)) {
+      if (ALLOWED_STATE_KEYS.has(k)) out[k] = parsed[k];
+    }
+    return out;
+  } catch (err) {
+    LOG('[State] Failed to read state.json:', err.message);
+    return {};
+  }
+}
+
+let savedState = loadSavedState();
+let stateSaveTimer = null;
+
+function flushSavedState() {
+  if (stateSaveTimer) {
+    clearTimeout(stateSaveTimer);
+    stateSaveTimer = null;
+  }
+  try {
+    const json = JSON.stringify(savedState);
+    if (Buffer.byteLength(json) > MAX_STATE_BYTES) {
+      LOG('[State] Refusing to write oversized state.json');
+      return;
+    }
+    mkdirSync(DATA_DIR, { recursive: true });
+    const tmp = `${STATE_FILE}.tmp`;
+    writeFileSync(tmp, json, 'utf8');
+    renameSync(tmp, STATE_FILE);
+  } catch (err) {
+    LOG('[State] Failed to write state.json:', err.message);
+  }
+}
+
+function applyStatePatch(rawJson) {
+  if (!rawJson || Buffer.byteLength(rawJson) > MAX_STATE_BYTES) return false;
+  let patch;
+  try {
+    patch = JSON.parse(rawJson);
+  } catch {
+    return false;
+  }
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return false;
+  let changed = false;
+  for (const [k, v] of Object.entries(patch)) {
+    if (!ALLOWED_STATE_KEYS.has(k)) continue;
+    savedState[k] = v;
+    changed = true;
+  }
+  if (changed) {
+    if (stateSaveTimer) clearTimeout(stateSaveTimer);
+    stateSaveTimer = setTimeout(flushSavedState, 120);
+  }
+  return changed;
+}
+process.on('exit', () => {
+  if (stateSaveTimer) flushSavedState();
+});
 const LOCK_PORT = 58129;
 const POLL_QUOTA_MS = 60_000;
 const REFRESH_MIN_GAP_MS = 2_500;
@@ -878,6 +947,10 @@ class PageSession {
       if (!val || !val.ok || !val.mounted) {
         await this.send('Runtime.addBinding', { name: '__geminiPetBridge' });
         await this.send('Runtime.evaluate', {
+          expression: `window.__geminiPetSavedState = ${JSON.stringify(savedState)};`,
+          returnByValue: false,
+        });
+        await this.send('Runtime.evaluate', {
           expression: cachedUi.code,
           returnByValue: false,
         });
@@ -940,6 +1013,8 @@ class PageSession {
           const city = cmd.slice('weather:'.length);
           const info = await fetchWeatherByCity(city);
           if (info) await this.pushWeather(info);
+        } else if (cmd.startsWith('saveState:')) {
+          applyStatePatch(cmd.slice('saveState:'.length));
         }
       }
       if (msg.method === 'Page.frameNavigated' || msg.method === 'Page.loadEventFired') {
