@@ -23,7 +23,7 @@ if (existsSync(srcDir)) {
 }
 
 // 按服饰拆分懒加载皮肤包：仅将 default 帧内嵌进 pet_ui.js，其余套装放入 sidecars/gemini-pet/packs/<outfit>.json
-const KNOWN_OUTFITS = ['santa', 'cny', 'moon', 'witch'];
+const KNOWN_OUTFITS = ['santa', 'cny', 'moon', 'witch', 'jk', 'lolita'];
 const baseFrames = {};
 const outfitPacks = {};
 for (const [k, v] of Object.entries(sprites.frames || {})) {

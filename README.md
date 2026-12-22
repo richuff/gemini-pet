@@ -2,20 +2,19 @@ English | [简体中文](README.zh-CN.md)
 
 # Gemini-chan Pet (`gemini-pet`)
 
-A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-right of the Google Antigravity composer. Ships with **125 hand-drawn frames across 5 complete festival outfits (lazy-loaded)**, draggable storybook-style **interactive seasonal props** (campfire, kite, pinwheel, leaf pile), live **5-hour** and **weekly** quota tracking, optional live **weather**, **Web Audio ambience**, personas & `quotes.json`, share card export, gentle care reminders, and **spring / summer / autumn / winter** composer themes.
+A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-right of the Google Antigravity composer. Ships with **175 hand-drawn frames across 7 complete outfits (lazy-loaded)** — including **Starry Night Sailor JK** and **Starlight Sweet Lolita** — draggable storybook-style **interactive seasonal props** (campfire, kite, pinwheel, leaf pile), live **5-hour** and **weekly** quota tracking, optional live **weather**, **Web Audio ambience**, personas & `quotes.json`, share card export, gentle care reminders, and **spring / summer / autumn / winter** composer themes.
 
-![Winter frost composer with sitting Gemini-chan](docs/winter-frost.png)
-
-![4-Tab Panel, Dark Mode & Grouped Menu Showcase](docs/v1.4-showcase.png)
+![v1.9.0 Showcase: 4-Tab Workbench, JK Sailor & Sweet Lolita](docs/v1.9-showcase.png)
 
 ## Features
 
-### 1. 125-Frame Chibi Pet Across 5 Full Outfits (Lazy-Loaded)
+### 1. 175-Frame Chibi Pet Across 7 Full Outfits (Lazy-Loaded)
 
 - Every outfit includes **25 cohesive, head-scale normalized WebP frames** (`260×224`, zero fallback, dainty outfit-matched shoes, and preserved heterochromia eyes & star hairpin orientation):
   - **Default** (classic star-mage purple outfit — embedded for instant boot)
   - **Santa** (`🎄` Dec 18–27 auto) · **Chinese New Year** (`🏮` Jan 20–Feb 20 auto) · **Mid-Autumn** (`🌕` Sep 10–Oct 5 auto) · **Halloween Witch** (`🎃` Oct 25–Nov 1 auto)
-  - Non-default outfits are split into `sidecars/gemini-pet/packs/*.json` and streamed on demand via CDP `__geminiPetBridge`.
+  - **Starry Night Sailor JK** (`🏫`) · **Starlight Strawberry Sweet Lolita** (`🎀`)
+  - Non-default outfits are split into `sidecars/gemini-pet/packs/*.json` (6 lazy packs) and streamed on demand via CDP `__geminiPetBridge`.
 - **25 full actions per outfit**: `sit_idle`, `sit_blink`, `sit_happy`, `sit_sleep`, `walk_right`, `walk_left`, `sit_pout`, `wave`, `think`, `stretch`, `peek`, `shiver`, `pat`, `nom` (holding the Antigravity icon), `dangle`, `fall`, `dizzy`, `typing_1` / `typing_2` (Chinese IME & rich-text aware), `send_1` / `send_2` (flying paper plane `✈`), plus **4 seasonal prop interactions**: `toy_campfire`, `toy_kite`, `toy_pinwheel`, and `toy_leafpile`.
 - **3-stage pickup & drop physics**: Head/collar pivot drag with pendulum sway and zero face stretch, gentle gravity fall with star trails, and 3-tier bounce/dizzy landing scaled to drop height.
 
@@ -38,7 +37,7 @@ A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-
 - **Polaroid Share Card (`📷 Card`)**: Export a `540×720` PNG snapshot of your current outfit, Bond level, streak, achievements, today's recap, and daily fortune right from the **Bond** tab.
 - **Footer Weather Pill & Header Countdown**: Live weather (`☀ Clear 15°` / `⛅ Cloudy 14°`) sits right next to `Just now` across all 4 tabs (cached `30 min` in `state.json`), and the nearest festival/birthday countdown (`🎄 Christmas in 3d`) sits right beside the panel title (hover for next 3).
 - **Backup/Restore, 4 Share-Card Themes & RPS Mini-Game**: One-click JSON backup/restore in Settings, 4 export themes (`Classic / Stars / Frost / Sakura`), instant **`✊ ✋ ✌`** Rock-Paper-Scissors right inside the speech bubble, and smooth **Focus × Ambience** fade-in/out.
-- **Zero-Scroll 2-Column Settings & Modular Build**: Compact 2-column toggle grid (`434px` zero-scroll in both EN & ZH), throttled `rAF` hot paths, durable disk `state.json` persistence, 6 clean modules under `sidecars/gemini-pet/src/`, and `node scripts/check.mjs` smoke validation.
+- **Zero-Scroll 2-Column Settings & Modular Build**: Compact 2-column toggle grid (zero-scroll in both EN & ZH), custom quota **Warn** threshold (`15/20/30/40%`), multi-window live state sync, once-per-day yesterday **morning recap**, throttled `rAF` hot paths, durable disk `state.json` persistence, 6 clean modules under `sidecars/gemini-pet/src/`, and `node scripts/check.mjs` smoke validation.
 - **Custom Skin Packs**: Dynamically scans `sidecars/gemini-pet/packs/*.json` with optional `name`/`nameZh`/`icon`/`autoDates`. See [Custom Skin Packs Guide](docs/CUSTOM_SKIN_PACKS.md).
 - **Atmosphere & Idle Care**: Seasonal walking **footprints**, subtle `dawn`/`dusk`/`night` glow, and 5-minute idle auto-sleep with stretch wake-up greeting.
 
@@ -70,7 +69,7 @@ A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-
 
 ### Option 1: Download Release Archive
 
-1. Download `gemini-pet-1.8.0.zip` from [Releases](https://github.com/richuff/gemini-pet/releases).
+1. Download `gemini-pet-1.9.0.zip` from [Releases](https://github.com/richuff/gemini-pet/releases).
 2. Extract it into your plugins directory (Windows: `%USERPROFILE%\.gemini\config\plugins\gemini-pet`; macOS/Linux: `~/.gemini/config/plugins/gemini-pet`).
 3. Enable the plugin:
    ```bash
@@ -92,22 +91,29 @@ powershell -ExecutionPolicy Bypass -File scripts/package-release.ps1
 
 ```text
 gemini-pet/
-├── plugin.json                        # Antigravity plugin manifest (v1.8.0)
+├── plugin.json                        # Antigravity plugin manifest (v1.9.0)
 ├── assets/
 │   ├── logo.png                       # Plugin icon
-│   ├── sprites.json                   # Full 125-frame WebP atlas
+│   ├── sprites.json                   # Full 175-frame WebP atlas
 │   ├── frames/                        # Individual transparent PNG frames
-│   └── sheets/                        # Source green-screen sheets (incl. fest/)
+│   └── sheets/                        # Source green-screen sheets (incl. fest/ & skins/)
 ├── scripts/
 │   ├── slice_sprites.py               # Chroma keying, alignment & head normalization
-│   ├── build_pet_ui.mjs               # Splits lazy packs & hashes pet_ui.js
+│   ├── build_pet_ui.mjs               # Concatenates src/*.js, splits lazy packs & hashes pet_ui.js
+│   ├── check.mjs                      # One-command smoke validator (175 frames, 6 packs, state keys)
 │   └── package-release.ps1            # Validates & builds release ZIP (incl. packs/)
 └── sidecars/gemini-pet/
     ├── sidecar.json                   # Sidecar launch config
-    ├── main.mjs                       # ConnectRPC quota fetch + CDP injection & lazy pack bridge
-    ├── pet_ui.template.js             # UI, physics, speech bubble, themes & features source
-    ├── pet_ui.js                      # Compact boot bundle (~679 KB)
-    └── packs/                         # On-demand outfit packs (santa/cny/moon/witch)
+    ├── main.mjs                       # ConnectRPC quota fetch, state.json store & multi-window sync
+    ├── src/                           # 6 ordered UI/runtime modules (01..06_*.js)
+    │   ├── 01_bootstrap_i18n.js       # Constants, EN/ZH strings, prefs & disk bridge
+    │   ├── 02_styles.js               # All Light/Dark theme & animation styles
+    │   ├── 03_dom_state.js            # DOM markup, refs & shared runtime state
+    │   ├── 04_props_audio.js          # Seasonal SVG props, ambience, weather & countdowns
+    │   ├── 05_ui_render.js            # 4-tab panel, share card, RPS & bubble positioning
+    │   └── 06_loop_events.js          # rAF loop, physics, events & state sync hooks
+    ├── pet_ui.js                      # Built compact boot bundle
+    └── packs/                         # On-demand outfit packs (santa/cny/moon/witch/jk/lolita)
 ```
 
 ## Credits and copyright

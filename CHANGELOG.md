@@ -2,6 +2,23 @@
 
 All notable changes to `gemini-pet` are documented in this file.
 
+## [1.9.0] - 2026-12-22
+
+### Added
+- **2 Complete New Hand-Drawn Outfits (`+50` frames → `175` total across `7` outfits)**:
+  - **Starry Night Sailor JK (`jk`, `🏫`)**: Midnight-navy sailor uniform with pastel lilac/cream stripes, silver star collar embroidery, gradient ribbon bow, white knee-high socks, and espresso-brown buckled loafers.
+  - **Starlight Strawberry Sweet Lolita (`lolita`, `🎀`)**: Cream puff-sleeve blouse under a lavender-pink & cream tiered bell JSK dress with lace headdress, star-pearl waist bow, frilly socks, and berry-rose Mary Jane shoes.
+  - Both include all **25 poses** (with locked pink-left/gold-right heterochromia, viewer-right star hairpin, solid Antigravity candy in `nom`, and left-facing `toy_campfire`/`toy_kite`), chroma-keyed cleanly into lazy packs `sidecars/gemini-pet/packs/jk.json` (`446 KB`) and `lolita.json` (`467 KB`), plus custom bubble border accents and particle palettes.
+- **Multi-Window Live State Sync**: `main.mjs` broadcasts validated `saveState:` updates to all other connected CDP sessions via `window.__geminiPetApplyState(...)`.
+- **Custom Quota Warning Threshold (`Settings → Companion → Warn`)**: Full-width `15% / 20% / 30% / 40%` selector driving dynamic low/critical quota alerts.
+- **Daily Morning Recap**: Displays yesterday's summary (`sent / done / focus / fed`) once on first open each day.
+- **JK & Lolita Prompt Spec & Showcase**: Added `docs/SKIN_PROMPTS_JK_LOLITA.md` and refreshed `docs/v1.9-showcase.png`.
+
+### Fixed
+- **Instant Bubble Vertical Alignment on Tab Switch**: `setActiveTab()` now calls `positionBubble()` synchronously before `requestAnimationFrame(positionBubble)`, eliminating height-jump lag when switching between Quota, Daily, Bond, and Settings.
+- **Stray CSS Brace Cleanup**: Removed an orphan `}` in `sidecars/gemini-pet/src/02_styles.js` (brace depth verified balanced at `0`).
+- **Smoke Validator & Outfit Tooltips**: Expanded `scripts/check.mjs` to validate all `7 × 25 = 175` frames and 6 lazy packs, and synced `CUSTOM_PACK_META` hover titles on built-in outfit buttons.
+
 ## [1.8.0] - 2026-12-22
 
 ### Added

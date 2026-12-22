@@ -75,6 +75,9 @@
         if (p && p.day === today) {
           return { day: today, sent: Number(p.sent) || 0, done: Number(p.done) || 0, focusMin: Number(p.focusMin) || 0, fed: Number(p.fed) || 0 };
         }
+        if (p && p.day && p.day < today && ((Number(p.sent) || 0) > 0 || (Number(p.focusMin) || 0) > 0 || (Number(p.done) || 0) > 0)) {
+          window.__geminiPetPrevDayStats = { day: String(p.day), sent: Number(p.sent) || 0, done: Number(p.done) || 0, focusMin: Number(p.focusMin) || 0, fed: Number(p.fed) || 0 };
+        }
       }
     } catch (_) {}
     return { day: today, sent: 0, done: 0, focusMin: 0, fed: 0 };
@@ -84,13 +87,15 @@
     queueDiskSave('stats', s);
   };
   const SEASON_ORDER = ['auto', 'spring', 'summer', 'autumn', 'winter', 'off'];
-  const OUTFIT_ORDER = ['auto', 'default', 'santa', 'cny', 'moon', 'witch'];
-  const OUTFIT_ICONS = { default: '✦', santa: '🎄', cny: '🏮', moon: '🌕', witch: '🎃' };
+  const OUTFIT_ORDER = ['auto', 'default', 'santa', 'cny', 'moon', 'witch', 'jk', 'lolita'];
+  const OUTFIT_ICONS = { default: '✦', santa: '🎄', cny: '🏮', moon: '🌕', witch: '🎃', jk: '🏫', lolita: '🎀' };
   const OUTFIT_PARTICLES = {
     santa: { glyphs: ['❄', '🔔', '✦', '⋆'], colors: ['#fef08a', '#f87171', '#e0f2fe', '#ffffff'] },
     cny: { glyphs: ['🏮', '✦', '💰', '⋆'], colors: ['#facc15', '#ef4444', '#fb923c', '#fde047'] },
     moon: { glyphs: ['🌕', '✦', '🌼', '⋆'], colors: ['#fef08a', '#e9d5ff', '#fcd34d', '#ffffff'] },
     witch: { glyphs: ['🦇', '🎃', '✦', '⋆'], colors: ['#a855f7', '#fb923c', '#c084fc', '#fde047'] },
+    jk: { glyphs: ['✦', '⋆', '♪', '🌸'], colors: ['#a78bfa', '#60a5fa', '#f9a8d4', '#fef08a'] },
+    lolita: { glyphs: ['🎀', '♡', '✦', '⋆'], colors: ['#f9a8d4', '#fbcfe8', '#c4b5fd', '#fef08a'] },
   };
   const CUSTOM_PACK_META = {}; // populated dynamically by sidecar __geminiPetSetPackManifest
   const loadMemos = () => {
@@ -522,6 +527,10 @@
       cdNY: 'New Year',
       cdWitch: 'Halloween',
       cdMoon: 'Mid-Autumn',
+      warnLabel: 'Warn',
+      toastLowPct: (p) => `Quota dipped below ${p}% — pace yourself~`,
+      toastCritPct: (p) => `Quota below ${p}%! Time for a little break!`,
+      morningRecap: (s) => `☀️ Yesterday: ${s.sent} sent · ${s.done} done · ${s.focusMin}m focus · ${s.fed} fed! Ready today? ✦`,
     },
     zh: {
       actorTitle: '单击查看周额度/五小时额度 · 拖拽提起 · 双击切换漫步/固定',
@@ -744,6 +753,10 @@
       cdNY: '元旦',
       cdWitch: '万圣节',
       cdMoon: '中秋',
+      warnLabel: '预警',
+      toastLowPct: (p) => `额度低于 ${p}% 啦，稍微省着点用哦~`,
+      toastCritPct: (p) => `额度不足 ${p}%！快歇口气呀！`,
+      morningRecap: (s) => `☀️ 昨日战绩：发 ${s.sent} · 完成 ${s.done} · 专注 ${s.focusMin}m · 投喂 ${s.fed}，今天继续加油鸭 ✦`,
     },
   };
   const detectSeason = () => {
@@ -794,12 +807,13 @@
           miniMode: Boolean(p.miniMode),
           cursorTrail: Boolean(p.cursorTrail),
           cardTheme: ['polaroid', 'starlight', 'frost', 'sakura'].includes(p.cardTheme) ? p.cardTheme : 'polaroid',
+          warnPct: [15, 20, 30, 40].includes(Number(p.warnPct)) ? Number(p.warnPct) : 20,
         };
       }
     } catch (_) {}
     let hasBondHistory = false;
     try { hasBondHistory = Boolean(localStorage.getItem(BOND_STORAGE_KEY)); } catch (_) {}
-    return { pct: 0.86, wander: true, season: 'auto', lang: savedLang || 'en', sound: false, alerts: true, pomo: 0, outfit: 'auto', aura: true, hideUntil: 0, scale: 1, dimIdle: false, sfx: false, resetBell: false, birthday: '', onboarded: hasBondHistory, checkUpdates: true, collapsedPools: [], weatherEnabled: false, weatherCity: '', quiet: false, stillMode: false, persona: 'default', ambient: 'off', careMin: 0, toyPct: null, miniMode: false, cursorTrail: false, cardTheme: 'polaroid' };
+    return { pct: 0.86, wander: true, season: 'auto', lang: savedLang || 'en', sound: false, alerts: true, pomo: 0, outfit: 'auto', aura: true, hideUntil: 0, scale: 1, dimIdle: false, sfx: false, resetBell: false, birthday: '', onboarded: hasBondHistory, checkUpdates: true, collapsedPools: [], weatherEnabled: false, weatherCity: '', quiet: false, stillMode: false, persona: 'default', ambient: 'off', careMin: 0, toyPct: null, miniMode: false, cursorTrail: false, cardTheme: 'polaroid', warnPct: 20 };
   };
   const loadBond = () => {
     const today = localDateStr();

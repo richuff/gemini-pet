@@ -1743,6 +1743,17 @@
     };
     reader.readAsText(f);
   };
+  const onWarnClick = (e) => {
+    const btn = e.target.closest('button[data-val]');
+    if (!btn) return;
+    e.stopPropagation();
+    state.prefs.warnPct = Number(btn.dataset.val) || 20;
+    state.alertedLow20 = false;
+    state.alertedLow10 = false;
+    savePrefs(state.prefs);
+    syncSettingsUI();
+  };
+  warnSeg.addEventListener('click', onWarnClick);
   bakExpBtn.addEventListener('click', onBackupExport);
   bakImpBtn.addEventListener('click', onBackupImportClick);
   bakFileEl.addEventListener('change', onBackupFileChange);
@@ -2077,6 +2088,44 @@
     if (pose === 'toy_leafpile') { triggerTransientPose('toy_leafpile', FRAMES.toyLeafpile, 'gp-anim-land', 4200); return; }
     state.mode = 'sit'; setFrame(FRAMES.sitIdle); actor.className = 'gp-anim-sit';
   };
+  window.__geminiPetApplyState = (patch) => {
+    if (!patch || typeof patch !== 'object') return;
+    try {
+      if (patch.prefs && typeof patch.prefs === 'object') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(patch.prefs));
+        state.prefs = loadPrefs();
+      }
+      if (patch.lang === 'zh' || patch.lang === 'en') {
+        localStorage.setItem(LANG_STORAGE_KEY, patch.lang);
+        state.prefs.lang = patch.lang;
+      }
+      if (patch.bond && typeof patch.bond === 'object') {
+        localStorage.setItem(BOND_STORAGE_KEY, JSON.stringify(patch.bond));
+        state.bond = loadBond();
+      }
+      if (Array.isArray(patch.memo)) {
+        localStorage.setItem(MEMO_STORAGE_KEY, JSON.stringify(patch.memo.slice(0, 3)));
+        state.memos = loadMemos();
+      }
+      if (patch.stats && typeof patch.stats === 'object') {
+        localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(patch.stats));
+        state.todayStats = loadTodayStats();
+      }
+      if (patch.qhist && typeof patch.qhist === 'object') {
+        localStorage.setItem(QHIST_STORAGE_KEY, JSON.stringify(patch.qhist));
+        state.qHist = loadQHist();
+      }
+      if (patch.quotes && typeof patch.quotes === 'object') {
+        localStorage.setItem(QUOTES_STORAGE_KEY, JSON.stringify(patch.quotes));
+        customQuotes = patch.quotes;
+      }
+      applyActorSize();
+      syncSettingsUI();
+      renderQuota();
+      renderStatsCard();
+      renderMemos();
+    } catch (_) {}
+  };
   window.__geminiPetSetQuota = (payload) => {
     const prev = state.prevQuotaMin;
     state.quota = payload;
@@ -2091,6 +2140,8 @@
         playChime();
         burstSparkles(10);
       }
+      const warnThreshold = Number(state.prefs.warnPct || 20);
+      const critThreshold = Math.max(5, Math.round(warnThreshold / 2));
       if (state.prefs.alerts && prev != null) {
         if (prev < 60 && min >= 95) {
           state.alertedLow20 = false;
@@ -2098,16 +2149,16 @@
           showToast(L().toastReset, 5000);
           playChime();
           burstSparkles(8);
-        } else if (min < 10 && !state.alertedLow10) {
+        } else if (min < critThreshold && !state.alertedLow10) {
           state.alertedLow10 = true;
           state.alertedLow20 = true;
-          showToast(L().toastLow10, 5200);
-        } else if (min < 20 && !state.alertedLow20) {
+          showToast(L().toastCritPct(critThreshold), 5200);
+        } else if (min < warnThreshold && !state.alertedLow20) {
           state.alertedLow20 = true;
-          showToast(L().toastLow20, 4800);
+          showToast(L().toastLowPct(warnThreshold), 4800);
         }
       }
-      if (min >= 25) { state.alertedLow20 = false; state.alertedLow10 = false; }
+      if (min >= warnThreshold + 5) { state.alertedLow20 = false; state.alertedLow10 = false; }
       state.prevQuotaMin = min;
     }
     renderQuota();
@@ -2139,6 +2190,7 @@
     toyEl.removeEventListener('pointercancel', onToyPointerUp);
     careSeg.removeEventListener('click', onCareClick);
     personaSeg.removeEventListener('click', onPersonaClick);
+    warnSeg.removeEventListener('click', onWarnClick);
     bakExpBtn.removeEventListener('click', onBackupExport);
     bakImpBtn.removeEventListener('click', onBackupImportClick);
     bakFileEl.removeEventListener('change', onBackupFileChange);
@@ -2196,6 +2248,7 @@
     delete window.__geminiPetSetPackManifest;
     delete window.__geminiPetSetUpdate;
     delete window.__geminiPetSetWeather;
+    delete window.__geminiPetApplyState;
     delete window.__geminiPetHash;
   };
 
@@ -2220,7 +2273,14 @@
   window.setTimeout(() => {
     if (!actor.isConnected) return;
     const celebrated = checkSpecialDates();
-    if (!celebrated && !state.prefs.onboarded) showTourStep(0);
+    if (!celebrated && !state.prefs.onboarded) {
+      showTourStep(0);
+    } else if (!celebrated && window.__geminiPetPrevDayStats && state.bond.morningRecapDay !== localDateStr()) {
+      state.bond.morningRecapDay = localDateStr();
+      saveBond(state.bond);
+      showToast(L().morningRecap(window.__geminiPetPrevDayStats), 6800);
+      delete window.__geminiPetPrevDayStats;
+    }
   }, 2400);
   rafId = requestAnimationFrame(tick);
 })();

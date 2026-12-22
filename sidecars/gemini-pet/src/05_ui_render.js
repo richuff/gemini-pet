@@ -64,6 +64,7 @@
       renderStatsCard();
       renderMemos();
     }
+    positionBubble();
     requestAnimationFrame(positionBubble);
   }
 
@@ -348,6 +349,8 @@
     quietSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.val === '1') === Boolean(state.prefs.quiet)));
     mStarGame.textContent = tr.menuStarGame;
     mRps.textContent = tr.menuRps;
+    setWarnLbl.textContent = tr.warnLabel;
+    warnSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.val) === Number(state.prefs.warnPct || 20)));
     syncHeaderCountdown();
     setBackupLbl.textContent = tr.backupLabel;
     bakExpBtn.textContent = tr.backupExp;
@@ -379,6 +382,8 @@
     outfitSeg.querySelectorAll('button').forEach((b) => {
       const k = b.dataset.outfit;
       if (k !== 'auto' && k !== 'default') b.style.display = hasOutfitPack(k) ? '' : 'none';
+      const meta = CUSTOM_PACK_META[k];
+      if (meta) b.title = state.prefs.lang === 'zh' ? meta.nameZh : meta.name;
       b.classList.toggle('on', k === (state.prefs.outfit || 'auto'));
     });
     auraSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.val === '1') === Boolean(state.prefs.aura)));

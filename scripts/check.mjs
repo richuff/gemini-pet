@@ -31,7 +31,7 @@ const REQUIRED_ACTIONS = [
   'pat', 'dizzy', 'typing_1', 'typing_2', 'send_1', 'send_2',
   'toy_campfire', 'toy_kite', 'toy_pinwheel', 'toy_leafpile',
 ];
-const OUTFITS = ['default', 'santa', 'cny', 'moon', 'witch'];
+const OUTFITS = ['default', 'santa', 'cny', 'moon', 'witch', 'jk', 'lolita'];
 
 function fail(msg) {
   console.error(`FAIL: ${msg}`);

@@ -1139,7 +1139,6 @@
     .gp-set-grid .gp-bday-input { width: 50px; font-size: 9.5px; padding: 1.5px 4px; }
     #gp-persona-seg button { padding: 1.5px 4px; font-size: 9.5px; }
     #gp-quotes-imp, #gp-quotes-exp { padding: 1px 3.5px; font-size: 8.5px; }
-    }
     .gp-seg {
       display: inline-flex;
       gap: 2px;
@@ -1634,6 +1633,9 @@
     #${LAYER_ID}[data-gp-outfit="cny"] #gemini-pet-bubble { border-color: rgba(245, 158, 11, 0.36); }
     #${LAYER_ID}[data-gp-outfit="moon"] #gemini-pet-bubble { border-color: rgba(167, 139, 250, 0.42); }
     #${LAYER_ID}[data-gp-outfit="witch"] #gemini-pet-bubble { border-color: rgba(249, 115, 22, 0.36); }
+    #${LAYER_ID}[data-gp-outfit="jk"] #gemini-pet-bubble { border-color: rgba(99, 102, 241, 0.38); }
+    #${LAYER_ID}[data-gp-outfit="lolita"] #gemini-pet-bubble { border-color: rgba(244, 114, 182, 0.42); }
+    #gp-outfit-seg button { padding: 1.5px 4.5px; font-size: 9.5px; }
 
     /* 设置标签更新小红点 */
     .gp-upd-dot {

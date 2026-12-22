@@ -119,6 +119,8 @@
                 <button type="button" data-outfit="cny">🏮</button>
                 <button type="button" data-outfit="moon">🌕</button>
                 <button type="button" data-outfit="witch" style="display:none">🎃</button>
+                <button type="button" data-outfit="jk" style="display:none">🏫</button>
+                <button type="button" data-outfit="lolita" style="display:none">🎀</button>
               </div>
             </div>
             <div class="gp-set-row">
@@ -165,6 +167,15 @@
           </div>
           <div class="gp-set-group">
             <div class="gp-set-group-title" id="gp-sg-companion">Companion</div>
+            <div class="gp-set-row">
+              <span id="gp-set-warn-lbl">Warn</span>
+              <div class="gp-seg" id="gp-warn-seg">
+                <button type="button" data-val="15">15%</button>
+                <button type="button" data-val="20">20%</button>
+                <button type="button" data-val="30">30%</button>
+                <button type="button" data-val="40">40%</button>
+              </div>
+            </div>
             <div class="gp-set-row">
               <span id="gp-set-pomo-lbl">Focus</span>
               <div class="gp-seg" id="gp-pomo-seg">
@@ -303,6 +314,8 @@
   const toyEl = document.getElementById('gemini-pet-toy');
   const toyGlowEl = document.getElementById('gemini-pet-toy-glow');
   const propEl = document.getElementById('gemini-pet-prop');
+  const setWarnLbl = document.getElementById('gp-set-warn-lbl');
+  const warnSeg = document.getElementById('gp-warn-seg');
   const mToy = document.getElementById('gp-m-toy');
   const mToyIco = document.getElementById('gp-m-toy-ico');
   const setCareLbl = document.getElementById('gp-set-care-lbl');

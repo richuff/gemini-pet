@@ -803,6 +803,8 @@ function scanCustomPacks() {
     cny: { icon: '🏮', name: 'CNY', nameZh: '新年' },
     moon: { icon: '🌕', name: 'Mid-Autumn', nameZh: '中秋' },
     witch: { icon: '🎃', name: 'Witch', nameZh: '万圣' },
+    jk: { icon: '🏫', name: 'JK Sailor', nameZh: '水手服' },
+    lolita: { icon: '🎀', name: 'Lolita', nameZh: '洛丽塔' },
   };
   const list = [];
   try {
@@ -1015,7 +1017,17 @@ class PageSession {
           const info = await fetchWeatherByCity(city);
           if (info) await this.pushWeather(info);
         } else if (cmd.startsWith('saveState:')) {
-          applyStatePatch(cmd.slice('saveState:'.length));
+          const rawPatch = cmd.slice('saveState:'.length);
+          if (applyStatePatch(rawPatch)) {
+            for (const s of sessions.values()) {
+              if (s !== this && s.ws && s.ws.readyState === 1) {
+                s.send('Runtime.evaluate', {
+                  expression: `window.__geminiPetApplyState && window.__geminiPetApplyState(${rawPatch})`,
+                  returnByValue: false,
+                });
+              }
+            }
+          }
         }
       }
       if (msg.method === 'Page.frameNavigated' || msg.method === 'Page.loadEventFired') {
