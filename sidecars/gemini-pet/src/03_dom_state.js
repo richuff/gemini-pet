@@ -681,6 +681,7 @@
     sendStageUntil: 0,
     lastGenCheckAt: 0,
     isGenerating: false,
+    activeConvKey: '',
     genStartedAt: 0,
     genPendingDoneAt: 0,
     genAwaitingAsync: false,

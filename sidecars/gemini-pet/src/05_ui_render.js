@@ -743,7 +743,30 @@
     return false;
   }
 
-  function isWaitingOnAsyncWork() {
+  function getActiveConversationKey() {
+    const m = /^\/c\/([a-z0-9-]+)/i.exec(location.pathname || '');
+    if (m) return `c:${m[1]}`;
+    const sel = document.querySelector('[data-testid="conversation-row-sidebar"][data-selected="true"]');
+    if (sel) {
+      const cid = sel.getAttribute('data-cascade-id') || '';
+      if (cid) return `r:${cid}`;
+    }
+    return `t:${(document.title || '').slice(0, 80)}`;
+  }
+
+  function isWaitingOnAsyncWork(convKey) {
+    // 0. 精准检查当前会话 UUID 在侧边栏自身的运行转圈（绝不误读其他会话！）
+    const cid = convKey && /^[cr]:([a-z0-9-]+)$/i.exec(convKey)?.[1];
+    if (cid) {
+      const ownRow = document.querySelector(`[data-testid="conversation-row-sidebar"][data-cascade-id="${cid}"]`);
+      if (ownRow) {
+        const ownSp = ownRow.querySelector('[data-testid="status-loading-spinner"]');
+        if (ownSp) {
+          const r = ownSp.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) return true;
+        }
+      }
+    }
     // 1. 当前会话内有仍在转圈的子 Agent 或后台任务行
     const asyncSpinners = document.querySelectorAll(
       '[data-testid="subagent-node"] [data-testid="status-loading-spinner"], [data-testid="background-task-row"] [data-testid="status-loading-spinner"]'

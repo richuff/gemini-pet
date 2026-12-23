@@ -2,6 +2,14 @@
 
 All notable changes to `gemini-pet` are documented in this file.
 
+## [1.10.2] - 2026-12-23
+
+### Fixed
+- **Prevent False "All Done!" When Switching Conversations**:
+  - Added `getActiveConversationKey()` (reads `/c/<uuid>` from `location.pathname`, falling back to the selected sidebar row's `data-cascade-id` or `document.title`) and `state.activeConvKey`.
+  - Switching from a running conversation to a finished conversation now silently resets `isGenerating`, `genStartedAt`, `genPendingDoneAt`, `genAwaitingAsync`, `userCancelledAt`, and `lastErrSig` without firing chimes, sparkles, `done +1`, or `toastGenDone`.
+  - Scoped `isWaitingOnAsyncWork(convKey)` to also inspect the **current conversation's own** sidebar row (`[data-testid="conversation-row-sidebar"][data-cascade-id="<uuid>"] [data-testid="status-loading-spinner"]`), catching collapsed subagent/background spinners without leaking status from unrelated sidebar conversations.
+
 ## [1.10.1] - 2026-12-23
 
 ### Fixed

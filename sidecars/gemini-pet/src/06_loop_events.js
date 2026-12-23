@@ -366,59 +366,72 @@
           if (state.bubbleOpen) renderQuota();
         }
       }
-      const wasGen = state.isGenerating;
+      const convKey = getActiveConversationKey();
       const nowGen = isComposerGenerating(boxEl);
-      state.isGenerating = nowGen;
-      if (nowGen) {
-        if (!wasGen && !state.genAwaitingAsync) {
-          state.lastInteractAt = now;
-          state.genStartedAt = now;
-          if (state.mode === 'sleep') {
-            triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 2800);
-          }
-        }
+      if (convKey !== state.activeConvKey) {
+        // 切换会话时静默同步运行状态，绝不把「切到已完成会话」误报为「任务已完成」
+        const isFirstInit = !state.activeConvKey;
+        state.activeConvKey = convKey;
+        state.isGenerating = nowGen;
+        state.genStartedAt = nowGen ? now : 0;
         state.genPendingDoneAt = 0;
         state.genAwaitingAsync = false;
-      } else if (wasGen) {
-        const wasCancelled = state.userCancelledAt > 0 && (now - state.userCancelledAt) < 3500;
-        if (wasCancelled) {
-          state.userCancelledAt = 0;
-          state.genStartedAt = 0;
-          state.genPendingDoneAt = 0;
-          state.genAwaitingAsync = false;
-          if (!state.bubbleOpen) {
-            triggerTransientPose('sit', FRAMES.sitPout, 'gp-anim-low', 2800);
-          }
-          showToast(L().toastGenStop, 3200);
-        } else if (isWaitingOnAsyncWork()) {
-          // 等待子 Agent / 后台任务返回结果时，暂不误报「搞定啦」
-          state.genAwaitingAsync = true;
-          state.genPendingDoneAt = 0;
-        } else {
-          // 2.5s 防抖确认：避免切换子任务/重唤醒瞬间误触发完成提示
-          state.genPendingDoneAt = now + 2500;
-        }
-      } else if (state.genAwaitingAsync) {
-        if (!isWaitingOnAsyncWork()) {
-          state.genAwaitingAsync = false;
-          state.genPendingDoneAt = now + 2500;
-        }
-      } else if (state.genPendingDoneAt > 0 && now >= state.genPendingDoneAt) {
-        if (isWaitingOnAsyncWork()) {
-          state.genAwaitingAsync = true;
-          state.genPendingDoneAt = 0;
-        } else {
-          const durMs = state.genStartedAt ? (now - state.genStartedAt) : 0;
-          state.genStartedAt = 0;
-          state.genPendingDoneAt = 0;
-          if (!state.bubbleOpen) {
+        state.userCancelledAt = 0;
+        if (!isFirstInit) state.lastErrSig = '';
+      } else {
+        const wasGen = state.isGenerating;
+        state.isGenerating = nowGen;
+        if (nowGen) {
+          if (!wasGen && !state.genAwaitingAsync) {
             state.lastInteractAt = now;
-            triggerHappy(3000);
-            burstSparkles(8);
+            state.genStartedAt = now;
+            if (state.mode === 'sleep') {
+              triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 2800);
+            }
           }
-          if (durMs >= 15_000) playChime();
-          if (durMs >= 25_000) showToast(L().toastGenDone, 3200);
-          bumpStat('done', 1);
+          state.genPendingDoneAt = 0;
+          state.genAwaitingAsync = false;
+        } else if (wasGen) {
+          const wasCancelled = state.userCancelledAt > 0 && (now - state.userCancelledAt) < 3500;
+          if (wasCancelled) {
+            state.userCancelledAt = 0;
+            state.genStartedAt = 0;
+            state.genPendingDoneAt = 0;
+            state.genAwaitingAsync = false;
+            if (!state.bubbleOpen) {
+              triggerTransientPose('sit', FRAMES.sitPout, 'gp-anim-low', 2800);
+            }
+            showToast(L().toastGenStop, 3200);
+          } else if (isWaitingOnAsyncWork(convKey)) {
+            // 等待子 Agent / 后台任务返回结果时，暂不误报「搞定啦」
+            state.genAwaitingAsync = true;
+            state.genPendingDoneAt = 0;
+          } else {
+            // 2.5s 防抖确认：避免切换子任务/重唤醒瞬间误触发完成提示
+            state.genPendingDoneAt = now + 2500;
+          }
+        } else if (state.genAwaitingAsync) {
+          if (!isWaitingOnAsyncWork(convKey)) {
+            state.genAwaitingAsync = false;
+            state.genPendingDoneAt = now + 2500;
+          }
+        } else if (state.genPendingDoneAt > 0 && now >= state.genPendingDoneAt) {
+          if (isWaitingOnAsyncWork(convKey)) {
+            state.genAwaitingAsync = true;
+            state.genPendingDoneAt = 0;
+          } else {
+            const durMs = state.genStartedAt ? (now - state.genStartedAt) : 0;
+            state.genStartedAt = 0;
+            state.genPendingDoneAt = 0;
+            if (!state.bubbleOpen) {
+              state.lastInteractAt = now;
+              triggerHappy(3000);
+              burstSparkles(8);
+            }
+            if (durMs >= 15_000) playChime();
+            if (durMs >= 25_000) showToast(L().toastGenDone, 3200);
+            bumpStat('done', 1);
+          }
         }
       }
     }
