@@ -73,7 +73,7 @@ A **chibi Gemini-chan (哈基米猫娘)** desktop pet plugin perched at the top-
 
 ### Option 1: Download Release Archive
 
-1. Download `gemini-pet-1.10.0.zip` from [Releases](https://github.com/richuff/gemini-pet/releases).
+1. Download `gemini-pet-1.10.1.zip` from [Releases](https://github.com/richuff/gemini-pet/releases).
 2. Extract it into your plugins directory (Windows: `%USERPROFILE%\.gemini\config\plugins\gemini-pet`; macOS/Linux: `~/.gemini/config/plugins/gemini-pet`).
 3. Enable the plugin:
    ```bash
@@ -95,7 +95,7 @@ powershell -ExecutionPolicy Bypass -File scripts/package-release.ps1
 
 ```text
 gemini-pet/
-├── plugin.json                        # Antigravity plugin manifest (v1.10.0)
+├── plugin.json                        # Antigravity plugin manifest (v1.10.1)
 ├── assets/
 │   ├── logo.png                       # Plugin icon
 │   ├── sprites.json                   # Full 175-frame WebP atlas

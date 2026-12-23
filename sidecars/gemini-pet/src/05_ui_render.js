@@ -733,10 +733,34 @@
 
   function isComposerGenerating(boxEl) {
     if (!boxEl) return false;
-    const stopBtn = boxEl.querySelector('.agy-stop-button, [data-tooltip-id="input-send-button-cancel-tooltip"], button[aria-label*="Cancel" i], button[aria-label*="Stop" i]');
+    const stopBtn = boxEl.querySelector('.agy-stop-button, [data-testid="input-cancel-button"], [data-tooltip-id="input-send-button-cancel-tooltip"], button[aria-label*="Cancel" i], button[aria-label*="Stop" i]');
     if (stopBtn) {
       const rect = stopBtn.getBoundingClientRect();
       if (rect.width > 12 && rect.height > 12) return true;
+    }
+    const permBtn = boxEl.querySelector('[data-testid="permissions-selector-trigger"]');
+    if (permBtn && /while the agent is running/i.test(permBtn.getAttribute('aria-label') || '')) return true;
+    return false;
+  }
+
+  function isWaitingOnAsyncWork() {
+    // 1. 当前会话内有仍在转圈的子 Agent 或后台任务行
+    const asyncSpinners = document.querySelectorAll(
+      '[data-testid="subagent-node"] [data-testid="status-loading-spinner"], [data-testid="background-task-row"] [data-testid="status-loading-spinner"]'
+    );
+    for (const sp of asyncSpinners) {
+      const r = sp.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return true;
+    }
+    // 2. 子 Agent/后台栏被折叠时，兜底检测最近一条回复末尾是否处于「等待结果」过渡态
+    const responses = document.querySelectorAll('[data-testid="agent-response"]');
+    if (responses.length) {
+      const last = responses[responses.length - 1];
+      const txt = (last.textContent || '').trim();
+      const tail = txt.slice(-140);
+      if (/(正在?等待.{0,24}(子\s*agent|后台|任务|结果|完成|返回)|等待.{0,12}(唤醒|通知)|等.{0,12}(子\s*agent|结果|任务)(返回|完成|回来)|waiting\s+for\s+(the\s+)?(subagent|background|task|result|reply|agent)|running\s+in\s+(the\s+)?background|马上完成后|完成后.{0,8}(继续|汇报|通知|更新|收尾)|请稍候.{0,10}(结果|完成))/i.test(tail)) {
+        return true;
+      }
     }
     return false;
   }

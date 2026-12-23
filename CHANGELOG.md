@@ -2,6 +2,14 @@
 
 All notable changes to `gemini-pet` are documented in this file.
 
+## [1.10.1] - 2026-12-23
+
+### Fixed
+- **Prevent Premature "All Done!" While Waiting on Subagents / Background Tasks**:
+  - Extended `isComposerGenerating()` to check `[data-testid="input-cancel-button"]` and `[data-testid="permissions-selector-trigger"][aria-label*="while the agent is running" i]`.
+  - Added `isWaitingOnAsyncWork()` checking visible `[data-testid="status-loading-spinner"]` inside the current conversation's `[data-testid="subagent-node"]` / `[data-testid="background-task-row"]` rows (without scanning unrelated sidebar chats), plus a tail-phrase fallback on the latest `[data-testid="agent-response"]` for collapsed task bars.
+  - Added `genAwaitingAsync` state tracking and a **`2.5s` completion settle debounce** (`genPendingDoneAt`) so chimes, sparkles, `done +1`, and `toastGenDone` wait until async work genuinely finishes while manual Stop / `Ctrl+D` still pauses immediately.
+
 ## [1.10.0] - 2026-12-22
 
 ### Changed

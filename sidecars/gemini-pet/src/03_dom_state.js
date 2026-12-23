@@ -682,6 +682,8 @@
     lastGenCheckAt: 0,
     isGenerating: false,
     genStartedAt: 0,
+    genPendingDoneAt: 0,
+    genAwaitingAsync: false,
     typingStreak: 0,
     typingStreakAt: 0,
     typingComboMilestone: 0,

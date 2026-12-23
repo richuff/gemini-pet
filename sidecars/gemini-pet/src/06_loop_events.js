@@ -367,24 +367,50 @@
         }
       }
       const wasGen = state.isGenerating;
-      state.isGenerating = isComposerGenerating(boxEl);
-      if (!wasGen && state.isGenerating) {
-        state.lastInteractAt = now;
-        state.genStartedAt = now;
-        if (state.mode === 'sleep') {
-          triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 2800);
+      const nowGen = isComposerGenerating(boxEl);
+      state.isGenerating = nowGen;
+      if (nowGen) {
+        if (!wasGen && !state.genAwaitingAsync) {
+          state.lastInteractAt = now;
+          state.genStartedAt = now;
+          if (state.mode === 'sleep') {
+            triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 2800);
+          }
         }
-      } else if (wasGen && !state.isGenerating) {
-        const durMs = state.genStartedAt ? (now - state.genStartedAt) : 0;
-        state.genStartedAt = 0;
+        state.genPendingDoneAt = 0;
+        state.genAwaitingAsync = false;
+      } else if (wasGen) {
         const wasCancelled = state.userCancelledAt > 0 && (now - state.userCancelledAt) < 3500;
         if (wasCancelled) {
           state.userCancelledAt = 0;
+          state.genStartedAt = 0;
+          state.genPendingDoneAt = 0;
+          state.genAwaitingAsync = false;
           if (!state.bubbleOpen) {
             triggerTransientPose('sit', FRAMES.sitPout, 'gp-anim-low', 2800);
           }
           showToast(L().toastGenStop, 3200);
+        } else if (isWaitingOnAsyncWork()) {
+          // 等待子 Agent / 后台任务返回结果时，暂不误报「搞定啦」
+          state.genAwaitingAsync = true;
+          state.genPendingDoneAt = 0;
         } else {
+          // 2.5s 防抖确认：避免切换子任务/重唤醒瞬间误触发完成提示
+          state.genPendingDoneAt = now + 2500;
+        }
+      } else if (state.genAwaitingAsync) {
+        if (!isWaitingOnAsyncWork()) {
+          state.genAwaitingAsync = false;
+          state.genPendingDoneAt = now + 2500;
+        }
+      } else if (state.genPendingDoneAt > 0 && now >= state.genPendingDoneAt) {
+        if (isWaitingOnAsyncWork()) {
+          state.genAwaitingAsync = true;
+          state.genPendingDoneAt = 0;
+        } else {
+          const durMs = state.genStartedAt ? (now - state.genStartedAt) : 0;
+          state.genStartedAt = 0;
+          state.genPendingDoneAt = 0;
           if (!state.bubbleOpen) {
             state.lastInteractAt = now;
             triggerHappy(3000);
