@@ -202,6 +202,19 @@
         hist[p.id] = arr;
         changed = true;
       }
+      // 同步记录周额度采样序列（仅用于周瓶颈折线与 ETA，不重复计入 _daily）
+      const wkPct = getWinPct(p.weekly);
+      if (wkPct != null && Number.isFinite(wkPct)) {
+        const wkKey = `${p.id}_wk`;
+        const wkArr = Array.isArray(hist[wkKey]) ? hist[wkKey].filter((x) => x && x.t >= cutoff && typeof x.p === 'number') : [];
+        const wkLast = wkArr[wkArr.length - 1];
+        if (!wkLast || now - wkLast.t >= 300_000 || Math.abs(wkLast.p - wkPct) >= 0.3) {
+          wkArr.push({ t: now, p: Math.round(wkPct * 10) / 10 });
+          if (wkArr.length > 120) wkArr.splice(0, wkArr.length - 120);
+          hist[wkKey] = wkArr;
+          changed = true;
+        }
+      }
     });
     if (changed) saveQHist(hist);
   };
@@ -248,26 +261,29 @@
     const last = coords[coords.length - 1];
     return `<svg class="gp-spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><path d="${area}" fill="${color}" opacity="0.14"/><path d="${d}" fill="none" stroke="${color}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2" fill="${color}"/></svg>`;
   };
-  const estimateBurnEta = (points, win) => {
+  const estimateBurnEta = (points, win, isWeekly = false) => {
     const winPct = getWinPct(win);
     if (!Array.isArray(points) || points.length < 2 || winPct == null) return null;
     const cur = points[points.length - 1];
     const now = cur.t;
+    const maxLookbackMs = isWeekly ? 48 * 3_600_000 : 9_000_000;
+    const minRate = isWeekly ? 0.15 : 1.0;
+    const maxEtaMs = isWeekly ? 168 * 3_600_000 : 48 * 3_600_000;
     let start = null;
     for (let i = points.length - 2; i >= 0; i--) {
       const pt = points[i];
-      if (now - pt.t > 9_000_000) break;
+      if (now - pt.t > maxLookbackMs) break;
       if (pt.p + 1.5 < cur.p) break;
       if (pt.p > cur.p) start = pt;
     }
     if (!start) return null;
     const drop = start.p - cur.p;
     const dtHours = (cur.t - start.t) / 3_600_000;
-    if (drop < 1.2 || dtHours < 0.03) return null;
+    if (drop < (isWeekly ? 0.4 : 1.2) || dtHours < 0.03) return null;
     const rate = drop / dtHours;
-    if (rate < 1.0) return null;
+    if (rate < minRate) return null;
     const etaMs = (winPct / rate) * 3_600_000;
-    if (!Number.isFinite(etaMs) || etaMs <= 0 || etaMs > 48 * 3_600_000) return null;
+    if (!Number.isFinite(etaMs) || etaMs <= 0 || etaMs > maxEtaMs) return null;
     const resetMs = win.resetTime ? Date.parse(win.resetTime) - Date.now() : Infinity;
     return { etaMs, warn: Number.isFinite(resetMs) && resetMs > 0 && etaMs < resetMs };
   };
@@ -443,6 +459,9 @@
       activePool: 'ACTIVE',
       etaLeft: (t) => `~${t} left`,
       etaWarn: (t) => `~${t} · runs out early`,
+      etaWkLeft: (t) => `Wk ~${t} left`,
+      etaWkWarn: (t) => `Wk ~${t} · runs out`,
+      etaWkLow: (p) => `Weekly only ${p}% left`,
       pomoStart: 'Start',
       pomoPause: 'Pause',
       pomoReset: 'Reset',
@@ -696,6 +715,9 @@
       activePool: '当前',
       etaLeft: (t) => `约还能用 ${t}`,
       etaWarn: (t) => `约 ${t} 后见底`,
+      etaWkLeft: (t) => `周额度约可用 ${t}`,
+      etaWkWarn: (t) => `周额度约 ${t} 后见底`,
+      etaWkLow: (p) => `周额度仅剩 ${p}%`,
       pomoStart: '开始',
       pomoPause: '暂停',
       pomoReset: '重置',

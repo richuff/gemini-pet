@@ -526,17 +526,28 @@
         if (h5p != null) sumParts.push(`${Math.round(h5p)}%`);
         if (wkp != null) sumParts.push(`${Math.round(wkp)}%`);
         const summaryHtml = collapsed ? `<span class="gp-pool-summary">${sumParts.join(' / ')}</span>` : '';
-        const pts = state.qHist[p.id] || [];
-        const targetWin = p.fiveHour || p.weekly;
+        // 优先盯真正卡脖子的窗口（例如周额度 5% < 5h 74.7% 时，绝不能拿 5h 曲线虚报「还能用 7h」）
+        const isWeeklyBottleneck = wkp != null && (h5p == null || wkp < h5p);
+        const targetWin = isWeeklyBottleneck ? p.weekly : (p.fiveHour || p.weekly);
         const winPct = getWinPct(targetWin);
+        const rawPts = isWeeklyBottleneck ? (state.qHist[`${p.id}_wk`] || []) : (state.qHist[p.id] || []);
+        const sparkPts = rawPts.length ? rawPts : (winPct != null ? [{ t: Date.now(), p: winPct }] : []);
         const bellBtn = !collapsed && ((winPct != null && winPct < 85 && !is3p) || (winPct != null && winPct < 85 && isActivePool))
           ? `<button type="button" class="gp-bell-btn${state.prefs.resetBell ? ' is-on' : ''}" data-gp-bell="1">🔔 ${escapeHtml(state.prefs.resetBell ? tr.bellOn : tr.bellOff)}</button>`
           : '';
-        const spark = buildSparklineSvg(pts, is3p);
-        const eta = estimateBurnEta(pts, targetWin);
-        const etaHtml = eta
-          ? `<span class="gp-eta${eta.warn ? ' is-warn' : ''}">${escapeHtml(eta.warn ? tr.etaWarn(fmtEtaShort(eta.etaMs)) : tr.etaLeft(fmtEtaShort(eta.etaMs)))}</span>`
-          : `<span class="gp-eta" style="opacity:0.72">${escapeHtml(pts.length >= 2 ? tr.trendSteady : tr.trendTrack)}</span>`;
+        const spark = buildSparklineSvg(sparkPts, is3p);
+        const eta = estimateBurnEta(rawPts, targetWin, isWeeklyBottleneck);
+        let etaHtml;
+        if (eta) {
+          const etaTxt = isWeeklyBottleneck
+            ? (eta.warn ? tr.etaWkWarn(fmtEtaShort(eta.etaMs)) : tr.etaWkLeft(fmtEtaShort(eta.etaMs)))
+            : (eta.warn ? tr.etaWarn(fmtEtaShort(eta.etaMs)) : tr.etaLeft(fmtEtaShort(eta.etaMs)));
+          etaHtml = `<span class="gp-eta${eta.warn ? ' is-warn' : ''}">${escapeHtml(etaTxt)}</span>`;
+        } else if (isWeeklyBottleneck && wkp != null && wkp <= 20) {
+          etaHtml = `<span class="gp-eta is-warn">${escapeHtml(tr.etaWkLow(Math.round(wkp * 10) / 10))}</span>`;
+        } else {
+          etaHtml = `<span class="gp-eta" style="opacity:0.72">${escapeHtml(rawPts.length >= 2 ? tr.trendSteady : tr.trendTrack)}</span>`;
+        }
         const trendHtml = (spark || etaHtml)
           ? `<div class="gp-trend-row">${spark}${etaHtml}</div>`
           : '';

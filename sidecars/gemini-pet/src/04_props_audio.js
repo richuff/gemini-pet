@@ -1845,23 +1845,32 @@
     }
   }
 
+  function getPoolMinPct(pool) {
+    if (!pool) return null;
+    const vals = [];
+    if (pool.fiveHour && typeof pool.fiveHour.remainingPct === 'number') vals.push(pool.fiveHour.remainingPct);
+    if (pool.weekly && typeof pool.weekly.remainingPct === 'number') vals.push(pool.weekly.remainingPct);
+    return vals.length ? Math.min(...vals) : null;
+  }
+
   function getTightestPct(q) {
     if (!q || !q.ok || !Array.isArray(q.pools) || !q.pools.length) return null;
+    const fam = state.activeModelFamily;
+    // 跟随当前所选模型池（3p = Claude / GPT，gemini = Gemini）；未识别时回退 Gemini 池或全池最小值
+    if (fam === '3p') {
+      const p3 = q.pools.find((p) => p.id === '3p');
+      const v3 = getPoolMinPct(p3);
+      if (v3 != null) return v3;
+    }
+    const gem = q.pools.find((p) => p.id === 'gemini');
+    const vg = getPoolMinPct(gem);
+    if (vg != null) return vg;
     const vals = [];
     for (const p of q.pools) {
-      if (p.fiveHour && typeof p.fiveHour.remainingPct === 'number') vals.push(p.fiveHour.remainingPct);
-      if (p.weekly && typeof p.weekly.remainingPct === 'number') vals.push(p.weekly.remainingPct);
+      const vp = getPoolMinPct(p);
+      if (vp != null) vals.push(vp);
     }
-    if (!vals.length) return null;
-    // 优先看 Gemini 池
-    const gem = q.pools.find((p) => p.id === 'gemini');
-    if (gem) {
-      const gvals = [];
-      if (gem.fiveHour && typeof gem.fiveHour.remainingPct === 'number') gvals.push(gem.fiveHour.remainingPct);
-      if (gem.weekly && typeof gem.weekly.remainingPct === 'number') gvals.push(gem.weekly.remainingPct);
-      if (gvals.length) return Math.min(...gvals);
-    }
-    return Math.min(...vals);
+    return vals.length ? Math.min(...vals) : null;
   }
 
   function L() {

@@ -352,18 +352,24 @@
         state.activeModelFamily = mInfo.family;
         state.activeModelName = mInfo.raw;
         layer.dataset.gpModel = mInfo.family;
-        if (prevFam && prevFam !== mInfo.family) {
-          if (mInfo.family === 'gemini') {
-            triggerHappy(2600);
-            playSfx('star');
-            showToast(L().toastModelGemini, 3400);
-          } else {
-            triggerTransientPose('peek', FRAMES.peek, 'gp-anim-peek', 3200);
-            playSfx('pout');
-            const shortName = /claude/i.test(mInfo.raw) ? 'Claude' : (/gpt|codex|\bo[134]/i.test(mInfo.raw) ? 'GPT' : mInfo.raw);
-            showToast(L().toastModel3p(shortName), 3600);
+        if (prevFam !== mInfo.family) {
+          // 切换模型池时静默重算额度基准（避免切池误触发满血提醒），并立即刷新右上角角标/气泡/迷你胶囊
+          state.prevQuotaMin = getTightestPct(state.quota);
+          state.alertedLow20 = false;
+          state.alertedLow10 = false;
+          if (prevFam) {
+            if (mInfo.family === 'gemini') {
+              triggerHappy(2600);
+              playSfx('star');
+              showToast(L().toastModelGemini, 3400);
+            } else {
+              triggerTransientPose('peek', FRAMES.peek, 'gp-anim-peek', 3200);
+              playSfx('pout');
+              const shortName = /claude/i.test(mInfo.raw) ? 'Claude' : (/gpt|codex|\bo[134]/i.test(mInfo.raw) ? 'GPT' : mInfo.raw);
+              showToast(L().toastModel3p(shortName), 3600);
+            }
           }
-          if (state.bubbleOpen) renderQuota();
+          renderQuota();
         }
       }
       const convKey = getActiveConversationKey();

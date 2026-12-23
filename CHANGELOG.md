@@ -2,6 +2,17 @@
 
 All notable changes to `gemini-pet` are documented in this file.
 
+## [1.10.3] - 2026-12-23
+
+### Fixed
+- **Follow Active Model Pool for Corner Quota Badge & Aura**:
+  - Updated `getTightestPct(q)` (via `getPoolMinPct(pool)`) to read the currently selected model family's pool (`3p` for Claude/GPT, `gemini` for Gemini), so switching from a `0%` Gemini pool to a `6.7%` Claude/GPT pool shows **`7%`** (not `0%`), and keeps the corner badge, mini pill, low-quota aura, mood, and quote consistent.
+  - Model-family switches (including initial detection) now unconditionally call `renderQuota()` and silently re-baseline `prevQuotaMin` / low-alert flags so switching pools never leaves stale badges or misfires refill/low-quota toasts.
+- **Track Bottleneck Quota Window for Trend Sparkline & Burn ETA**:
+  - Added separate weekly quota sample history (`hist[poolId + '_wk']`, 5-min / `0.3%` throttle, without double-counting `_daily` burn bars).
+  - `renderQuota()` now detects `isWeeklyBottleneck` (`weekly < fiveHour`), plots the bottleneck window's real sparkline, checks `bellBtn` against the tighter window, and extends `estimateBurnEta()` for weekly pacing (`48h` lookback, `0.15%/h` min rate).
+  - When weekly quota is the bottleneck (`<= 20%`) without enough drop samples yet, shows a clear warning **`Weekly only 5% left`** / **`周额度仅剩 5%`** instead of misleadingly extrapolating `~7h 21m left` from a high 5-hour window.
+
 ## [1.10.2] - 2026-12-23
 
 ### Fixed

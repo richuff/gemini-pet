@@ -57,7 +57,7 @@
 ## 安装与使用
 
 ### 方式一：下载 Release 压缩包安装
-1. 前往 [Releases](https://github.com/richuff/gemini-pet/releases) 下载 `gemini-pet-1.10.2.zip`。
+1. 前往 [Releases](https://github.com/richuff/gemini-pet/releases) 下载 `gemini-pet-1.10.3.zip`。
 2. 解压至插件目录（Windows：`%USERPROFILE%\.gemini\config\plugins\gemini-pet`；macOS / Linux：`~/.gemini/config/plugins/gemini-pet`）。
 3. 启用插件：
    ```bash
