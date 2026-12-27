@@ -31,17 +31,139 @@
     qhist: QHIST_STORAGE_KEY,
     quotes: QUOTES_STORAGE_KEY,
   };
+  const mergeBondObjects = (prev, next) => {
+    if (!prev || typeof prev !== 'object') return next;
+    if (!next || typeof next !== 'object') return prev;
+    const maxNum = (k) => Math.max(Number(prev[k]) || 0, Number(next[k]) || 0);
+    const pf = typeof prev.firstDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(prev.firstDay) ? prev.firstDay : '';
+    const nf = typeof next.firstDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(next.firstDay) ? next.firstDay : '';
+    const firstDay = (pf && nf) ? (pf <= nf ? pf : nf) : (pf || nf);
+    const pl = typeof prev.lastActiveDay === 'string' ? prev.lastActiveDay : '';
+    const nl = typeof next.lastActiveDay === 'string' ? next.lastActiveDay : '';
+    const dayGap = (a, b) => {
+      const ta = Date.parse(`${a}T00:00:00`);
+      const tb = Date.parse(`${b}T00:00:00`);
+      return Number.isFinite(ta) && Number.isFinite(tb) ? Math.round((tb - ta) / 86_400_000) : 0;
+    };
+    const lastActiveDay = pl >= nl ? pl : nl;
+    const pStreak = Number(prev.streak) || 1;
+    const nStreak = Number(next.streak) || 1;
+    const streak = Math.max(1, pl === nl
+      ? maxNum('streak')
+      : (pl > nl
+        ? (dayGap(nl, pl) === 1 ? Math.max(pStreak, nStreak + 1) : pStreak)
+        : (dayGap(pl, nl) === 1 ? Math.max(nStreak, pStreak + 1) : nStreak)));
+    const outfitsSeen = Array.from(new Set([
+      ...(Array.isArray(prev.outfitsSeen) ? prev.outfitsSeen.filter((x) => typeof x === 'string') : []),
+      ...(Array.isArray(next.outfitsSeen) ? next.outfitsSeen.filter((x) => typeof x === 'string') : []),
+    ]));
+    const outfitCounts = { ...(prev.outfitCounts && typeof prev.outfitCounts === 'object' ? prev.outfitCounts : {}) };
+    if (next.outfitCounts && typeof next.outfitCounts === 'object') {
+      for (const [ok, ov] of Object.entries(next.outfitCounts)) {
+        outfitCounts[ok] = Math.max(Number(outfitCounts[ok]) || 0, Number(ov) || 0);
+      }
+    }
+    const pickLaterStr = (k) => {
+      const a = typeof prev[k] === 'string' ? prev[k] : '';
+      const b = typeof next[k] === 'string' ? next[k] : '';
+      return a >= b ? a : b;
+    };
+    const ph = typeof prev.latestCodingHour === 'number' ? prev.latestCodingHour : -1;
+    const nh = typeof next.latestCodingHour === 'number' ? next.latestCodingHour : -1;
+    const hourRank = (h) => (h < 0 ? -1 : (h <= 4 ? 24 + h : h));
+    const pDay = typeof prev.dailyOutfitDay === 'string' ? prev.dailyOutfitDay : '';
+    const nDay = typeof next.dailyOutfitDay === 'string' ? next.dailyOutfitDay : '';
+    return {
+      ...prev,
+      ...next,
+      firstDay: firstDay || next.firstDay || prev.firstDay,
+      xp: maxNum('xp'),
+      pats: maxNum('pats'),
+      feeds: maxNum('feeds'),
+      checks: maxNum('checks'),
+      stars: maxNum('stars'),
+      fortunes: maxNum('fortunes'),
+      totalSent: maxNum('totalSent'),
+      totalDone: maxNum('totalDone'),
+      totalFocusMin: maxNum('totalFocusMin'),
+      totalFed: maxNum('totalFed'),
+      starGameBest: maxNum('starGameBest'),
+      streak,
+      lastActiveDay,
+      nightSeen: Boolean(prev.nightSeen || next.nightSeen),
+      outfitsSeen,
+      outfitCounts,
+      fortuneDay: pickLaterStr('fortuneDay'),
+      lastCelebratedKey: pickLaterStr('lastCelebratedKey'),
+      bedtimeHintDay: pickLaterStr('bedtimeHintDay'),
+      morningRecapDay: pickLaterStr('morningRecapDay'),
+      dailyOutfitDay: pDay >= nDay ? pDay : nDay,
+      dailyOutfit: pDay === nDay ? (next.dailyOutfit || prev.dailyOutfit || '') : (pDay > nDay ? (prev.dailyOutfit || '') : (next.dailyOutfit || '')),
+      latestCodingHour: hourRank(ph) >= hourRank(nh) ? ph : nh,
+    };
+  };
+  const mergeQHistObjects = (prev, next) => {
+    if (!prev || typeof prev !== 'object') return next;
+    if (!next || typeof next !== 'object') return prev;
+    const out = { ...prev };
+    for (const [k, v] of Object.entries(next)) {
+      if (k === '_daily' || k === '_ref') continue;
+      if (Array.isArray(v) && Array.isArray(prev[k])) {
+        const byT = new Map();
+        for (const pt of prev[k]) {
+          if (pt && typeof pt.t === 'number' && typeof pt.p === 'number') byT.set(pt.t, pt);
+        }
+        for (const pt of v) {
+          if (pt && typeof pt.t === 'number' && typeof pt.p === 'number') byT.set(pt.t, pt);
+        }
+        const merged = Array.from(byT.values()).sort((a, b) => a.t - b.t);
+        out[k] = merged.length > 120 ? merged.slice(-120) : merged;
+      } else {
+        out[k] = v;
+      }
+    }
+    const daily = { ...(prev._daily && typeof prev._daily === 'object' ? prev._daily : {}) };
+    if (next._daily && typeof next._daily === 'object') {
+      for (const [dk, dv] of Object.entries(next._daily)) {
+        daily[dk] = Math.max(Number(daily[dk]) || 0, Number(dv) || 0);
+      }
+    }
+    const keys = Object.keys(daily).sort();
+    while (keys.length > 14) delete daily[keys.shift()];
+    out._daily = daily;
+    if (prev._ref || next._ref) {
+      out._ref = {
+        ...(prev._ref && typeof prev._ref === 'object' ? prev._ref : {}),
+        ...(next._ref && typeof next._ref === 'object' ? next._ref : {}),
+      };
+    }
+    return out;
+  };
   let _diskHadData = false;
+  let _diskHadBond = false;
   try {
     const _ds = window.__geminiPetSavedState;
     if (_ds && typeof _ds === 'object' && !Array.isArray(_ds)) {
       for (const [field, lsKey] of Object.entries(DISK_KEY_MAP)) {
         if (!Object.prototype.hasOwnProperty.call(_ds, field) || _ds[field] == null) continue;
         _diskHadData = true;
-        const val = field === 'lang' ? String(_ds[field]) : JSON.stringify(_ds[field]);
-        localStorage.setItem(lsKey, val);
+        if (field === 'bond' && typeof _ds.bond === 'object') {
+          _diskHadBond = true;
+          let localBond = null;
+          try { const lr = localStorage.getItem(lsKey); if (lr) localBond = JSON.parse(lr); } catch (_) {}
+          localStorage.setItem(lsKey, JSON.stringify(mergeBondObjects(localBond, _ds.bond)));
+        } else if (field === 'qhist' && typeof _ds.qhist === 'object') {
+          let localQ = null;
+          try { const lr = localStorage.getItem(lsKey); if (lr) localQ = JSON.parse(lr); } catch (_) {}
+          localStorage.setItem(lsKey, JSON.stringify(mergeQHistObjects(localQ, _ds.qhist)));
+        } else {
+          const val = field === 'lang' ? String(_ds[field]) : JSON.stringify(_ds[field]);
+          localStorage.setItem(lsKey, val);
+        }
       }
     }
+    // 清理启动快照，避免后续热重载误用过期的 __geminiPetSavedState 覆盖新好感度
+    delete window.__geminiPetSavedState;
   } catch (_) {}
 
   let _diskPatch = {};
@@ -181,26 +303,37 @@
     const cutoff = now - 7 * 86_400_000;
     let changed = false;
     payload.pools.forEach((p) => {
-      const pct = getWinPct(p.fiveHour) ?? getWinPct(p.weekly);
-      if (pct == null || !Number.isFinite(pct)) return;
-      const arr = Array.isArray(hist[p.id]) ? hist[p.id].filter((x) => x && x.t >= cutoff && typeof x.p === 'number') : [];
-      const last = arr[arr.length - 1];
-      if (!last || now - last.t >= 180_000 || Math.abs(last.p - pct) >= 0.4) {
-        if (last && pct < last.p) {
-          const drop = Math.round((last.p - pct) * 10) / 10;
-          if (drop >= 0.2) {
+      // 仅使用 5 小时窗口记录 5h 曲线与每日消耗（绝不拿周额度混入 5h 桶造成虚假暴跌）
+      const pct = getWinPct(p.fiveHour);
+      if (pct != null && Number.isFinite(pct)) {
+        const arr = Array.isArray(hist[p.id]) ? hist[p.id].filter((x) => x && x.t >= cutoff && typeof x.p === 'number') : [];
+        const last = arr[arr.length - 1];
+        if (!hist._ref || typeof hist._ref !== 'object') hist._ref = {};
+        const prevRef = typeof hist._ref[p.id] === 'number' ? hist._ref[p.id] : (last ? last.p : null);
+        if (prevRef != null) {
+          if (pct > prevRef + 0.5) {
+            hist._ref[p.id] = pct;
+            changed = true;
+          } else if (prevRef - pct >= 0.2) {
+            const drop = Math.round((prevRef - pct) * 10) / 10;
             const dk = localDateStr();
             if (!hist._daily || typeof hist._daily !== 'object') hist._daily = {};
             hist._daily[dk] = Math.round(((hist._daily[dk] || 0) + drop) * 10) / 10;
-            // keep only last 14 days
             const keys = Object.keys(hist._daily).sort();
             while (keys.length > 14) delete hist._daily[keys.shift()];
+            hist._ref[p.id] = pct;
+            changed = true;
           }
+        } else {
+          hist._ref[p.id] = pct;
+          changed = true;
         }
-        arr.push({ t: now, p: Math.round(pct * 10) / 10 });
-        if (arr.length > 120) arr.splice(0, arr.length - 120);
-        hist[p.id] = arr;
-        changed = true;
+        if (!last || now - last.t >= 180_000 || Math.abs(last.p - pct) >= 0.4) {
+          arr.push({ t: now, p: Math.round(pct * 10) / 10 });
+          if (arr.length > 120) arr.splice(0, arr.length - 120);
+          hist[p.id] = arr;
+          changed = true;
+        }
       }
       // 同步记录周额度采样序列（仅用于周瓶颈折线与 ETA，不重复计入 _daily）
       const wkPct = getWinPct(p.weekly);
@@ -309,6 +442,15 @@
     const ta = Date.parse(`${a}T00:00:00`);
     const tb = Date.parse(`${b}T00:00:00`);
     return Number.isFinite(ta) && Number.isFinite(tb) ? Math.round((tb - ta) / 86_400_000) : 0;
+  };
+  const isValidMmDd = (v) => {
+    const m = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.exec(String(v || ''));
+    if (!m) return false;
+    const mm = Number(m[1]);
+    const dd = Number(m[2]);
+    // 2024 is a leap year so 02-29 stays accepted while 02-30 / 04-31 are rejected
+    const d = new Date(2024, mm - 1, dd);
+    return d.getMonth() === mm - 1 && d.getDate() === dd;
   };
   const getTodPeriod = () => {
     const h = new Date().getHours() + new Date().getMinutes() / 60;
@@ -901,7 +1043,7 @@
           dimIdle: Boolean(p.dimIdle),
           sfx: Boolean(p.sfx),
           resetBell: Boolean(p.resetBell),
-          birthday: typeof p.birthday === 'string' && /^\d{2}-\d{2}$/.test(p.birthday) ? p.birthday : '',
+          birthday: typeof p.birthday === 'string' && isValidMmDd(p.birthday) ? p.birthday : '',
           onboarded: typeof p.onboarded === 'boolean' ? p.onboarded : true,
           checkUpdates: typeof p.checkUpdates === 'boolean' ? p.checkUpdates : true,
           collapsedPools: Array.isArray(p.collapsedPools) ? p.collapsedPools.filter((x) => typeof x === 'string') : [],
@@ -926,6 +1068,7 @@
     try { hasBondHistory = Boolean(localStorage.getItem(BOND_STORAGE_KEY)); } catch (_) {}
     return { pct: 0.86, wander: true, season: 'auto', lang: savedLang || 'en', sound: false, alerts: true, pomo: 0, outfit: 'auto', aura: true, hideUntil: 0, scale: 1, dimIdle: false, sfx: false, resetBell: false, birthday: '', onboarded: hasBondHistory, checkUpdates: true, collapsedPools: [], weatherEnabled: false, weatherCity: '', quiet: false, stillMode: false, persona: 'default', ambient: 'off', careMin: 0, toyPct: null, miniMode: false, cursorTrail: false, cardTheme: 'polaroid', warnPct: 20, uiTheme: 'lilac', randomDaily: false };
   };
+  let _bondNeedsDiskSave = false;
   const loadBond = () => {
     const today = localDateStr();
     const hr = new Date().getHours();
@@ -940,6 +1083,7 @@
         let streak = typeof p.streak === 'number' && p.streak >= 1 ? p.streak : 1;
         if (gap === 1) streak += 1;
         else if (gap > 1) streak = 1;
+        if (gap >= 1 || (isNightNow && !p.nightSeen)) _bondNeedsDiskSave = true;
         b = {
           firstDay: typeof p.firstDay === 'string' ? p.firstDay : today,
           xp: typeof p.xp === 'number' ? Math.max(0, p.xp) : 0,
@@ -974,7 +1118,19 @@
     try { localStorage.setItem(BOND_STORAGE_KEY, JSON.stringify(b)); } catch (_) {}
     return b;
   };
+  const touchBondDay = (b) => {
+    if (!b || typeof b !== 'object') return;
+    const today = localDateStr();
+    if (b.lastActiveDay !== today) {
+      const gap = b.lastActiveDay ? dateDiffDays(b.lastActiveDay, today) : 0;
+      if (gap === 1) b.streak = (Number(b.streak) || 1) + 1;
+      else if (gap > 1) b.streak = 1;
+      else if (!b.streak || b.streak < 1) b.streak = 1;
+      b.lastActiveDay = today;
+    }
+  };
   const saveBond = (b) => {
+    touchBondDay(b);
     try { localStorage.setItem(BOND_STORAGE_KEY, JSON.stringify(b)); } catch (_) {}
     queueDiskSave('bond', b);
   };
@@ -982,7 +1138,7 @@
   const getBondLevelXp = (lv) => (lv <= 1 ? 0 : (lv - 1) * (lv - 1) * 4);
   const getBondDays = (firstDay) => {
     const ms = Date.now() - Date.parse(firstDay + 'T00:00:00');
-    return Number.isFinite(ms) ? Math.max(1, Math.floor(ms / 86_400_000) + 1) : 1;
+    return Number.isFinite(ms) ? Math.max(1, dateDiffDays(firstDay, localDateStr()) + 1) : 1;
   };
   const matchAutoRange = (mmdd, start, end) => {
     if (!start || !end) return false;

@@ -398,6 +398,12 @@
   function stopAmbient(immediate = false) {
     if (ambient.crackleTimer) { window.clearInterval(ambient.crackleTimer); ambient.crackleTimer = 0; }
     if (ambient.fadeTimer) { window.clearTimeout(ambient.fadeTimer); ambient.fadeTimer = 0; }
+    if (ambient.closingTimer) { window.clearTimeout(ambient.closingTimer); ambient.closingTimer = 0; }
+    if (immediate && ambient.closingCtx) {
+      try { if (ambient.closingSrc) ambient.closingSrc.stop(); } catch (_) {}
+      try { ambient.closingCtx.close().catch(() => {}); } catch (_) {}
+      ambient.closingCtx = null; ambient.closingSrc = null;
+    }
     if (!immediate && ambient.ctx && ambient.gain && ambient.ctx.state === 'running') {
       try {
         const ctx = ambient.ctx;
@@ -409,9 +415,12 @@
         ambient.mode = 'off';
         const oldSrc = ambient.src;
         ambient.ctx = null; ambient.src = null; ambient.gain = null;
-        window.setTimeout(() => {
+        ambient.closingCtx = ctx; ambient.closingSrc = oldSrc;
+        ambient.closingTimer = window.setTimeout(() => {
+          ambient.closingTimer = 0;
           try { if (oldSrc) oldSrc.stop(); } catch (_) {}
           try { ctx.close().catch(() => {}); } catch (_) {}
+          if (ambient.closingCtx === ctx) { ambient.closingCtx = null; ambient.closingSrc = null; }
         }, 920);
         return;
       } catch (_) {}
@@ -437,7 +446,12 @@
   }
   function syncAmbientAudio() {
     const want = resolveAmbientMode();
-    if (want === ambient.mode) return;
+    if (want === ambient.mode) {
+      if (want !== 'off' && ambient.ctx && ambient.ctx.state === 'suspended') {
+        try { ambient.ctx.resume().catch(() => {}); } catch (_) {}
+      }
+      return;
+    }
     stopAmbient(false);
     if (want === 'off') return;
     try {
@@ -1641,10 +1655,23 @@
   function daysUntilMmDd(mmdd) {
     const m = /^(\d{2})-(\d{2})$/.exec(mmdd || '');
     if (!m) return null;
+    const mm = Number(m[1]);
+    const dd = Number(m[2]);
+    if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
     const nowD = new Date();
     const today0 = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate());
-    let target = new Date(nowD.getFullYear(), Number(m[1]) - 1, Number(m[2]));
-    if (target < today0) target = new Date(nowD.getFullYear() + 1, Number(m[1]) - 1, Number(m[2]));
+    const makeValid = (yr) => {
+      const d = new Date(yr, mm - 1, dd);
+      return (d.getMonth() === mm - 1 && d.getDate() === dd) ? d : null;
+    };
+    let target = makeValid(nowD.getFullYear());
+    if (!target || target < today0) {
+      for (let off = 1; off <= 4; off++) {
+        const cand = makeValid(nowD.getFullYear() + off);
+        if (cand && cand >= today0) { target = cand; break; }
+      }
+    }
+    if (!target) return null;
     return Math.round((target - today0) / 86_400_000);
   }
 
@@ -1784,8 +1811,15 @@
     const brRect = branchEl.getBoundingClientRect();
     const sw = sub.offsetWidth || 188;
     const sh = sub.offsetHeight || 160;
-    if (brRect.right + sw + 12 > window.innerWidth) {
+    if (brRect.right + sw + 12 > window.innerWidth && brRect.left - sw - 12 >= 0) {
       branchEl.classList.add('is-flip-left');
+    } else if (brRect.right + sw + 12 > window.innerWidth) {
+      branchEl.classList.add('is-flip-left');
+      sub.style.right = 'auto';
+      sub.style.left = `${Math.round(8 - brRect.left)}px`;
+    } else {
+      sub.style.right = '';
+      sub.style.left = '';
     }
     const subTopAbs = brRect.top - 5;
     if (subTopAbs + sh > window.innerHeight - 10) {

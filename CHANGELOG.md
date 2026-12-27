@@ -2,6 +2,25 @@
 
 All notable changes to `gemini-pet` are documented in this file.
 
+## [1.10.4] - 2026-12-28
+
+### Fixed
+- **Prevent Bond XP, Streak & Outfit History Resets**:
+  - Added monotonic `mergeBondObjects()` in both `main.mjs` and `01_bootstrap_i18n.js` (preserving earlier `firstDay`, maxing counters/XP/`outfitCounts`, unioning `outfitsSeen`, keeping `nightSeen`, protecting same-day non-empty `dailyOutfit`, prioritizing late-night `latestCodingHour`, and preserving consecutive-day streaks when `dayGap === 1` while still allowing legitimate resets on `gap >= 2`).
+  - Added automatic `state.json.bak` backup & corrupt-file recovery, `SIGINT`/`SIGTERM` flush, immediate `delete window.__geminiPetSavedState` after hydration (eliminating stale hot-reload rollbacks), blank-bond migration guard, `_bondNeedsDiskSave` midnight-rollover flush, and pending `_diskFlushTimer`/`_diskPatch` clearing before backup restore.
+- **Sidecar, Multi-Window Sync & Skin Pack Import**:
+  - Fixed `PageSession.dispose()` WebSocket leak (clearing `ws.on*`, closing `CONNECTING` sockets, guarding `ws.onopen`).
+  - Validated **combined** `JSON.stringify(nextState)` size `<= MAX_STATE_BYTES` before mutating `savedState` in `applyStatePatch()`.
+  - Changed `prefs` updates to field-level shallow merge (unless `_forceBond`) with live broadcast to all windows; broadcast `weather:` to all sessions and cleared stale weather cache on city failure.
+  - Allowed `importPack:` to accept both bare `sit_idle` and pre-prefixed `${id}_sit_idle` frames; cleared `loadedPacks` on re-import and added `packManifestReady` guard so `dailyOutfit` isn't cleared before the manifest loads.
+- **Timers, Audio, Input & Lifecycle**:
+  - Moved Pomodoro countdown (true wall-clock delta, removing the `2000ms` clamp), midnight `lateNightShown` reset, and care timer above the `if (hide)` early return so Mini Mode / hidden tabs keep accurate time; hiding ends any active Star Game.
+  - Bound/cleaned up `window` `pointercancel`, synced ambient audio on `Alt+Shift+P` / hide / recall / Pomodoro finish / backup restore / remote state apply, closed mid-fade `AudioContext` immediately on `stopAmbient(true)`, and resumed `suspended` contexts.
+  - Deduped `triggerTypingPulse()` within `40ms`, replaced hardcoded composer ID in `onDocClick()` with `findComposer()?.el`, reset `tourStep = -1` on care/RPS toasts, cleared `randomDaily` when manually picking an outfit, and clamped narrow-viewport right-click submenus to the left edge.
+- **Quota History, Date Validation & UI Polish**:
+  - Merged `qhist` pool arrays sorted by timestamp (capped at `120`), maxed `_daily`, and shallow-merged `_ref` across windows; kept `recordQuotaSamples()` strictly on `p.fiveHour` while accumulating slow `0.1%` drops via `_ref`.
+  - Switched `getBondDays()` to DST-safe `dateDiffDays(...) + 1`, added shared `isValidMmDd()` (keeping leap-day `02-29`, rejecting `02-30`/`04-31`/`99-99`) aligned with `daysUntilMmDd()`, skipped `renderMemos()` while `#gp-memo-input` is focused, cleared `.is-invalid` on birthday sync, and added an 8-minute cap on `isWaitingOnAsyncWork()` tail-text fallback.
+
 ## [1.10.3] - 2026-12-23
 
 ### Fixed

@@ -685,9 +685,11 @@
     genStartedAt: 0,
     genPendingDoneAt: 0,
     genAwaitingAsync: false,
+    genAwaitingAsyncAt: 0,
     typingStreak: 0,
     typingStreakAt: 0,
     typingComboMilestone: 0,
+    lastTypingPulseAt: 0,
     userCancelledAt: 0,
     lastErrCheckAt: 0,
     lastErrSig: '',
@@ -698,6 +700,7 @@
     alertedLow20: false,
     alertedLow10: false,
     lateNightShown: false,
+    lateNightDay: '',
     pomoStartedAt: Date.now(),
     pomoRunning: false,
     pomoRemainMs: 0,
@@ -761,6 +764,7 @@
   syncWanderBoundsAround(state.pct);
 
   const AVAILABLE_OUTFITS = Array.isArray(SPRITES.outfits) ? SPRITES.outfits : [];
+  let packManifestReady = false;
   const loadedPacks = new Set(['default']);
   const loadingPacks = new Set();
   const hasOutfitPack = (k) => {
@@ -780,6 +784,10 @@
     if (pref === 'auto' && state.prefs.randomDaily) {
       const today = localDateStr();
       const pool = ['default', ...OUTFIT_ORDER.filter((k) => k !== 'auto' && k !== 'default' && hasOutfitPack(k))];
+      // 皮肤包清单尚未推送前，绝不覆写已保存的自定义 dailyOutfit
+      if (state.bond.dailyOutfitDay === today && state.bond.dailyOutfit && !pool.includes(state.bond.dailyOutfit) && !packManifestReady) {
+        return 'default';
+      }
       if (state.bond.dailyOutfitDay !== today || !pool.includes(state.bond.dailyOutfit)) {
         const seed = today.split('-').reduce((a, n) => a * 31 + Number(n), 7);
         state.bond.dailyOutfitDay = today;

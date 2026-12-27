@@ -28,41 +28,25 @@
     syncFloor(boxEl, r, isDark, hide);
     actor.style.opacity = hide ? '0' : '1';
     actor.style.pointerEvents = hide ? 'none' : 'auto';
-    if (hide) {
-      if (state.bubbleOpen) bubble.classList.remove('gp-open');
-      if (state.menuOpen) closeMenu();
-      clearTreat();
-      rafId = requestAnimationFrame(tick);
-      return;
-    }
-    if (state.treatActive) {
-      if (now - state.treatDroppedAt > 12_000) {
-        clearTreat();
-      } else if (state.treatEl && r) {
-        state.treatEl.style.left = `${Math.round(r.left + r.width * state.treatPct)}px`;
-        state.treatEl.style.top = `${Math.round(r.top + 2)}px`;
-        if (!state.dragging && state.mode !== 'walk' && state.mode !== 'fall' && state.mode !== 'land') {
-          state.targetPct = state.treatPct;
-          state.mode = 'walk';
-          state.walkPhase = 0;
-        }
-      } else {
-        clearTreat();
-      }
-    }
-    if (toastEl.classList.contains('gp-show')) positionToast();
-    if (state.bubbleOpen) bubble.classList.add('gp-open');
 
-    // 专注番茄钟倒计时（支持开始/暂停/重置，结束自动伸懒腰提醒）
+    // 跨日重置深夜提示标记
+    const tickDay = localDateStr();
+    if (state.lateNightDay !== tickDay) {
+      state.lateNightDay = tickDay;
+      state.lateNightShown = false;
+    }
+
+    // 专注番茄钟倒计时（放在 hide 返回前，迷你模式/隐藏时仍按真实墙钟走时）
     if (state.prefs.pomo > 0 && state.pomoRunning) {
-      const elapsed = Math.min(2000, Math.max(0, now - state.pomoLastTickAt));
+      const elapsed = Math.max(0, now - state.pomoLastTickAt);
       state.pomoLastTickAt = now;
       state.pomoRemainMs -= elapsed;
       if (state.pomoRemainMs <= 0) {
         bumpStat('focusMin', state.prefs.pomo);
         state.pomoRemainMs = state.prefs.pomo * 60_000;
         state.pomoRunning = false;
-        triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 3600);
+        syncAmbientAudio();
+        if (!hide) triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 3600);
         if (state.prefs.alerts) {
           showToast(L().toastFocusDone(state.prefs.pomo), 6000);
           playChime();
@@ -75,20 +59,13 @@
     } else {
       state.pomoLastTickAt = now;
     }
-    if (!state.lateNightShown && state.prefs.alerts) {
-      const hr = new Date().getHours();
-      const mn = new Date().getMinutes();
-      if ((hr === 23 && mn >= 30) || hr < 4) {
-        state.lateNightShown = true;
-        showToast(L().toastNight, 5500);
-      }
-    }
 
     // 轻关怀提醒（喝水 / 远眺 20s，带「喝了！」按钮）
     if (state.prefs.careMin > 0 && !state.prefs.quiet && state.mode !== 'sleep') {
       if (!state.careNextAt) state.careNextAt = now + state.prefs.careMin * 60_000;
-      if (now >= state.careNextAt) {
+      if (now >= state.careNextAt && !hide) {
         state.careNextAt = now + state.prefs.careMin * 60_000;
+        state.tourStep = -1;
         const trC = L();
         toastEl.classList.remove('gp-is-fortune');
         toastEl.innerHTML = `💧 ${escapeHtml(trC.careToast)} <button type="button" class="gp-care-btn" id="gp-care-done-btn">${escapeHtml(trC.careDoneBtn)}</button>`;
@@ -111,6 +88,41 @@
           });
         }
         playChime();
+      }
+    }
+
+    if (hide) {
+      if (state.bubbleOpen) bubble.classList.remove('gp-open');
+      if (state.menuOpen) closeMenu();
+      if (state.gameActive) endStarGame(true);
+      clearTreat();
+      rafId = requestAnimationFrame(tick);
+      return;
+    }
+    if (state.treatActive) {
+      if (now - state.treatDroppedAt > 12_000) {
+        clearTreat();
+      } else if (state.treatEl && r) {
+        state.treatEl.style.left = `${Math.round(r.left + r.width * state.treatPct)}px`;
+        state.treatEl.style.top = `${Math.round(r.top + 2)}px`;
+        if (!state.dragging && state.mode !== 'walk' && state.mode !== 'fall' && state.mode !== 'land') {
+          state.targetPct = state.treatPct;
+          state.mode = 'walk';
+          state.walkPhase = 0;
+        }
+      } else {
+        clearTreat();
+      }
+    }
+    if (toastEl.classList.contains('gp-show')) positionToast();
+    if (state.bubbleOpen) bubble.classList.add('gp-open');
+
+    if (!state.lateNightShown && state.prefs.alerts) {
+      const hr = new Date().getHours();
+      const mn = new Date().getMinutes();
+      if ((hr === 23 && mn >= 30) || hr < 4) {
+        state.lateNightShown = true;
+        showToast(L().toastNight, 5500);
       }
     }
 
@@ -382,6 +394,7 @@
         state.genStartedAt = nowGen ? now : 0;
         state.genPendingDoneAt = 0;
         state.genAwaitingAsync = false;
+        state.genAwaitingAsyncAt = 0;
         state.userCancelledAt = 0;
         if (!isFirstInit) state.lastErrSig = '';
       } else {
@@ -397,6 +410,7 @@
           }
           state.genPendingDoneAt = 0;
           state.genAwaitingAsync = false;
+          state.genAwaitingAsyncAt = 0;
         } else if (wasGen) {
           const wasCancelled = state.userCancelledAt > 0 && (now - state.userCancelledAt) < 3500;
           if (wasCancelled) {
@@ -404,6 +418,7 @@
             state.genStartedAt = 0;
             state.genPendingDoneAt = 0;
             state.genAwaitingAsync = false;
+            state.genAwaitingAsyncAt = 0;
             if (!state.bubbleOpen) {
               triggerTransientPose('sit', FRAMES.sitPout, 'gp-anim-low', 2800);
             }
@@ -411,19 +426,23 @@
           } else if (isWaitingOnAsyncWork(convKey)) {
             // 等待子 Agent / 后台任务返回结果时，暂不误报「搞定啦」
             state.genAwaitingAsync = true;
+            state.genAwaitingAsyncAt = now;
             state.genPendingDoneAt = 0;
           } else {
             // 2.5s 防抖确认：避免切换子任务/重唤醒瞬间误触发完成提示
             state.genPendingDoneAt = now + 2500;
           }
         } else if (state.genAwaitingAsync) {
-          if (!isWaitingOnAsyncWork(convKey)) {
+          const allowTail = (now - (state.genAwaitingAsyncAt || now)) < 8 * 60_000;
+          if (!isWaitingOnAsyncWork(convKey, allowTail)) {
             state.genAwaitingAsync = false;
+            state.genAwaitingAsyncAt = 0;
             state.genPendingDoneAt = now + 2500;
           }
         } else if (state.genPendingDoneAt > 0 && now >= state.genPendingDoneAt) {
           if (isWaitingOnAsyncWork(convKey)) {
             state.genAwaitingAsync = true;
+            state.genAwaitingAsyncAt = now;
             state.genPendingDoneAt = 0;
           } else {
             const durMs = state.genStartedAt ? (now - state.genStartedAt) : 0;
@@ -1134,6 +1153,8 @@
   const triggerTypingPulse = (target) => {
     if (!isTargetInComposer(target)) return;
     const now = Date.now();
+    if (now - state.lastTypingPulseAt < 40) return;
+    state.lastTypingPulseAt = now;
     const wasSleep = state.mode === 'sleep';
     state.lastInteractAt = now;
     state.lastActivityAt = now;
@@ -1189,7 +1210,7 @@
   };
 
   const onDocClick = (e) => {
-    const box = document.getElementById('antigravity.agentSidePanelInputBox');
+    const box = findComposer()?.el;
     if (box && box.contains(e.target)) {
       const btn = e.target.closest?.('button');
       if (btn) {
@@ -1228,6 +1249,7 @@
       e.preventDefault();
       state.prefs.hideUntil = state.prefs.hideUntil > now ? 0 : (now + 3_600_000);
       savePrefs(state.prefs);
+      syncAmbientAudio();
       return;
     }
     if (e.key === 'Escape') {
@@ -1529,6 +1551,7 @@
       closeMenu();
       state.prefs.hideUntil = Date.now() + 3_600_000;
       savePrefs(state.prefs);
+      syncAmbientAudio();
     }
   };
 
@@ -1536,6 +1559,7 @@
     e.stopPropagation();
     state.prefs.hideUntil = 0;
     savePrefs(state.prefs);
+    syncAmbientAudio();
     triggerHappy(2000);
   };
 
@@ -1662,7 +1686,7 @@
   };
   const onBdayChange = () => {
     const v = (bdayInputEl.value || '').trim();
-    const ok = !v || /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v);
+    const ok = !v || isValidMmDd(v);
     bdayInputEl.classList.toggle('is-invalid', !ok);
     if (ok) {
       state.prefs.birthday = v;
@@ -1700,6 +1724,7 @@
   actor.addEventListener('pointerdown', onPointerDown);
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
   actor.addEventListener('dblclick', onDoubleClick);
   actor.addEventListener('mouseenter', onMouseEnter);
   actor.addEventListener('mouseleave', onMouseLeave);
@@ -1727,6 +1752,7 @@
   const openRpsBubble = () => {
     closeMenu();
     if (state.bubbleOpen) setBubbleOpen(false);
+    state.tourStep = -1;
     const tr = L();
     toastEl.classList.remove('gp-is-fortune');
     toastEl.innerHTML = `<span>${escapeHtml(tr.rpsPrompt)}</span><span class="gp-rps-row"><button type="button" class="gp-rps-btn" data-rps="0">✊</button><button type="button" class="gp-rps-btn" data-rps="1">✋</button><button type="button" class="gp-rps-btn" data-rps="2">✌</button></span>`;
@@ -1811,6 +1837,7 @@
           localStorage.setItem(BOND_STORAGE_KEY, JSON.stringify(obj.bond));
           state.bond = loadBond();
           patch.bond = state.bond;
+          patch._forceBond = true;
         }
         if (Array.isArray(obj.memo)) {
           const mm = obj.memo.slice(0, 3);
@@ -1834,9 +1861,21 @@
           patch.quotes = obj.quotes;
         }
         if (!Object.keys(patch).length) throw new Error('empty');
+        // 清空待落盘队列，防止旧的防抖写入在恢复后覆盖新存档
+        if (_diskFlushTimer) {
+          window.clearTimeout(_diskFlushTimer);
+          _diskFlushTimer = 0;
+        }
+        _diskPatch = {};
         try {
           if (typeof window.__geminiPetBridge === 'function') window.__geminiPetBridge(`saveState:${JSON.stringify(patch)}`);
         } catch (_) {}
+        purgeSeasonParticles();
+        resetPomoTimer(false);
+        ensurePackLoaded(getActiveOutfit());
+        setFrame(state.facing);
+        syncAmbientAudio();
+        if (state.prefs.weatherEnabled && state.prefs.weatherCity) requestBridge(`weather:${state.prefs.weatherCity}`);
         applyActorSize();
         syncSettingsUI();
         renderQuota();
@@ -1884,10 +1923,11 @@
     e.stopPropagation();
     const k = card.dataset.wdOutfit;
     state.prefs.outfit = k;
+    if (k !== 'auto') state.prefs.randomDaily = false;
     savePrefs(state.prefs);
     if (k !== 'default') ensurePackLoaded(k);
     recordOutfitSeen(k);
-    setFrame(FRAMES.sitIdle);
+    setFrame(state.facing);
     syncSettingsUI();
     renderWardrobe();
   };
@@ -1924,6 +1964,8 @@
   };
   window.__geminiPetOnPackImported = (res) => {
     if (res && res.ok) {
+      loadedPacks.delete(res.id);
+      if (getActiveOutfit() === res.id || wardrobeEl.classList.contains('is-open')) ensurePackLoaded(res.id);
       showToast(L().packImported(res.id), 3600, true);
       if (wardrobeEl.classList.contains('is-open')) renderWardrobe();
     } else {
@@ -2183,6 +2225,7 @@
 
   window.__geminiPetSetPackManifest = (list) => {
     if (!Array.isArray(list)) return;
+    packManifestReady = true;
     list.forEach((item) => {
       if (!item || !item.id || !/^[a-z0-9_-]+$/.test(item.id)) return;
       if (!OUTFIT_ORDER.includes(item.id)) OUTFIT_ORDER.push(item.id);
@@ -2288,6 +2331,7 @@
   window.__geminiPetApplyState = (patch) => {
     if (!patch || typeof patch !== 'object') return;
     try {
+      const prevPomo = state.prefs.pomo;
       if (patch.prefs && typeof patch.prefs === 'object') {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(patch.prefs));
         state.prefs = loadPrefs();
@@ -2297,7 +2341,8 @@
         state.prefs.lang = patch.lang;
       }
       if (patch.bond && typeof patch.bond === 'object') {
-        localStorage.setItem(BOND_STORAGE_KEY, JSON.stringify(patch.bond));
+        const mergedBond = patch._forceBond ? patch.bond : mergeBondObjects(state.bond, patch.bond);
+        localStorage.setItem(BOND_STORAGE_KEY, JSON.stringify(mergedBond));
         state.bond = loadBond();
       }
       if (Array.isArray(patch.memo)) {
@@ -2309,13 +2354,18 @@
         state.todayStats = loadTodayStats();
       }
       if (patch.qhist && typeof patch.qhist === 'object') {
-        localStorage.setItem(QHIST_STORAGE_KEY, JSON.stringify(patch.qhist));
+        const mergedQ = patch._forceBond ? patch.qhist : mergeQHistObjects(state.qHist, patch.qhist);
+        localStorage.setItem(QHIST_STORAGE_KEY, JSON.stringify(mergedQ));
         state.qHist = loadQHist();
       }
       if (patch.quotes && typeof patch.quotes === 'object') {
         localStorage.setItem(QUOTES_STORAGE_KEY, JSON.stringify(patch.quotes));
         customQuotes = patch.quotes;
       }
+      if (state.prefs.pomo !== prevPomo) resetPomoTimer(false);
+      ensurePackLoaded(getActiveOutfit());
+      setFrame(state.facing);
+      syncAmbientAudio();
       applyActorSize();
       syncSettingsUI();
       renderQuota();
@@ -2369,6 +2419,7 @@
     actor.removeEventListener('pointerdown', onPointerDown);
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerUp);
     actor.removeEventListener('dblclick', onDoubleClick);
     actor.removeEventListener('mouseenter', onMouseEnter);
     actor.removeEventListener('mouseleave', onMouseLeave);
@@ -2461,16 +2512,21 @@
   };
 
   window.addEventListener('beforeunload', flushDiskState);
-  if (!_diskHadData) {
-    // 首次升级迁移：把当前窗口里已有的数据立刻同步落盘到 state.json
+  if (!_diskHadData || !_diskHadBond || _bondNeedsDiskSave) {
+    // 仅当本地确实存在有意义的历史数据时才迁移落盘，绝不用空白初始 bond 覆盖磁盘
     try {
-      queueDiskSave('prefs', state.prefs);
-      queueDiskSave('lang', state.prefs.lang || 'en');
-      queueDiskSave('bond', state.bond);
-      queueDiskSave('stats', state.todayStats);
-      queueDiskSave('memo', state.memos);
-      queueDiskSave('qhist', state.qHist);
-      if (customQuotes) queueDiskSave('quotes', customQuotes);
+      if (!_diskHadData) {
+        queueDiskSave('prefs', state.prefs);
+        queueDiskSave('lang', state.prefs.lang || 'en');
+        queueDiskSave('stats', state.todayStats);
+        queueDiskSave('memo', state.memos);
+        queueDiskSave('qhist', state.qHist);
+        if (customQuotes) queueDiskSave('quotes', customQuotes);
+      }
+      if (state.bond && (_bondNeedsDiskSave || (state.bond.xp || 0) > 0 || (state.bond.totalSent || 0) > 0 || (state.bond.totalDone || 0) > 0)) {
+        _bondNeedsDiskSave = false;
+        queueDiskSave('bond', state.bond);
+      }
       window.setTimeout(flushDiskState, 300);
     } catch (_) {}
   }

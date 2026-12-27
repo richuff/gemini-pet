@@ -25,25 +25,152 @@ const PACKS_DIR = path.join(__dirname, 'packs');
 const PLUGIN_JSON_PATH = path.resolve(__dirname, '..', '..', 'plugin.json');
 const DATA_DIR = path.join(homedir(), '.gemini', 'antigravity', 'sidecar_data', 'gemini-pet', 'gemini-pet', 'data');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
+const STATE_BAK_FILE = path.join(DATA_DIR, 'state.json.bak');
 const ALLOWED_STATE_KEYS = new Set(['prefs', 'lang', 'bond', 'memo', 'stats', 'qhist', 'quotes', 'weather']);
 const MAX_STATE_BYTES = 512 * 1024;
 const UPDATE_CHECK_INTERVAL_MS = 24 * 3_600_000;
 
+function mergeBondObjects(prev, next) {
+  if (!prev || typeof prev !== 'object') return next;
+  if (!next || typeof next !== 'object') return prev;
+  const maxNum = (k) => Math.max(Number(prev[k]) || 0, Number(next[k]) || 0);
+  const pf = typeof prev.firstDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(prev.firstDay) ? prev.firstDay : '';
+  const nf = typeof next.firstDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(next.firstDay) ? next.firstDay : '';
+  const firstDay = (pf && nf) ? (pf <= nf ? pf : nf) : (pf || nf);
+  const pl = typeof prev.lastActiveDay === 'string' ? prev.lastActiveDay : '';
+  const nl = typeof next.lastActiveDay === 'string' ? next.lastActiveDay : '';
+  const dayGap = (a, b) => {
+    const ta = Date.parse(`${a}T00:00:00`);
+    const tb = Date.parse(`${b}T00:00:00`);
+    return Number.isFinite(ta) && Number.isFinite(tb) ? Math.round((tb - ta) / 86_400_000) : 0;
+  };
+  let lastActiveDay = pl >= nl ? pl : nl;
+  const pStreak = Number(prev.streak) || 1;
+  const nStreak = Number(next.streak) || 1;
+  let streak = pl === nl
+    ? maxNum('streak')
+    : (pl > nl
+      ? (dayGap(nl, pl) === 1 ? Math.max(pStreak, nStreak + 1) : pStreak)
+      : (dayGap(pl, nl) === 1 ? Math.max(nStreak, pStreak + 1) : nStreak));
+  if (streak < 1) streak = 1;
+  const outfitsSeen = Array.from(new Set([
+    ...(Array.isArray(prev.outfitsSeen) ? prev.outfitsSeen.filter((x) => typeof x === 'string') : []),
+    ...(Array.isArray(next.outfitsSeen) ? next.outfitsSeen.filter((x) => typeof x === 'string') : []),
+  ]));
+  const outfitCounts = { ...(prev.outfitCounts && typeof prev.outfitCounts === 'object' ? prev.outfitCounts : {}) };
+  if (next.outfitCounts && typeof next.outfitCounts === 'object') {
+    for (const [ok, ov] of Object.entries(next.outfitCounts)) {
+      outfitCounts[ok] = Math.max(Number(outfitCounts[ok]) || 0, Number(ov) || 0);
+    }
+  }
+  const pickLaterStr = (k) => {
+    const a = typeof prev[k] === 'string' ? prev[k] : '';
+    const b = typeof next[k] === 'string' ? next[k] : '';
+    return a >= b ? a : b;
+  };
+  const ph = typeof prev.latestCodingHour === 'number' ? prev.latestCodingHour : -1;
+  const nh = typeof next.latestCodingHour === 'number' ? next.latestCodingHour : -1;
+  const hourRank = (h) => (h < 0 ? -1 : (h <= 4 ? 24 + h : h));
+  const latestCodingHour = hourRank(ph) >= hourRank(nh) ? ph : nh;
+  const pDay = typeof prev.dailyOutfitDay === 'string' ? prev.dailyOutfitDay : '';
+  const nDay = typeof next.dailyOutfitDay === 'string' ? next.dailyOutfitDay : '';
+  return {
+    ...prev,
+    ...next,
+    firstDay: firstDay || next.firstDay || prev.firstDay,
+    xp: maxNum('xp'),
+    pats: maxNum('pats'),
+    feeds: maxNum('feeds'),
+    checks: maxNum('checks'),
+    stars: maxNum('stars'),
+    fortunes: maxNum('fortunes'),
+    totalSent: maxNum('totalSent'),
+    totalDone: maxNum('totalDone'),
+    totalFocusMin: maxNum('totalFocusMin'),
+    totalFed: maxNum('totalFed'),
+    starGameBest: maxNum('starGameBest'),
+    streak,
+    lastActiveDay,
+    nightSeen: Boolean(prev.nightSeen || next.nightSeen),
+    outfitsSeen,
+    outfitCounts,
+    fortuneDay: pickLaterStr('fortuneDay'),
+    lastCelebratedKey: pickLaterStr('lastCelebratedKey'),
+    bedtimeHintDay: pickLaterStr('bedtimeHintDay'),
+    morningRecapDay: pickLaterStr('morningRecapDay'),
+    dailyOutfitDay: pDay >= nDay ? pDay : nDay,
+    dailyOutfit: pDay === nDay ? (next.dailyOutfit || prev.dailyOutfit || '') : (pDay > nDay ? (prev.dailyOutfit || '') : (next.dailyOutfit || '')),
+    latestCodingHour,
+  };
+}
+
+function mergeQHistObjects(prev, next) {
+  if (!prev || typeof prev !== 'object') return next;
+  if (!next || typeof next !== 'object') return prev;
+  const out = { ...prev };
+  for (const [k, v] of Object.entries(next)) {
+    if (k === '_daily' || k === '_ref') continue;
+    if (Array.isArray(v) && Array.isArray(prev[k])) {
+      const byT = new Map();
+      for (const pt of prev[k]) {
+        if (pt && typeof pt.t === 'number' && typeof pt.p === 'number') byT.set(pt.t, pt);
+      }
+      for (const pt of v) {
+        if (pt && typeof pt.t === 'number' && typeof pt.p === 'number') byT.set(pt.t, pt);
+      }
+      const merged = Array.from(byT.values()).sort((a, b) => a.t - b.t);
+      out[k] = merged.length > 120 ? merged.slice(-120) : merged;
+    } else {
+      out[k] = v;
+    }
+  }
+  const daily = { ...(prev._daily && typeof prev._daily === 'object' ? prev._daily : {}) };
+  if (next._daily && typeof next._daily === 'object') {
+    for (const [dk, dv] of Object.entries(next._daily)) {
+      daily[dk] = Math.max(Number(daily[dk]) || 0, Number(dv) || 0);
+    }
+  }
+  const keys = Object.keys(daily).sort();
+  while (keys.length > 14) delete daily[keys.shift()];
+  out._daily = daily;
+  if (prev._ref || next._ref) {
+    out._ref = {
+      ...(prev._ref && typeof prev._ref === 'object' ? prev._ref : {}),
+      ...(next._ref && typeof next._ref === 'object' ? next._ref : {}),
+    };
+  }
+  return out;
+}
+
+function readStateFile(filePath) {
+  if (!existsSync(filePath)) return null;
+  const raw = readFileSync(filePath, 'utf8');
+  const parsed = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const out = {};
+  for (const k of Object.keys(parsed)) {
+    if (ALLOWED_STATE_KEYS.has(k)) out[k] = parsed[k];
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 function loadSavedState() {
   try {
-    if (!existsSync(STATE_FILE)) return {};
-    const raw = readFileSync(STATE_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    const out = {};
-    for (const k of Object.keys(parsed)) {
-      if (ALLOWED_STATE_KEYS.has(k)) out[k] = parsed[k];
-    }
-    return out;
+    const primary = readStateFile(STATE_FILE);
+    if (primary) return primary;
   } catch (err) {
-    LOG('[State] Failed to read state.json:', err.message);
-    return {};
+    LOG('[State] Failed to read state.json, trying backup:', err.message);
   }
+  try {
+    const bak = readStateFile(STATE_BAK_FILE);
+    if (bak) {
+      LOG('[State] Recovered state from state.json.bak');
+      return bak;
+    }
+  } catch (err) {
+    LOG('[State] Failed to read state.json.bak:', err.message);
+  }
+  return {};
 }
 
 let savedState = loadSavedState();
@@ -61,6 +188,17 @@ function flushSavedState() {
       return;
     }
     mkdirSync(DATA_DIR, { recursive: true });
+    if (existsSync(STATE_FILE)) {
+      try {
+        const curRaw = readFileSync(STATE_FILE, 'utf8');
+        const curParsed = JSON.parse(curRaw);
+        if (curParsed && typeof curParsed === 'object' && Object.keys(curParsed).length > 0) {
+          const bakTmp = `${STATE_BAK_FILE}.tmp`;
+          writeFileSync(bakTmp, curRaw, 'utf8');
+          renameSync(bakTmp, STATE_BAK_FILE);
+        }
+      } catch (_) {}
+    }
     const tmp = `${STATE_FILE}.tmp`;
     writeFileSync(tmp, json, 'utf8');
     renameSync(tmp, STATE_FILE);
@@ -78,21 +216,37 @@ function applyStatePatch(rawJson) {
     return false;
   }
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return false;
+  const forceBond = Boolean(patch._forceBond);
+  const nextState = { ...savedState };
   let changed = false;
   for (const [k, v] of Object.entries(patch)) {
     if (!ALLOWED_STATE_KEYS.has(k)) continue;
-    savedState[k] = v;
+    if (k === 'bond' && v && typeof v === 'object' && !forceBond) {
+      nextState.bond = mergeBondObjects(nextState.bond, v);
+    } else if (k === 'qhist' && v && typeof v === 'object' && !forceBond) {
+      nextState.qhist = mergeQHistObjects(nextState.qhist, v);
+    } else if (k === 'prefs' && v && typeof v === 'object' && !forceBond && nextState.prefs && typeof nextState.prefs === 'object') {
+      nextState.prefs = { ...nextState.prefs, ...v };
+    } else {
+      nextState[k] = v;
+    }
     changed = true;
   }
-  if (changed) {
-    if (stateSaveTimer) clearTimeout(stateSaveTimer);
-    stateSaveTimer = setTimeout(flushSavedState, 120);
+  if (!changed) return false;
+  if (Buffer.byteLength(JSON.stringify(nextState)) > MAX_STATE_BYTES) {
+    LOG('[State] Refusing oversized state patch (combined > MAX_STATE_BYTES)');
+    return false;
   }
-  return changed;
+  savedState = nextState;
+  if (stateSaveTimer) clearTimeout(stateSaveTimer);
+  stateSaveTimer = setTimeout(flushSavedState, 120);
+  return true;
 }
 process.on('exit', () => {
   if (stateSaveTimer) flushSavedState();
 });
+process.on('SIGTERM', () => { flushSavedState(); process.exit(0); });
+process.on('SIGINT', () => { flushSavedState(); process.exit(0); });
 const LOCK_PORT = 58129;
 const POLL_QUOTA_MS = 60_000;
 const REFRESH_MIN_GAP_MS = 2_500;
@@ -710,6 +864,11 @@ async function fetchWeatherByCity(rawCity) {
   }
   if (!first) {
     LOG(`[Weather] Not found or offline for "${city}" (netErr=${sawNetErr})`);
+    if (lastWeatherKey !== city.toLowerCase()) {
+      lastWeatherInfo = null;
+      lastWeatherKey = '';
+      lastWeatherCheckAt = 0;
+    }
     return { city, error: sawNetErr ? 'network' : 'not_found', updatedAt: now };
   }
   const fc = await fetchHttpsJson('api.open-meteo.com', `/v1/forecast?latitude=${first.latitude}&longitude=${first.longitude}&current=weather_code,temperature_2m`);
@@ -972,12 +1131,16 @@ class PageSession {
     this.ws = ws;
 
     ws.onopen = async () => {
+      if (this.closed) {
+        try { ws.close(); } catch {}
+        return;
+      }
       LOG(`[Target ${this.id}] Connected.`);
       await this.send('Page.enable');
       await this.send('Runtime.enable');
       await this.send('Runtime.addBinding', { name: '__geminiPetBridge' });
       await this.ensureInjected();
-      this.timer = setInterval(() => this.ensureInjected(), 3000);
+      if (!this.closed) this.timer = setInterval(() => this.ensureInjected(), 3000);
     };
 
     ws.onmessage = async (ev) => {
@@ -1015,14 +1178,28 @@ class PageSession {
         } else if (cmd.startsWith('weather:')) {
           const city = cmd.slice('weather:'.length);
           const info = await fetchWeatherByCity(city);
-          if (info) await this.pushWeather(info);
+          if (info) {
+            for (const s of sessions.values()) {
+              if (s.ws && s.ws.readyState === 1) await s.pushWeather(info);
+            }
+          }
         } else if (cmd.startsWith('saveState:')) {
           const rawPatch = cmd.slice('saveState:'.length);
           if (applyStatePatch(rawPatch)) {
+            let rawOut = rawPatch;
+            try {
+              const pObj = JSON.parse(rawPatch);
+              if (pObj && typeof pObj === 'object') {
+                if (pObj.bond && savedState.bond) pObj.bond = savedState.bond;
+                if (pObj.qhist && savedState.qhist) pObj.qhist = savedState.qhist;
+                if (pObj.prefs && savedState.prefs && !pObj._forceBond) pObj.prefs = savedState.prefs;
+                rawOut = JSON.stringify(pObj);
+              }
+            } catch (_) {}
             for (const s of sessions.values()) {
               if (s !== this && s.ws && s.ws.readyState === 1) {
                 s.send('Runtime.evaluate', {
-                  expression: `window.__geminiPetApplyState && window.__geminiPetApplyState(${rawPatch})`,
+                  expression: `window.__geminiPetApplyState && window.__geminiPetApplyState(${rawOut})`,
                   returnByValue: false,
                 });
               }
@@ -1039,9 +1216,10 @@ class PageSession {
             } else {
               const parsed = JSON.parse(rawJson);
               const rawId = String(parsed?.outfit || parsed?.id || '').toLowerCase().trim();
+              const sitUri = parsed?.frames?.sit_idle || parsed?.frames?.[`${rawId}_sit_idle`];
               if (!/^[a-z0-9_-]{1,24}$/.test(rawId) || rawId === 'default' || rawId === 'auto') {
                 errKey = 'id';
-              } else if (!parsed?.frames || typeof parsed.frames !== 'object' || typeof parsed.frames.sit_idle !== 'string' || !/^data:image\/(webp|png);base64,/i.test(parsed.frames.sit_idle)) {
+              } else if (!parsed?.frames || typeof parsed.frames !== 'object' || typeof sitUri !== 'string' || !/^data:image\/(webp|png);base64,/i.test(sitUri)) {
                 errKey = 'frames';
               } else {
                 const cleanFrames = {};
@@ -1051,8 +1229,8 @@ class PageSession {
                     cleanFrames[bare] = fv;
                   }
                 }
-                if (!cleanFrames[`${rawId}_sit_idle`] && parsed.frames.sit_idle) {
-                  cleanFrames[`${rawId}_sit_idle`] = parsed.frames.sit_idle;
+                if (!cleanFrames[`${rawId}_sit_idle`]) {
+                  cleanFrames[`${rawId}_sit_idle`] = sitUri;
                 }
                 const outObj = {
                   outfit: rawId,
@@ -1099,7 +1277,15 @@ class PageSession {
   dispose() {
     if (this.closed) return;
     this.closed = true;
-    if (this.timer) clearInterval(this.timer);
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
+    if (this.ws) {
+      this.ws.onopen = null;
+      this.ws.onmessage = null;
+      this.ws.onclose = null;
+      this.ws.onerror = null;
+      try { this.ws.close(); } catch {}
+      this.ws = null;
+    }
     for (const cb of this.pending.values()) cb(null);
     this.pending.clear();
     sessions.delete(this.id);

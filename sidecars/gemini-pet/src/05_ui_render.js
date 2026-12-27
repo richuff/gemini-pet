@@ -318,7 +318,10 @@
     setSfxLbl.textContent = tr.sfxLabel;
     setShortcutsEl.textContent = tr.shortcutsHint;
     setBdayLbl.textContent = tr.birthdayLabel;
-    if (document.activeElement !== bdayInputEl) bdayInputEl.value = state.prefs.birthday || '';
+    if (document.activeElement !== bdayInputEl) {
+      bdayInputEl.value = state.prefs.birthday || '';
+      bdayInputEl.classList.remove('is-invalid');
+    }
     setUpdLbl.textContent = tr.updatesLabel;
     tourReplayBtn.textContent = tr.replayTour;
     updSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.val === '1') === Boolean(state.prefs.checkUpdates)));
@@ -587,7 +590,7 @@
     });
     dailyWrapEl.innerHTML = buildDailyBarHtml(state.qHist, isZh);
     renderStatsCard();
-    renderMemos();
+    if (document.activeElement?.id !== 'gp-memo-input') renderMemos();
   }
 
   function requestBridge(cmd) {
@@ -765,7 +768,7 @@
     return `t:${(document.title || '').slice(0, 80)}`;
   }
 
-  function isWaitingOnAsyncWork(convKey) {
+  function isWaitingOnAsyncWork(convKey, allowTailRegex = true) {
     // 0. 精准检查当前会话 UUID 在侧边栏自身的运行转圈（绝不误读其他会话！）
     const cid = convKey && /^[cr]:([a-z0-9-]+)$/i.exec(convKey)?.[1];
     if (cid) {
@@ -786,14 +789,16 @@
       const r = sp.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) return true;
     }
-    // 2. 子 Agent/后台栏被折叠时，兜底检测最近一条回复末尾是否处于「等待结果」过渡态
-    const responses = document.querySelectorAll('[data-testid="agent-response"]');
-    if (responses.length) {
-      const last = responses[responses.length - 1];
-      const txt = (last.textContent || '').trim();
-      const tail = txt.slice(-140);
-      if (/(正在?等待.{0,24}(子\s*agent|后台|任务|结果|完成|返回)|等待.{0,12}(唤醒|通知)|等.{0,12}(子\s*agent|结果|任务)(返回|完成|回来)|waiting\s+for\s+(the\s+)?(subagent|background|task|result|reply|agent)|running\s+in\s+(the\s+)?background|马上完成后|完成后.{0,8}(继续|汇报|通知|更新|收尾)|请稍候.{0,10}(结果|完成))/i.test(tail)) {
-        return true;
+    // 2. 子 Agent/后台栏被折叠时，兜底检测最近一条回复末尾是否处于「等待结果」过渡态（带 8 分钟超时防永久阻塞）
+    if (allowTailRegex) {
+      const responses = document.querySelectorAll('[data-testid="agent-response"]');
+      if (responses.length) {
+        const last = responses[responses.length - 1];
+        const txt = (last.textContent || '').trim();
+        const tail = txt.slice(-140);
+        if (/(正在?等待.{0,24}(子\s*agent|后台|任务|结果|完成|返回)|等待.{0,12}(唤醒|通知)|等.{0,12}(子\s*agent|结果|任务)(返回|完成|回来)|waiting\s+for\s+(the\s+)?(subagent|background|task|result|reply|agent)|running\s+in\s+(the\s+)?background|马上完成后|完成后.{0,8}(继续|汇报|通知|更新|收尾)|请稍候.{0,10}(结果|完成))/i.test(tail)) {
+          return true;
+        }
       }
     }
     return false;
