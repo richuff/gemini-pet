@@ -2,6 +2,22 @@
 
 All notable changes to `gemini-pet` are documented in this file.
 
+## [1.10.5] - 2026-12-30
+
+### Performance
+- **Eliminated Per-Frame DOM Churn & Forced Style Recalcs**:
+  - Added dirty-checked DOM helpers (`_setStyle`, `_setClass`, `_setDataset`, `_toggleClass`) across `04_props_audio.js`, `05_ui_render.js`, and `06_loop_events.js` so root `#gemini-pet-layer` attributes (`data-dark`/`data-tod`), actor classes, sprite/shadow transforms, and bubble positioning are only written when values actually change (`attrMuts`: `1,561 → 6` per 3s, **`-99.6%`**).
+  - Cached composer `borderRadius` (`1.5s`) and a full geometry/state signature (`geomKey`) in `syncFloor()` to eliminate forced `getComputedStyle` flushes every frame (`LayoutCount`: `331 → 13` per 3s, **`-96.1%`**; `LayoutDurationMs`: `40ms → 4ms`, **`-90.0%`**).
+  - Extended low-frequency cache TTLs (`detectDarkMode` `1500ms`, idle `findComposer` `350ms`, `hasBlockingModal` `500ms`), throttled `getNearestFireflyOffset()` to `150ms`, skipped particle spawning while `document.hidden`, gently lowered `MAX_SEASON_PARTICLES` (`22 → 12`) and spawn rates, and relaxed `main.mjs` `ensureInjected` / `scanTargets` polling from `3s / 4s` to `8s / 8s`.
+- **Adaptive Frame Pacing & Background Pause**:
+  - Kept full native `rAF` (60–120fps) during active motion (drag, fall, land, walk, send, yarn, treat, Star Game, cursor moving nearby); throttled idle sitting to `~10.5Hz` (`95ms`), sleep/`stillMode`/`reducedMotion` to `~3.3Hz` (`300ms`), hidden/mini mode to `2.5Hz` (`400ms`), and minimized/hidden tabs to `1Hz` (`1000ms`), while CSS animations keep full smooth compositor framerates (`ScriptDurationMs`: `495ms → 160ms`, **`-67.7%`**).
+  - Added `visibilitychange` `data-paused="1"` rule (`animation-play-state: paused !important`) so minimized/background windows drop to near-zero animation overhead.
+- **GPU-Composited Layers & Zero Non-Composited Keyframes**:
+  - Split inline SVG child animations (Winter campfire 5-layer flames, Spring kite body & ribbon tail, Summer pinwheel blades & shaft, sky cloud drift) into stacked HTML `.gp-svg-layer` elements containing static `<svg>`s so Chromium composites them on the GPU instead of re-rasterizing inline SVG on the main thread every frame; replaced twinkling SVG dot animations with crisp static highlights.
+  - Replaced the last two non-composited `box-shadow` keyframes (`gp-frost-breath` / `gp-frost-breath-dark`) with a static `box-shadow` plus a GPU-composited `::after` `opacity` pulse (**`0` non-composited `@keyframes` remaining**).
+  - Moved `filter: drop-shadow(...)` from `#gemini-pet-actor` onto the static `#gemini-pet-sprite` child, narrowed `will-change` to `transform`, added `contain: layout style` to pet/floor/sky/toy containers, gated `backdrop-filter: blur(20px)` + `visibility: visible` on `#gemini-pet-bubble` / `#gemini-pet-menu` to `.gp-open` only, and gated think-halo & warmglow animations to active states only.
+  - Overall 3s idle benchmark: `TaskDurationMs` `2,776ms → 1,285ms` (**`-53.7%`**), `RecalcStyleDurationMs` `745ms → 510ms` (**`-31.5%`**), `runningAnims` `34 → 16` (**`0` inline SVG animations**).
+
 ## [1.10.4] - 2026-12-28
 
 ### Fixed

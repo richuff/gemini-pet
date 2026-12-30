@@ -827,19 +827,21 @@
         : (hasFloor ? 5 : 3)) * sc);
     state.curSink += (targetSink - state.curSink) * 0.22;
     const baseTop = r.top - sh + state.curSink;
-    actor.style.left = `${Math.round(x)}px`;
-    actor.style.top = `${Math.round(baseTop)}px`;
-    rig.style.transform = bobY === 0 && tiltDeg === 0 && scaleX === 1 && scaleY === 1
+    _setStyle(actor, 'left', `${Math.round(x)}px`);
+    _setStyle(actor, 'top', `${Math.round(baseTop)}px`);
+    const nextRigTf = bobY === 0 && tiltDeg === 0 && scaleX === 1 && scaleY === 1
       ? ''
       : `translateY(${bobY.toFixed(1)}px) rotate(${tiltDeg.toFixed(1)}deg) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
+    _setStyle(rig, 'transform', nextRigTf);
     const shadowScale = Math.max(0.65, 1 + bobY * 0.032);
-    shadow.style.bottom = isPeekFrame(state.facing) ? '0px' : (isSeatedFrame(state.facing) ? `${Math.round(15 * sc)}px` : '0px');
-    shadow.style.transform = `translateX(-50%) scaleX(${shadowScale.toFixed(2)})`;
-    shadow.style.opacity = `${Math.max(0.28, (isSeatedFrame(state.facing) ? 0.65 : 1) + bobY * 0.05).toFixed(2)}`;
+    _setStyle(shadow, 'bottom', isPeekFrame(state.facing) ? '0px' : (isSeatedFrame(state.facing) ? `${Math.round(15 * sc)}px` : '0px'));
+    _setStyle(shadow, 'transform', `translateX(-50%) scaleX(${shadowScale.toFixed(2)})`);
+    _setStyle(shadow, 'opacity', `${Math.max(0.28, (isSeatedFrame(state.facing) ? 0.65 : 1) + bobY * 0.05).toFixed(2)}`);
   }
 
+  let _lastBubblePosKey = '';
   function positionBubble() {
-    if (!state.bubbleOpen) return;
+    if (!state.bubbleOpen) { _lastBubblePosKey = ''; return; }
     const ar = actor.getBoundingClientRect();
     const bw = bubble.offsetWidth || 288;
     const bh = bubble.offsetHeight || 200;
@@ -851,16 +853,22 @@
     if (top < 12) top = Math.max(12, ar.bottom + 10);
 
     const tailX = Math.max(22, Math.min(bw - 22, actorCx - left));
-    bubble.style.left = `${Math.round(left)}px`;
-    bubble.style.top = `${Math.round(top)}px`;
-    bubble.style.setProperty('--gp-tail-x', `${Math.round(tailX)}px`);
+    const bl = Math.round(left);
+    const bt = Math.round(top);
+    const tx = Math.round(tailX);
+    const key = `${bl}|${bt}|${tx}`;
+    if (key === _lastBubblePosKey) return;
+    _lastBubblePosKey = key;
+    _setStyle(bubble, 'left', `${bl}px`);
+    _setStyle(bubble, 'top', `${bt}px`);
+    bubble.style.setProperty('--gp-tail-x', `${tx}px`);
   }
 
   let _cachedModalVal = false;
   let _cachedModalAt = 0;
   function hasBlockingModal() {
     const nowM = Date.now();
-    if (nowM - _cachedModalAt < 250) return _cachedModalVal;
+    if (nowM - _cachedModalAt < 500) return _cachedModalVal;
     _cachedModalAt = nowM;
     const dialogs = document.querySelectorAll('[role="dialog"][data-state="open"], [aria-modal="true"]');
     for (const d of dialogs) {
@@ -873,5 +881,6 @@
   }
 
   let rafId = 0;
+  let idleTimerId = 0;
   let lastTs = performance.now();
 

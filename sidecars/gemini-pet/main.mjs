@@ -1140,7 +1140,7 @@ class PageSession {
       await this.send('Runtime.enable');
       await this.send('Runtime.addBinding', { name: '__geminiPetBridge' });
       await this.ensureInjected();
-      if (!this.closed) this.timer = setInterval(() => this.ensureInjected(), 3000);
+      if (!this.closed) this.timer = setInterval(() => this.ensureInjected(), 8000);
     };
 
     ws.onmessage = async (ev) => {
@@ -1366,7 +1366,7 @@ async function main() {
       for (const s of sessions.values()) s.ensureInjected();
     }
     await scanTargets();
-  }, 4000);
+  }, 8000);
 
   setInterval(async () => {
     const q = await fetchQuotaNow(true);

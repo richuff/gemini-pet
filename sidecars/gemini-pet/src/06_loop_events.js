@@ -1,33 +1,92 @@
+  let _cachedTodVal = '';
+  let _cachedTodAt = 0;
+  const _getTodCached = (nowMs) => {
+    if (!_cachedTodVal || nowMs - _cachedTodAt > 15_000) {
+      _cachedTodAt = nowMs;
+      _cachedTodVal = getTodPeriod();
+    }
+    return _cachedTodVal;
+  };
+  const _setActorCls = (cls) => {
+    _setClass(actor, cls + (state._dimActive ? ' gp-dim-idle' : ''));
+  };
+  const scheduleNextTick = (nowMs, hide, isSleep) => {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    if (idleTimerId) { window.clearTimeout(idleTimerId); idleTimerId = 0; }
+    if (document.hidden) {
+      idleTimerId = window.setTimeout(() => { idleTimerId = 0; rafId = requestAnimationFrame(tick); }, 1000);
+      return;
+    }
+    const isActiveMotion = Boolean(
+      !hide && (
+        state.dragging
+        || state.mode === 'fall'
+        || state.mode === 'land'
+        || state.mode === 'walk'
+        || state.mode === 'send1'
+        || state.gameActive
+        || state.yarn
+        || state.treatActive
+        || (state.cursorActiveUntil && nowMs < state.cursorActiveUntil)
+      ),
+    );
+    if (isActiveMotion) {
+      rafId = requestAnimationFrame(tick);
+      return;
+    }
+    const delay = hide ? 400 : ((isSleep || state.prefs.stillMode || reducedMotion) ? 300 : 95);
+    idleTimerId = window.setTimeout(() => { idleTimerId = 0; rafId = requestAnimationFrame(tick); }, delay);
+  };
+  const wakeTick = () => {
+    if (idleTimerId) {
+      window.clearTimeout(idleTimerId);
+      idleTimerId = 0;
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    }
+  };
+  const onWinResize = () => {
+    _lastFloorGeomKey = '';
+    _lastBubblePosKey = '';
+    _cachedComposerAt = 0;
+    wakeTick();
+  };
+  const onVisChange = () => {
+    _setDataset(layer, 'paused', document.hidden ? '1' : '0');
+    if (!document.hidden) wakeTick();
+  };
+
   function tick(ts) {
-    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    rafId = 0;
+    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     const now = Date.now();
 
     const isDark = detectDarkMode();
-    layer.dataset.dark = String(isDark);
-    layer.dataset.tod = getTodPeriod();
+    _setDataset(layer, 'dark', String(isDark));
+    _setDataset(layer, 'tod', _getTodCached(now));
 
     const found = findComposer();
     const boxEl = found ? found.el : null;
     const r = found ? found.rect : null;
     state.boxRect = r;
     const isHiddenPref = state.prefs.hideUntil > now;
-    recallBtn.classList.toggle('gp-show', isHiddenPref);
+    _toggleClass(recallBtn, 'gp-show', isHiddenPref);
     const isMini = Boolean(state.prefs.miniMode && !isHiddenPref && r && !hasBlockingModal());
     if (isMini) {
       const avSrc = F[`${getActiveOutfit()}_sit_idle`] || F.sit_idle || F.idle || '';
       if (avSrc && miniAvatarEl.getAttribute('src') !== avSrc) miniAvatarEl.setAttribute('src', avSrc);
       const mp = getTightestPct(state.quota);
       const lvM = getBondLevel(state.bond.xp);
-      miniTxtEl.textContent = mp != null ? `Lv.${lvM} · ${Math.round(mp)}%` : `Lv.${lvM}`;
-      miniPillEl.style.left = `${Math.round(r.left + r.width - (miniPillEl.offsetWidth || 88) - 8)}px`;
-      miniPillEl.style.top = `${Math.round(r.top - 29)}px`;
+      const nextMiniTxt = mp != null ? `Lv.${lvM} · ${Math.round(mp)}%` : `Lv.${lvM}`;
+      if (miniTxtEl.textContent !== nextMiniTxt) miniTxtEl.textContent = nextMiniTxt;
+      _setStyle(miniPillEl, 'left', `${Math.round(r.left + r.width - (miniPillEl.offsetWidth || 88) - 8)}px`);
+      _setStyle(miniPillEl, 'top', `${Math.round(r.top - 29)}px`);
     }
-    miniPillEl.classList.toggle('is-show', isMini);
+    _toggleClass(miniPillEl, 'is-show', isMini);
     const hide = !r || hasBlockingModal() || isHiddenPref || Boolean(state.prefs.miniMode);
     syncFloor(boxEl, r, isDark, hide);
-    actor.style.opacity = hide ? '0' : '1';
-    actor.style.pointerEvents = hide ? 'none' : 'auto';
+    _setStyle(actor, 'opacity', hide ? '0' : '1');
+    _setStyle(actor, 'pointerEvents', hide ? 'none' : 'auto');
 
     // 跨日重置深夜提示标记
     const tickDay = localDateStr();
@@ -92,11 +151,11 @@
     }
 
     if (hide) {
-      if (state.bubbleOpen) bubble.classList.remove('gp-open');
+      if (state.bubbleOpen) _toggleClass(bubble, 'gp-open', false);
       if (state.menuOpen) closeMenu();
       if (state.gameActive) endStarGame(true);
       clearTreat();
-      rafId = requestAnimationFrame(tick);
+      scheduleNextTick(now, true, false);
       return;
     }
     if (state.treatActive) {
@@ -115,7 +174,7 @@
       }
     }
     if (toastEl.classList.contains('gp-show')) positionToast();
-    if (state.bubbleOpen) bubble.classList.add('gp-open');
+    if (state.bubbleOpen) _toggleClass(bubble, 'gp-open', true);
 
     if (!state.lateNightShown && state.prefs.alerts) {
       const hr = new Date().getHours();
@@ -149,11 +208,11 @@
     // 柔和季节飘落 + 可选真实天气粒子（细雨丝/涟漪/晴光/云雾）
     if (now >= nextSeasonDropAt) {
       const sNow = getActiveSeason();
-      nextSeasonDropAt = now + (sNow === 'winter' ? 520 + Math.random() * 440 : 920 + Math.random() * 820);
+      nextSeasonDropAt = now + (sNow === 'winter' ? 900 + Math.random() * 600 : 1200 + Math.random() * 900);
       spawnSeasonDrop(r, isDark);
     }
     if (state.prefs.weatherEnabled && state.weatherInfo && now >= state.nextWeatherDropAt) {
-      state.nextWeatherDropAt = now + (state.weatherInfo.kind === 'rain' ? 180 + Math.random() * 140 : 1400 + Math.random() * 800);
+      state.nextWeatherDropAt = now + (state.weatherInfo.kind === 'rain' ? 280 + Math.random() * 180 : 1600 + Math.random() * 900);
       spawnWeatherDrop(r, isDark);
     }
 
@@ -240,7 +299,7 @@
         }
       }
       positionBubble();
-      rafId = requestAnimationFrame(tick);
+      scheduleNextTick(now, false, false);
       return;
     }
 
@@ -272,7 +331,7 @@
         positionActor(0, 0, 1, 1);
       }
       positionBubble();
-      rafId = requestAnimationFrame(tick);
+      scheduleNextTick(now, false, false);
       return;
     }
 
@@ -330,7 +389,7 @@
         shadow.style.transform = `translateX(-50%) scaleX(${Math.max(0.42, 0.9 - liftAbs / 320).toFixed(2)})`;
       }
       positionBubble();
-      rafId = requestAnimationFrame(tick);
+      scheduleNextTick(now, false, false);
       return;
     }
 
@@ -351,7 +410,7 @@
         }
       }
       positionBubble();
-      rafId = requestAnimationFrame(tick);
+      scheduleNextTick(now, false, false);
       return;
     }
 
@@ -504,7 +563,7 @@
         setFrame(FRAMES.sitIdle);
         state.nextActionAt = now + (4800 + Math.random() * 4600);
       }
-      actor.className = 'gp-anim-sit' + (state.bubbleOpen ? ' gp-bubble-open' : '');
+      _setActorCls('gp-anim-sit' + (state.bubbleOpen ? ' gp-bubble-open' : ''));
       positionActor(0, 0, 1, 1);
     } else if (state.mode === 'wave') {
       if (now >= state.happyUntil) {
@@ -590,14 +649,14 @@
       if (now >= state.typingUntil) {
         state.mode = state.isGenerating ? 'think' : 'sit';
         setFrame(state.isGenerating ? FRAMES.think : FRAMES.sitIdle);
-        actor.className = (state.isGenerating ? 'gp-anim-think gp-is-gen-think' : 'gp-anim-sit') + (state.bubbleOpen ? ' gp-bubble-open' : '');
+        _setActorCls((state.isGenerating ? 'gp-anim-think gp-is-gen-think' : 'gp-anim-sit') + (state.bubbleOpen ? ' gp-bubble-open' : ''));
       } else {
         if (now >= state.typingFrameAt) {
           state.typingFrameIdx = (state.typingFrameIdx + 1) % 2;
           state.typingFrameAt = now + 220;
           setFrame(state.typingFrameIdx === 0 ? FRAMES.typing1 : FRAMES.typing2);
         }
-        actor.className = 'gp-anim-typing' + (state.bubbleOpen ? ' gp-bubble-open' : '');
+        _setActorCls('gp-anim-typing' + (state.bubbleOpen ? ' gp-bubble-open' : ''));
       }
       state.typingTilt *= 0.9;
       state.typingTiltCur += (state.typingTilt - state.typingTiltCur) * 0.22;
@@ -621,7 +680,7 @@
       state.typingTilt *= 0.92;
       state.typingTiltCur += (state.typingTilt - state.typingTiltCur) * 0.22;
       const genCls = state.isGenerating ? ' gp-is-gen-think' : '';
-      actor.className = 'gp-anim-think' + genCls + (state.bubbleOpen ? ' gp-bubble-open' : '');
+      _setActorCls('gp-anim-think' + genCls + (state.bubbleOpen ? ' gp-bubble-open' : ''));
       const nodY = Math.abs(state.typingTiltCur) > 0.3 ? -1.4 : 0;
       positionActor(nodY, state.typingTiltCur, 1, 1);
     } else if (state.mode === 'walk') {
@@ -662,7 +721,7 @@
         const dir = dist > 0 ? 1 : -1;
         state.pct += dir * step;
         setFrame(dir > 0 ? FRAMES.walkRight : FRAMES.walkLeft);
-        actor.className = state.bubbleOpen ? 'gp-bubble-open' : '';
+        _setActorCls(state.bubbleOpen ? 'gp-bubble-open' : '');
         state.walkPhase += dt * 11.2;
         const hop = -Math.abs(Math.sin(state.walkPhase)) * 5.0;
         const landing = Math.abs(Math.sin(state.walkPhase)) < 0.22;
@@ -755,7 +814,7 @@
         : isLowQuota
           ? 'gp-anim-low'
           : 'gp-anim-sit';
-      actor.className = cls + (state.bubbleOpen ? ' gp-bubble-open' : '');
+      _setActorCls(cls + (state.bubbleOpen ? ' gp-bubble-open' : ''));
 
       // 偶发极轻耳抖歪头 + 夏夜/夏天追萤火光斑转头盯
       let sitTilt = 0;
@@ -964,9 +1023,10 @@
       && now >= state.typingUntil
       && (now - state.lastActivityAt) > 8000,
     );
-    actor.classList.toggle('gp-dim-idle', shouldDim);
+    state._dimActive = shouldDim;
+    _toggleClass(actor, 'gp-dim-idle', shouldDim);
     positionBubble();
-    rafId = requestAnimationFrame(tick);
+    scheduleNextTick(now, false, state.mode === 'sleep');
   }
 
   // 事件绑定：点击开/关额度气泡，拖拽移动，双击切换漫步/固定
@@ -991,6 +1051,12 @@
   const onPointerMove = (e) => {
     state.cursorX = e.clientX;
     state.cursorY = e.clientY;
+    if (state.boxRect) {
+      const r = state.boxRect;
+      if (e.clientY > r.top - 260 && e.clientY < r.bottom + 140) {
+        state.cursorActiveUntil = Date.now() + 650;
+      }
+    }
     if (state.gameActive && state.boxRect) {
       const nextG = (e.clientX - state.boxRect.left) / Math.max(120, state.boxRect.width);
       state.gameTargetPct = Math.max(0.08, Math.min(0.92, nextG));
@@ -2413,6 +2479,9 @@
   };
   window.__geminiPetCleanup = () => {
     cancelAnimationFrame(rafId);
+    if (idleTimerId) { window.clearTimeout(idleTimerId); idleTimerId = 0; }
+    window.removeEventListener('resize', onWinResize);
+    document.removeEventListener('visibilitychange', onVisChange);
     window.clearTimeout(state.toastTimer);
     if (state.gameActive) endStarGame(true);
     clearYarnBall();
@@ -2512,6 +2581,9 @@
   };
 
   window.addEventListener('beforeunload', flushDiskState);
+  window.addEventListener('resize', onWinResize, { passive: true });
+  document.addEventListener('visibilitychange', onVisChange);
+  onVisChange();
   if (!_diskHadData || !_diskHadBond || _bondNeedsDiskSave) {
     // 仅当本地确实存在有意义的历史数据时才迁移落盘，绝不用空白初始 bond 覆盖磁盘
     try {

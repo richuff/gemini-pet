@@ -72,31 +72,63 @@
           <ellipse cx="13.4" cy="41.6" rx="2.1" ry="2.9" fill="#f5d5a8" stroke="${stroke}" stroke-width="1.1"/>
           <ellipse cx="13.4" cy="41.6" rx="0.9" ry="1.3" fill="none" stroke="#9a4224" stroke-width="0.7"/>
         </g>
-        <!-- 多层手绘错位摇曳火舌 -->
-        <g class="gp-flame-outer">
-          <path d="M28 10 C34.5 17.5, 40 24.5, 38.2 34.5 C36.8 40.5, 19.2 40.5, 17.8 34.5 C16 25.5, 20.5 21.5, 22.8 17.5 C23.2 21, 25.2 21.2, 26.2 18.2 C27 15.6, 26.8 12.6, 28 10 Z" fill="url(#gp-toy-flame-o)" stroke="${stroke}" stroke-width="1.25" stroke-linejoin="round"/>
-        </g>
-        <g class="gp-flame-mid">
-          <path d="M28.2 17.5 C33 23.2, 35.6 28.5, 34 35.8 C32.6 39.8, 23.4 39.8, 22 35.8 C20.4 29.2, 23.4 24.6, 25.6 21.8 C26.2 23.8, 27.4 23.2, 28.2 17.5 Z" fill="url(#gp-toy-flame-m)"/>
-        </g>
-        <g class="gp-flame-core">
-          <path d="M28 26.2 C30.6 29.8, 31.6 33.4, 30.2 37.2 C29.2 39, 26.8 39, 25.8 37.2 C24.4 33.6, 25.6 29.8, 28 26.2 Z" fill="url(#gp-toy-flame-i)"/>
-        </g>
-        <!-- 飞溅迷你火苗 -->
-        <g class="gp-flame-wisp-a">
-          <path d="M18.2 22.5 C19.5 24.2, 19.8 25.8, 18.2 26.6 C16.6 25.8, 16.9 24.2, 18.2 22.5 Z" fill="#fb923c"/>
-        </g>
-        <g class="gp-flame-wisp-b">
-          <path d="M37.8 19.8 C39.1 21.4, 39.4 23, 37.8 23.8 C36.2 23, 36.5 21.4, 37.8 19.8 Z" fill="#fde047"/>
-        </g>
+      </svg>
+      <div class="gp-svg-layer gp-flame-outer"><svg viewBox="0 0 56 54" aria-hidden="true">
+        <defs>
+          <linearGradient id="gp-toy-flame-o" x1="50%" y1="100%" x2="50%" y2="0%">
+            <stop offset="0%" stop-color="#ea580c"/>
+            <stop offset="46%" stop-color="#fb923c"/>
+            <stop offset="100%" stop-color="#fb7185"/>
+          </linearGradient>
+        </defs>
+        <path d="M28 10 C34.5 17.5, 40 24.5, 38.2 34.5 C36.8 40.5, 19.2 40.5, 17.8 34.5 C16 25.5, 20.5 21.5, 22.8 17.5 C23.2 21, 25.2 21.2, 26.2 18.2 C27 15.6, 26.8 12.6, 28 10 Z" fill="url(#gp-toy-flame-o)" stroke="${stroke}" stroke-width="1.25" stroke-linejoin="round"/>
+      </svg></div>
+      <div class="gp-svg-layer gp-flame-mid"><svg viewBox="0 0 56 54" aria-hidden="true">
+        <defs>
+          <linearGradient id="gp-toy-flame-m" x1="50%" y1="100%" x2="50%" y2="0%">
+            <stop offset="0%" stop-color="#f59e0b"/>
+            <stop offset="58%" stop-color="#fde047"/>
+            <stop offset="100%" stop-color="#fef08a"/>
+          </linearGradient>
+        </defs>
+        <path d="M28.2 17.5 C33 23.2, 35.6 28.5, 34 35.8 C32.6 39.8, 23.4 39.8, 22 35.8 C20.4 29.2, 23.4 24.6, 25.6 21.8 C26.2 23.8, 27.4 23.2, 28.2 17.5 Z" fill="url(#gp-toy-flame-m)"/>
+      </svg></div>
+      <div class="gp-svg-layer gp-flame-core"><svg viewBox="0 0 56 54" aria-hidden="true">
+        <defs>
+          <linearGradient id="gp-toy-flame-i" x1="50%" y1="100%" x2="50%" y2="0%">
+            <stop offset="0%" stop-color="#fef3c7"/>
+            <stop offset="100%" stop-color="#ffffff"/>
+          </linearGradient>
+        </defs>
+        <path d="M28 26.2 C30.6 29.8, 31.6 33.4, 30.2 37.2 C29.2 39, 26.8 39, 25.8 37.2 C24.4 33.6, 25.6 29.8, 28 26.2 Z" fill="url(#gp-toy-flame-i)"/>
+      </svg></div>
+      <div class="gp-svg-layer gp-flame-wisp-a"><svg viewBox="0 0 56 54" aria-hidden="true">
+        <path d="M18.2 22.5 C19.5 24.2, 19.8 25.8, 18.2 26.6 C16.6 25.8, 16.9 24.2, 18.2 22.5 Z" fill="#fb923c"/>
+      </svg></div>
+      <div class="gp-svg-layer gp-flame-wisp-b"><svg viewBox="0 0 56 54" aria-hidden="true">
+        <path d="M37.8 19.8 C39.1 21.4, 39.4 23, 37.8 23.8 C36.2 23, 36.5 21.4, 37.8 19.8 Z" fill="#fde047"/>
+      </svg></div>
+      <div class="gp-svg-layer"><svg viewBox="0 0 56 54" aria-hidden="true">
+        <defs>
+          <radialGradient id="gp-toy-stone-fl" cx="72%" cy="32%" r="72%">
+            <stop offset="0%" stop-color="#fdba74"/>
+            <stop offset="46%" stop-color="${stoneB}"/>
+            <stop offset="100%" stop-color="${stoneA}"/>
+          </radialGradient>
+          <radialGradient id="gp-toy-stone-fr" cx="28%" cy="32%" r="72%">
+            <stop offset="0%" stop-color="#fdba74"/>
+            <stop offset="46%" stop-color="${stoneB}"/>
+            <stop offset="100%" stop-color="${stoneA}"/>
+          </radialGradient>
+        </defs>
         <!-- 前排圆润受光小鹅卵石 -->
-        <ellipse cx="19.5" cy="46.2" rx="4.6" ry="3.2" fill="url(#gp-toy-stone-l)" stroke="${stroke}" stroke-width="1.2"/>
-        <ellipse cx="28.2" cy="47.2" rx="4.9" ry="3.1" fill="url(#gp-toy-stone-l)" stroke="${stroke}" stroke-width="1.2"/>
-        <ellipse cx="36.8" cy="46.1" rx="4.5" ry="3.1" fill="url(#gp-toy-stone-r)" stroke="${stroke}" stroke-width="1.2"/>
+        <ellipse cx="19.5" cy="46.2" rx="4.6" ry="3.2" fill="url(#gp-toy-stone-fl)" stroke="${stroke}" stroke-width="1.2"/>
+        <ellipse cx="28.2" cy="47.2" rx="4.9" ry="3.1" fill="url(#gp-toy-stone-fl)" stroke="${stroke}" stroke-width="1.2"/>
+        <ellipse cx="36.8" cy="46.1" rx="4.5" ry="3.1" fill="url(#gp-toy-stone-fr)" stroke="${stroke}" stroke-width="1.2"/>
         <circle cx="20.6" cy="45.1" r="0.9" fill="rgba(255, 247, 237, 0.72)"/>
         <circle cx="28.2" cy="46.1" r="1" fill="rgba(255, 247, 237, 0.78)"/>
         <circle cx="35.7" cy="45.1" r="0.9" fill="rgba(255, 247, 237, 0.72)"/>
-      </svg>`;
+      </svg></div>`;
     }
     if (season === 'spring') {
       const stroke = isDark ? '#542646' : '#6e3558';
@@ -135,41 +167,52 @@
           <circle cx="-2.1" cy="-0.6" r="1.8" fill="#fbcfe8" stroke="${stroke}" stroke-width="0.65"/>
           <circle cx="0" cy="0" r="1.15" fill="#fde047"/>
         </g>
-        <!-- 风筝本体 + 弧线 + 飘带 -->
-        <g class="gp-kite-body">
-          <!-- 优雅弧形细风筝线 -->
+      </svg>
+      <div class="gp-svg-layer gp-kite-body">
+        <div class="gp-svg-layer gp-kite-tail"><svg viewBox="0 0 56 54" aria-hidden="true">
+          <path d="M31 28.5 C36 31.5, 31.5 36.2, 37.5 39.2 C41 40.8, 39.5 44.5, 43.2 45.8" fill="none" stroke="#f9a8d4" stroke-width="2.1" stroke-linecap="round"/>
+          <path d="M31 28.5 C36 31.5, 31.5 36.2, 37.5 39.2 C41 40.8, 39.5 44.5, 43.2 45.8" fill="none" stroke="${stroke}" stroke-width="0.7" stroke-linecap="round" opacity="0.55"/>
+          <path d="M31.4 28.2 C38.5 30, 36.5 35.2, 42.5 36.8" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round" opacity="0.62"/>
+          <path d="M31.4 28.2 C38.5 30, 36.5 35.2, 42.5 36.8" fill="none" stroke="#d8b4fe" stroke-width="1.35" stroke-linecap="round"/>
+          <path d="M33.2 33.4 L31 32 L31.2 34.8 Z M33.2 33.4 L35.5 32.1 L35.2 34.9 Z" fill="#fef08a" stroke="${stroke}" stroke-width="0.7" stroke-linejoin="round"/>
+          <path d="M38.2 39.4 L36 38.2 L36.3 40.8 Z M38.2 39.4 L40.5 38.1 L40.2 40.8 Z" fill="#f472b6" stroke="${stroke}" stroke-width="0.7" stroke-linejoin="round"/>
+          <path d="M41.8 44.6 L40 43.6 L40.3 45.8 Z M41.8 44.6 L43.8 43.7 L43.4 45.9 Z" fill="#ddd6fe" stroke="${stroke}" stroke-width="0.7" stroke-linejoin="round"/>
+        </svg></div>
+        <svg viewBox="0 0 56 54" aria-hidden="true">
+          <defs>
+            <linearGradient id="gp-toy-kite-tr" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fda4af"/>
+              <stop offset="100%" stop-color="#f472b6"/>
+            </linearGradient>
+            <linearGradient id="gp-toy-kite-tl" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fff1f5"/>
+              <stop offset="100%" stop-color="#fbcfe8"/>
+            </linearGradient>
+            <linearGradient id="gp-toy-kite-bl" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f3e8ff"/>
+              <stop offset="100%" stop-color="#c4b5fd"/>
+            </linearGradient>
+            <linearGradient id="gp-toy-kite-br" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fbcfe8"/>
+              <stop offset="100%" stop-color="#e879f9"/>
+            </linearGradient>
+          </defs>
           <path d="M16.6 44.6 Q15.5 34, 29.8 18.8" fill="none" stroke="${strCol}" stroke-width="1.1" stroke-linecap="round"/>
-          <!-- 双层丝带长尾 -->
-          <g class="gp-kite-tail">
-            <path d="M31 28.5 C36 31.5, 31.5 36.2, 37.5 39.2 C41 40.8, 39.5 44.5, 43.2 45.8" fill="none" stroke="#f9a8d4" stroke-width="2.1" stroke-linecap="round"/>
-            <path d="M31 28.5 C36 31.5, 31.5 36.2, 37.5 39.2 C41 40.8, 39.5 44.5, 43.2 45.8" fill="none" stroke="${stroke}" stroke-width="0.7" stroke-linecap="round" opacity="0.55"/>
-            <path d="M31.4 28.2 C38.5 30, 36.5 35.2, 42.5 36.8" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round" opacity="0.62"/>
-            <path d="M31.4 28.2 C38.5 30, 36.5 35.2, 42.5 36.8" fill="none" stroke="#d8b4fe" stroke-width="1.35" stroke-linecap="round"/>
-            <!-- 尾巴小蝴蝶结 -->
-            <path d="M33.2 33.4 L31 32 L31.2 34.8 Z M33.2 33.4 L35.5 32.1 L35.2 34.9 Z" fill="#fef08a" stroke="${stroke}" stroke-width="0.7" stroke-linejoin="round"/>
-            <path d="M38.2 39.4 L36 38.2 L36.3 40.8 Z M38.2 39.4 L40.5 38.1 L40.2 40.8 Z" fill="#f472b6" stroke="${stroke}" stroke-width="0.7" stroke-linejoin="round"/>
-            <path d="M41.8 44.6 L40 43.6 L40.3 45.8 Z M41.8 44.6 L43.8 43.7 L43.4 45.9 Z" fill="#ddd6fe" stroke="${stroke}" stroke-width="0.7" stroke-linejoin="round"/>
-          </g>
-          <!-- 两侧迷你流苏 -->
           <path d="M16.2 15.8 Q12.8 18.8, 13.8 22.5" fill="none" stroke="#f9a8d4" stroke-width="1.6" stroke-linecap="round"/>
           <path d="M43.8 15.8 Q46.8 18.6, 46 22.2" fill="none" stroke="#c4b5fd" stroke-width="1.6" stroke-linecap="round"/>
-          <!-- 四分区立体菱形纸鸢 -->
           <polygon points="30,4.5 44,15.8 30,15.8" fill="url(#gp-toy-kite-tr)"/>
           <polygon points="30,4.5 16,15.8 30,15.8" fill="url(#gp-toy-kite-tl)"/>
           <polygon points="30,15.8 16,15.8 30,29.5" fill="url(#gp-toy-kite-bl)"/>
           <polygon points="30,15.8 44,15.8 30,29.5" fill="url(#gp-toy-kite-br)"/>
-          <!-- 纸鸢柔和反光弧与外描边 -->
           <path d="M22 13.6 Q26 10.2, 29.5 8.5" fill="none" stroke="rgba(255, 255, 255, 0.82)" stroke-width="1.4" stroke-linecap="round"/>
           <polygon points="30,4.5 44,15.8 30,29.5 16,15.8" fill="none" stroke="${stroke}" stroke-width="1.35" stroke-linejoin="round"/>
-          <!-- 金色竹骨十字与中心星饰 -->
           <line x1="30" y1="5.2" x2="30" y2="28.8" stroke="#eab308" stroke-width="1.25"/>
           <path d="M16.8 15.8 Q30 13.6, 43.2 15.8" fill="none" stroke="#eab308" stroke-width="1.2"/>
           <path d="M30 12.6 L31 14.8 L33.2 15.8 L31 16.8 L30 19 L29 16.8 L26.8 15.8 L29 14.8 Z" fill="#fef08a" stroke="${stroke}" stroke-width="0.8" stroke-linejoin="round"/>
-          <!-- 顶角迷你蝴蝶结 -->
           <path d="M30 4.5 L27.3 2.5 L27.8 5.4 Z M30 4.5 L32.7 2.5 L32.2 5.4 Z" fill="#f472b6" stroke="${stroke}" stroke-width="0.75" stroke-linejoin="round"/>
           <circle cx="30" cy="4.5" r="1.15" fill="#fef08a" stroke="${stroke}" stroke-width="0.65"/>
-        </g>
-      </svg>`;
+        </svg>
+      </div>`;
     }
     if (season === 'summer') {
       const stroke = isDark ? '#3a2d4c' : '#4f3a59';
@@ -208,47 +251,6 @@
         <!-- 草坪小土坡与三叶草簇 -->
         <ellipse cx="28" cy="47.5" rx="13" ry="3.2" fill="rgba(16, 185, 129, 0.25)"/>
         <path d="M18.5 47.2 Q28 41.5, 37.5 47.2 Z" fill="${isDark ? '#166534' : '#4ade80'}" stroke="${stroke}" stroke-width="1.15" stroke-linejoin="round"/>
-        <g class="gp-pw-head">
-          <!-- 暖蜜细竹棍（带竹节） -->
-          <rect x="26.3" y="21" width="3.4" height="24.8" rx="1.7" fill="url(#gp-toy-bam)" stroke="${stroke}" stroke-width="1.15"/>
-          <line x1="26.5" y1="31.5" x2="29.5" y2="31.5" stroke="${stroke}" stroke-width="0.95"/>
-          <line x1="26.5" y1="39" x2="29.5" y2="39" stroke="${stroke}" stroke-width="0.95"/>
-          <!-- 4 片折纸立体折叠风车叶（硬朗折痕 + 折角阴影面） -->
-          <g class="gp-pw-blades">
-            <!-- 上右：薄荷绿（后立纸面 + 前折角折面） -->
-            <g>
-              <polygon points="28,21 28,6.5 39.2,13.6 33.8,21" fill="url(#gp-toy-pw-1)" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"/>
-              <polygon points="28,21 39.2,13.6 33.8,21" fill="${mintB}" opacity="0.62" stroke="${stroke}" stroke-width="0.95" stroke-linejoin="round"/>
-              <line x1="28" y1="21" x2="39.2" y2="13.6" stroke="${stroke}" stroke-width="0.9" opacity="0.72"/>
-              <line x1="29.6" y1="9.2" x2="36.2" y2="13.3" stroke="rgba(255,255,255,0.72)" stroke-width="1" stroke-linecap="round"/>
-            </g>
-            <!-- 下右：天青蓝 -->
-            <g transform="rotate(90 28 21)">
-              <polygon points="28,21 28,6.5 39.2,13.6 33.8,21" fill="url(#gp-toy-pw-2)" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"/>
-              <polygon points="28,21 39.2,13.6 33.8,21" fill="${skyB}" opacity="0.58" stroke="${stroke}" stroke-width="0.95" stroke-linejoin="round"/>
-              <line x1="28" y1="21" x2="39.2" y2="13.6" stroke="${stroke}" stroke-width="0.9" opacity="0.72"/>
-              <line x1="29.6" y1="9.2" x2="36.2" y2="13.3" stroke="rgba(255,255,255,0.72)" stroke-width="1" stroke-linecap="round"/>
-            </g>
-            <!-- 下左：柠檬黄 -->
-            <g transform="rotate(180 28 21)">
-              <polygon points="28,21 28,6.5 39.2,13.6 33.8,21" fill="url(#gp-toy-pw-3)" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"/>
-              <polygon points="28,21 39.2,13.6 33.8,21" fill="${lemB}" opacity="0.55" stroke="${stroke}" stroke-width="0.95" stroke-linejoin="round"/>
-              <line x1="28" y1="21" x2="39.2" y2="13.6" stroke="${stroke}" stroke-width="0.9" opacity="0.72"/>
-              <line x1="29.6" y1="9.2" x2="36.2" y2="13.3" stroke="rgba(255,255,255,0.78)" stroke-width="1" stroke-linecap="round"/>
-            </g>
-            <!-- 上左：丁香紫 -->
-            <g transform="rotate(270 28 21)">
-              <polygon points="28,21 28,6.5 39.2,13.6 33.8,21" fill="url(#gp-toy-pw-4)" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"/>
-              <polygon points="28,21 39.2,13.6 33.8,21" fill="${lilB}" opacity="0.55" stroke="${stroke}" stroke-width="0.95" stroke-linejoin="round"/>
-              <line x1="28" y1="21" x2="39.2" y2="13.6" stroke="${stroke}" stroke-width="0.9" opacity="0.72"/>
-              <line x1="29.6" y1="9.2" x2="36.2" y2="13.3" stroke="rgba(255,255,255,0.72)" stroke-width="1" stroke-linecap="round"/>
-            </g>
-          </g>
-          <!-- 圆润木质小轴心帽 -->
-          <circle cx="28" cy="21" r="3.4" fill="#fff1d6" stroke="${stroke}" stroke-width="1.25"/>
-          <circle cx="26.9" cy="19.9" r="1.05" fill="#ffffff"/>
-        </g>
-        <!-- 前景小三叶草 -->
         <g transform="translate(21.5 45.2)">
           <circle cx="-1.8" cy="0" r="1.9" fill="#34d399" stroke="${stroke}" stroke-width="0.85"/>
           <circle cx="1.8" cy="0" r="1.9" fill="#34d399" stroke="${stroke}" stroke-width="0.85"/>
@@ -259,7 +261,65 @@
           <circle cx="1.5" cy="0" r="1.6" fill="#4ade80" stroke="${stroke}" stroke-width="0.8"/>
           <circle cx="0" cy="-1.6" r="1.6" fill="#86efac" stroke="${stroke}" stroke-width="0.8"/>
         </g>
-      </svg>`;
+      </svg>
+      <div class="gp-svg-layer gp-pw-head">
+        <svg viewBox="0 0 56 54" aria-hidden="true">
+          <defs>
+            <linearGradient id="gp-toy-bam-s" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#fde68a"/>
+              <stop offset="55%" stop-color="#e9b86c"/>
+              <stop offset="100%" stop-color="#b9833a"/>
+            </linearGradient>
+          </defs>
+          <rect x="26.3" y="21" width="3.4" height="24.8" rx="1.7" fill="url(#gp-toy-bam-s)" stroke="${stroke}" stroke-width="1.15"/>
+          <line x1="26.5" y1="31.5" x2="29.5" y2="31.5" stroke="${stroke}" stroke-width="0.95"/>
+          <line x1="26.5" y1="39" x2="29.5" y2="39" stroke="${stroke}" stroke-width="0.95"/>
+        </svg>
+        <div class="gp-svg-layer gp-pw-blades"><svg viewBox="0 0 56 54" aria-hidden="true">
+          <defs>
+            <linearGradient id="gp-toy-pw-1b" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#a7f3d0"/><stop offset="100%" stop-color="${mintA}"/>
+            </linearGradient>
+            <linearGradient id="gp-toy-pw-2b" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#bae6fd"/><stop offset="100%" stop-color="${skyA}"/>
+            </linearGradient>
+            <linearGradient id="gp-toy-pw-3b" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fef9c3"/><stop offset="100%" stop-color="${lemA}"/>
+            </linearGradient>
+            <linearGradient id="gp-toy-pw-4b" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f3e8ff"/><stop offset="100%" stop-color="${lilA}"/>
+            </linearGradient>
+          </defs>
+          <g>
+            <polygon points="28,21 28,6.5 39.2,13.6 33.8,21" fill="url(#gp-toy-pw-1b)" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"/>
+            <polygon points="28,21 39.2,13.6 33.8,21" fill="${mintB}" opacity="0.62" stroke="${stroke}" stroke-width="0.95" stroke-linejoin="round"/>
+            <line x1="28" y1="21" x2="39.2" y2="13.6" stroke="${stroke}" stroke-width="0.9" opacity="0.72"/>
+            <line x1="29.6" y1="9.2" x2="36.2" y2="13.3" stroke="rgba(255,255,255,0.72)" stroke-width="1" stroke-linecap="round"/>
+          </g>
+          <g transform="rotate(90 28 21)">
+            <polygon points="28,21 28,6.5 39.2,13.6 33.8,21" fill="url(#gp-toy-pw-2b)" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"/>
+            <polygon points="28,21 39.2,13.6 33.8,21" fill="${skyB}" opacity="0.58" stroke="${stroke}" stroke-width="0.95" stroke-linejoin="round"/>
+            <line x1="28" y1="21" x2="39.2" y2="13.6" stroke="${stroke}" stroke-width="0.9" opacity="0.72"/>
+            <line x1="29.6" y1="9.2" x2="36.2" y2="13.3" stroke="rgba(255,255,255,0.72)" stroke-width="1" stroke-linecap="round"/>
+          </g>
+          <g transform="rotate(180 28 21)">
+            <polygon points="28,21 28,6.5 39.2,13.6 33.8,21" fill="url(#gp-toy-pw-3b)" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"/>
+            <polygon points="28,21 39.2,13.6 33.8,21" fill="${lemB}" opacity="0.55" stroke="${stroke}" stroke-width="0.95" stroke-linejoin="round"/>
+            <line x1="28" y1="21" x2="39.2" y2="13.6" stroke="${stroke}" stroke-width="0.9" opacity="0.72"/>
+            <line x1="29.6" y1="9.2" x2="36.2" y2="13.3" stroke="rgba(255,255,255,0.78)" stroke-width="1" stroke-linecap="round"/>
+          </g>
+          <g transform="rotate(270 28 21)">
+            <polygon points="28,21 28,6.5 39.2,13.6 33.8,21" fill="url(#gp-toy-pw-4b)" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"/>
+            <polygon points="28,21 39.2,13.6 33.8,21" fill="${lilB}" opacity="0.55" stroke="${stroke}" stroke-width="0.95" stroke-linejoin="round"/>
+            <line x1="28" y1="21" x2="39.2" y2="13.6" stroke="${stroke}" stroke-width="0.9" opacity="0.72"/>
+            <line x1="29.6" y1="9.2" x2="36.2" y2="13.3" stroke="rgba(255,255,255,0.72)" stroke-width="1" stroke-linecap="round"/>
+          </g>
+        </svg></div>
+        <div class="gp-svg-layer"><svg viewBox="0 0 56 54" aria-hidden="true">
+          <circle cx="28" cy="21" r="3.4" fill="#fff1d6" stroke="${stroke}" stroke-width="1.25"/>
+          <circle cx="26.9" cy="19.9" r="1.05" fill="#ffffff"/>
+        </svg></div>
+      </div>`;
     }
     const stroke = isDark ? '#4a2118' : '#633022';
     const maple = 'M0 -9 L2 -4.2 L7.2 -5.2 L4.4 -0.8 L8.4 2.2 L3.2 3.2 L3.8 6.4 L0 4.6 L-3.8 6.4 L-3.2 3.2 L-8.4 2.2 L-4.4 -0.8 L-7.2 -5.2 L-2 -4.2 Z';
@@ -384,13 +444,17 @@
         </defs>
         <ellipse cx="78" cy="24" rx="34" ry="20" fill="url(#gp-sky-halo)"/>
         <circle cx="78" cy="22" r="7.5" fill="url(#gp-sky-sun)"/>
-        <path class="gp-cloud" d="M18 24 H44 A6 6 0 0 0 43 14 A8 8 0 0 0 28 13 A6 6 0 0 0 18 24 Z" fill="${col}" opacity="0.22"/>
-      </svg>`;
+      </svg>
+      <div class="gp-svg-layer gp-cloud"><svg viewBox="0 0 110 44" aria-hidden="true">
+        <path d="M18 24 H44 A6 6 0 0 0 43 14 A8 8 0 0 0 28 13 A6 6 0 0 0 18 24 Z" fill="${col}" opacity="0.22"/>
+      </svg></div>`;
     }
     return `<svg viewBox="0 0 110 44" aria-hidden="true">
       ${isClear ? '<circle cx="88" cy="16" r="9" fill="#fde047" opacity="0.78"/><circle cx="88" cy="16" r="15" fill="#fef08a" opacity="0.24"/>' : ''}
-      <path class="gp-cloud" d="M22 28 H54 A7 7 0 0 0 53 16 A9 9 0 0 0 36 14 A6.5 6.5 0 0 0 22 28 Z" fill="rgba(255,255,255,0.72)" stroke="rgba(148,163,184,0.22)" stroke-width="1"/>
-    </svg>`;
+    </svg>
+    <div class="gp-svg-layer gp-cloud"><svg viewBox="0 0 110 44" aria-hidden="true">
+      <path d="M22 28 H54 A7 7 0 0 0 53 16 A9 9 0 0 0 36 14 A6.5 6.5 0 0 0 22 28 Z" fill="rgba(255,255,255,0.72)" stroke="rgba(148,163,184,0.22)" stroke-width="1"/>
+    </svg></div>`;
   }
 
   /* 零素材纯 Web Audio 环境白噪音引擎（雨声 / 炉火 / 猫呼噜 + 专注番茄温柔淡入淡出） */
@@ -531,7 +595,7 @@
   let lastStyledBox = null;
   let nextSeasonDropAt = Date.now() + 700;
   let activeSeasonParticles = 0;
-  const MAX_SEASON_PARTICLES = 22;
+  const MAX_SEASON_PARTICLES = 12;
 
   function buildPropSvg(season, isDark) {
     if (season === 'winter') {
@@ -600,32 +664,58 @@
     lastStyledBox = null;
   }
 
+  const _setStyle = (el, prop, val) => {
+    if (el.style[prop] !== val) el.style[prop] = val;
+  };
+  const _setClass = (el, cls) => {
+    if (el.className !== cls) el.className = cls;
+  };
+  const _setDataset = (el, key, val) => {
+    if (el.dataset[key] !== val) el.dataset[key] = val;
+  };
+  const _toggleClass = (el, cls, on) => {
+    if (el.classList.contains(cls) !== on) el.classList.toggle(cls, on);
+  };
+  let _cachedBoxRadiusEl = null;
+  let _cachedBoxRadiusVal = '13px';
+  let _cachedBoxRadiusAt = 0;
+  let _lastFloorGeomKey = '';
+  let _lastHiddenState = false;
+
   function syncFloor(boxEl, rect, isDark, hide) {
     const season = getActiveSeason();
     const minPct = getTightestPct(state.quota);
     const showLowAura = Boolean(!hide && boxEl && state.prefs.aura && minPct != null && minPct < 15);
     if (boxEl) {
-      if (showLowAura) boxEl.setAttribute('data-gp-low', '1');
-      else boxEl.removeAttribute('data-gp-low');
+      if (showLowAura) {
+        if (boxEl.getAttribute('data-gp-low') !== '1') boxEl.setAttribute('data-gp-low', '1');
+      } else if (boxEl.hasAttribute('data-gp-low')) {
+        boxEl.removeAttribute('data-gp-low');
+      }
     }
     if (hide || !season || !rect || !boxEl) {
-      floorEl.style.opacity = '0';
-      propEl.style.opacity = '0';
-      propEl.style.pointerEvents = 'none';
-      toyEl.style.opacity = '0';
-      toyEl.style.pointerEvents = 'none';
-      toyGlowEl.classList.remove('is-show');
-      skyEl.style.opacity = '0';
-      frameEl.style.opacity = '0';
-      frameEl.removeAttribute('data-season');
-      frameEl.classList.remove('gp-focused');
+      if (!_lastHiddenState || _lastFloorGeomKey !== 'hidden') {
+        _lastHiddenState = true;
+        _lastFloorGeomKey = 'hidden';
+        _setStyle(floorEl, 'opacity', '0');
+        _setStyle(propEl, 'opacity', '0');
+        _setStyle(propEl, 'pointerEvents', 'none');
+        _setStyle(toyEl, 'opacity', '0');
+        _setStyle(toyEl, 'pointerEvents', 'none');
+        _toggleClass(toyGlowEl, 'is-show', false);
+        _setStyle(skyEl, 'opacity', '0');
+        _setStyle(frameEl, 'opacity', '0');
+        if (frameEl.hasAttribute('data-season')) frameEl.removeAttribute('data-season');
+        _toggleClass(frameEl, 'gp-focused', false);
+      }
       if (!showLowAura) clearBoxSeasonAttr();
       else {
-        boxEl?.removeAttribute('data-gp-season');
+        if (boxEl?.hasAttribute('data-gp-season')) boxEl.removeAttribute('data-gp-season');
         lastStyledBox = boxEl;
       }
       return;
     }
+    _lastHiddenState = false;
 
     // 同步可逆外框季节微晕属性
     if (lastStyledBox && lastStyledBox !== boxEl && lastStyledBox.isConnected) {
@@ -636,20 +726,34 @@
     }
     lastStyledBox = boxEl;
 
-    // 同步输入框贴合季节覆层（冰霜/角饰/冰棱/框内粒子容器）
+    // 同步输入框贴合季节覆层（仅在几何尺寸/主题/焦点/季节变化时写 DOM，避免每帧强制回流）
     const bw = Math.max(120, Math.round(rect.width));
     const bh = Math.max(40, Math.round(rect.height));
     const bl = Math.round(rect.left);
     const bt = Math.round(rect.top);
-    const radius = getComputedStyle(boxEl).borderRadius || '13px';
-    frameEl.style.left = `${bl}px`;
-    frameEl.style.top = `${bt}px`;
-    frameEl.style.width = `${bw}px`;
-    frameEl.style.height = `${bh}px`;
-    frameEl.style.borderRadius = radius;
-    frameEl.dataset.season = season;
-    frameEl.style.opacity = '1';
-    frameEl.classList.toggle('gp-focused', boxEl.matches(':focus-within'));
+    const nowR = Date.now();
+    if (boxEl !== _cachedBoxRadiusEl || nowR - _cachedBoxRadiusAt > 1500) {
+      _cachedBoxRadiusEl = boxEl;
+      _cachedBoxRadiusAt = nowR;
+      _cachedBoxRadiusVal = getComputedStyle(boxEl).borderRadius || '13px';
+    }
+    const radius = _cachedBoxRadiusVal;
+    const isFocused = boxEl.matches(':focus-within');
+    const period = getSkyPeriod();
+    const isClear = !state.prefs.weatherEnabled || !state.weatherInfo || state.weatherInfo.kind === 'clear';
+    const toyPctKey = state.prefs.toyPct == null ? 'def' : state.prefs.toyPct.toFixed(3);
+    const geomKey = `${season}|${bl}|${bt}|${bw}|${bh}|${radius}|${isFocused ? 1 : 0}|${isDark ? 1 : 0}|${toyPctKey}|${period}|${isClear ? 1 : 0}`;
+    if (geomKey === _lastFloorGeomKey) return;
+    _lastFloorGeomKey = geomKey;
+
+    _setStyle(frameEl, 'left', `${bl}px`);
+    _setStyle(frameEl, 'top', `${bt}px`);
+    _setStyle(frameEl, 'width', `${bw}px`);
+    _setStyle(frameEl, 'height', `${bh}px`);
+    _setStyle(frameEl, 'borderRadius', radius);
+    _setDataset(frameEl, 'season', season);
+    _setStyle(frameEl, 'opacity', '1');
+    _toggleClass(frameEl, 'gp-focused', isFocused);
 
     const frameKey = `${season}|${Math.round(bw / 8) * 8}|${Math.round(bh / 8) * 8}|${isDark ? 1 : 0}`;
     if (frameKey !== lastFrameKey) {
@@ -740,7 +844,7 @@
   }
 
   function spawnInboxParticle(rect, season, isDark) {
-    if (reducedMotion || !rect || activeSeasonParticles >= MAX_SEASON_PARTICLES) return;
+    if (reducedMotion || document.hidden || !rect || activeSeasonParticles >= MAX_SEASON_PARTICLES) return;
     if (season === 'summer') {
       const ff = document.createElement('span');
       ff.className = 'gp-inbox-firefly';
@@ -806,7 +910,7 @@
   }
 
   function spawnSeasonDrop(rect, isDark) {
-    if (reducedMotion || !rect || activeSeasonParticles >= MAX_SEASON_PARTICLES) return;
+    if (reducedMotion || document.hidden || !rect || activeSeasonParticles >= MAX_SEASON_PARTICLES) return;
     const season = getActiveSeason();
     if (!season) return;
     const meta = SEASON_META[season];
@@ -849,7 +953,7 @@
   let _cachedDarkAt = 0;
   function detectDarkMode(force = false) {
     const nowD = Date.now();
-    if (!force && nowD - _cachedDarkAt < 500) return _cachedDarkVal;
+    if (!force && nowD - _cachedDarkAt < 1500) return _cachedDarkVal;
     _cachedDarkAt = nowD;
     const ds = document.documentElement.dataset;
     if (ds.agThemeMode === 'dark' || ds.theme === 'dark') { _cachedDarkVal = true; return true; }
@@ -873,7 +977,7 @@
   function findComposer(force = false) {
     const nowC = Date.now();
     const hot = Boolean(state.dragging || state.mode === 'fall' || state.mode === 'land' || state.mode === 'walk' || state.gameActive || state.bubbleOpen);
-    if (!force && !hot && _cachedComposerEl && _cachedComposerEl.isConnected && nowC - _cachedComposerAt < 120) {
+    if (!force && !hot && _cachedComposerEl && _cachedComposerEl.isConnected && nowC - _cachedComposerAt < 350) {
       return _cachedComposerRes;
     }
     _cachedComposerAt = nowC;
@@ -920,8 +1024,13 @@
     window.setTimeout(() => p.remove(), 1700);
   }
 
+  let _ffCacheVal = 0;
+  let _ffCacheAt = 0;
   function getNearestFireflyOffset() {
     if (reducedMotion || !actor.isConnected) return 0;
+    const nowF = Date.now();
+    if (nowF - _ffCacheAt < 150) return _ffCacheVal;
+    _ffCacheAt = nowF;
     const ar = actor.getBoundingClientRect();
     const acx = ar.left + ar.width / 2;
     const acy = ar.top + ar.height * 0.35;
@@ -938,7 +1047,8 @@
         bestDx = dx;
       }
     }
-    return bestDist < 210 ? Math.max(-5.5, Math.min(5.5, bestDx / 28)) : 0;
+    _ffCacheVal = bestDist < 210 ? Math.max(-5.5, Math.min(5.5, bestDx / 28)) : 0;
+    return _ffCacheVal;
   }
 
   function playChime() {
@@ -1481,7 +1591,7 @@
   }
 
   function spawnWeatherDrop(rect, isDark) {
-    if (reducedMotion || !state.prefs.weatherEnabled || !state.weatherInfo || !rect) return;
+    if (reducedMotion || document.hidden || !state.prefs.weatherEnabled || !state.weatherInfo || !rect) return;
     const kind = state.weatherInfo.kind;
     if (kind === 'rain') {
       const el = document.createElement('span');

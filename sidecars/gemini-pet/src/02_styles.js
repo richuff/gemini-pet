@@ -148,38 +148,43 @@
         inset 0 2px 10px rgba(147, 197, 253, 0.14);
     }
     #gemini-pet-frame[data-season="winter"].gp-focused {
-      animation: gp-frost-breath 3.8s ease-in-out infinite;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.96),
+        inset 0 0 0 1px rgba(125, 196, 255, 0.46),
+        inset 0 0 18px rgba(125, 211, 252, 0.28),
+        inset 0 2px 12px rgba(167, 139, 250, 0.20);
     }
-    @keyframes gp-frost-breath {
-      0%, 100% {
-        box-shadow:
-          inset 0 1px 0 rgba(255, 255, 255, 0.96),
-          inset 0 0 0 1px rgba(125, 196, 255, 0.46),
-          inset 0 0 18px rgba(125, 211, 252, 0.28),
-          inset 0 2px 12px rgba(167, 139, 250, 0.20);
-      }
-      50% {
-        box-shadow:
-          inset 0 1px 0 rgba(255, 255, 255, 1),
-          inset 0 0 0 1.2px rgba(96, 178, 255, 0.66),
-          inset 0 0 26px rgba(125, 211, 252, 0.42),
-          inset 0 2px 16px rgba(196, 181, 253, 0.30);
-      }
+    #gemini-pet-frame[data-season="winter"].gp-focused::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 1),
+        inset 0 0 0 1.2px rgba(96, 178, 255, 0.66),
+        inset 0 0 26px rgba(125, 211, 252, 0.42),
+        inset 0 2px 16px rgba(196, 181, 253, 0.30);
+      will-change: opacity;
+      animation: gp-frost-opacity 3.8s ease-in-out infinite;
+    }
+    @keyframes gp-frost-opacity {
+      0%, 100% { opacity: 0; }
+      50% { opacity: 1; }
     }
     #${LAYER_ID}[data-dark="true"] #gemini-pet-frame[data-season="winter"].gp-focused {
-      animation: gp-frost-breath-dark 3.8s ease-in-out infinite;
+      box-shadow:
+        inset 0 1px 0 rgba(224, 242, 254, 0.36),
+        inset 0 0 18px rgba(96, 165, 250, 0.18);
     }
-    @keyframes gp-frost-breath-dark {
-      0%, 100% {
-        box-shadow:
-          inset 0 1px 0 rgba(224, 242, 254, 0.36),
-          inset 0 0 18px rgba(96, 165, 250, 0.18);
-      }
-      50% {
-        box-shadow:
-          inset 0 1px 0 rgba(224, 242, 254, 0.56),
-          inset 0 0 26px rgba(147, 197, 253, 0.30);
-      }
+    #${LAYER_ID}[data-dark="true"] #gemini-pet-frame[data-season="winter"].gp-focused::after {
+      box-shadow:
+        inset 0 1px 0 rgba(224, 242, 254, 0.56),
+        inset 0 0 26px rgba(147, 197, 253, 0.30);
+    }
+    #${LAYER_ID}[data-paused="1"],
+    #${LAYER_ID}[data-paused="1"] * {
+      animation-play-state: paused !important;
     }
 
     #gemini-pet-frame[data-season="spring"] {
@@ -242,10 +247,10 @@
       height: 100%;
     }
     .gp-twinkle {
-      animation: gp-crystal-twinkle 3.2s ease-in-out infinite;
+      opacity: 0.86;
     }
     .gp-twinkle-b {
-      animation: gp-crystal-twinkle 4.1s ease-in-out 1.4s infinite;
+      opacity: 0.72;
     }
     @keyframes gp-crystal-twinkle {
       0%, 100% { opacity: 0.35; }
@@ -307,6 +312,7 @@
       z-index: 3;
       pointer-events: none;
       overflow: visible;
+      contain: layout style;
       transition: opacity 0.25s ease;
     }
     #gemini-pet-floor svg {
@@ -343,21 +349,23 @@
       -webkit-user-select: none;
       touch-action: none;
       transform-origin: center bottom;
-      will-change: transform, left, top;
-      filter: drop-shadow(0 3px 6px rgba(92, 66, 160, 0.18));
-      transition: opacity 0.22s ease, filter 0.2s ease;
+      will-change: transform;
+      contain: layout style;
+      transition: opacity 0.22s ease;
     }
-    #gemini-pet-actor:hover {
+    #gemini-pet-actor:hover #gemini-pet-sprite {
       filter: drop-shadow(0 4px 10px rgba(139, 92, 246, 0.36));
     }
     #gemini-pet-actor.gp-dragging {
       cursor: grabbing;
+    }
+    #gemini-pet-actor.gp-dragging #gemini-pet-sprite {
       filter: drop-shadow(0 14px 22px rgba(100, 68, 200, 0.30));
     }
     #gemini-pet-actor.gp-dragging #gemini-pet-rig {
       transform-origin: center 14%;
     }
-    #gemini-pet-actor.gp-falling {
+    #gemini-pet-actor.gp-falling #gemini-pet-sprite {
       filter: drop-shadow(0 10px 16px rgba(100, 68, 200, 0.24));
     }
     #gemini-pet-actor.gp-falling #gemini-pet-rig {
@@ -382,6 +390,7 @@
       width: 100%;
       height: 100%;
       transform-origin: center bottom;
+      will-change: transform;
       pointer-events: none;
     }
 
@@ -391,6 +400,8 @@
       width: 100%;
       height: 100%;
       object-fit: contain;
+      filter: drop-shadow(0 3px 6px rgba(92, 66, 160, 0.18));
+      transition: filter 0.2s ease;
       pointer-events: none;
       -webkit-user-drag: none;
     }
@@ -460,21 +471,26 @@
       font-size: 10px;
       line-height: 1;
       text-shadow: 0 0 6px currentColor;
+      will-change: transform, opacity;
     }
     .gp-think-halo::before {
       color: #c084fc;
       left: -2px;
       top: 2px;
-      animation: gp-halo-orbit-a 2.8s ease-in-out infinite;
     }
     .gp-think-halo::after {
       color: #60a5fa;
       right: -2px;
       top: 4px;
-      animation: gp-halo-orbit-b 2.8s ease-in-out infinite;
     }
     #gemini-pet-actor.gp-is-gen-think .gp-think-halo {
       opacity: 0.92;
+    }
+    #gemini-pet-actor.gp-is-gen-think .gp-think-halo::before {
+      animation: gp-halo-orbit-a 2.8s ease-in-out infinite;
+    }
+    #gemini-pet-actor.gp-is-gen-think .gp-think-halo::after {
+      animation: gp-halo-orbit-b 2.8s ease-in-out infinite;
     }
     @keyframes gp-halo-orbit-a {
       0%, 100% { transform: translate(0, 0) scale(0.85); opacity: 0.55; }
@@ -709,18 +725,21 @@
       background: var(--gp-bg) !important;
       border: 1px solid var(--gp-border) !important;
       box-shadow: var(--gp-shadow);
-      backdrop-filter: blur(20px) saturate(145%);
-      -webkit-backdrop-filter: blur(20px) saturate(145%);
       pointer-events: none;
+      visibility: hidden;
       opacity: 0;
       transform: translateY(8px) scale(0.95);
       transform-origin: bottom right;
-      transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1.25, 0.36, 1);
+      contain: layout style;
+      transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1.25, 0.36, 1), visibility 0.18s ease;
       box-sizing: border-box;
     }
     #${LAYER_ID} #gemini-pet-bubble.gp-open {
       pointer-events: auto;
+      visibility: visible;
       opacity: 1;
+      backdrop-filter: blur(20px) saturate(145%);
+      -webkit-backdrop-filter: blur(20px) saturate(145%);
       transform: translateY(0) scale(1);
     }
     #gemini-pet-bubble::after {
@@ -1414,6 +1433,7 @@
       cursor: grab;
       touch-action: none;
       opacity: 0;
+      contain: layout style;
       transition: opacity 0.25s ease, transform 0.22s ease;
       transform-origin: center bottom;
       user-select: none;
@@ -1421,11 +1441,18 @@
     #gemini-pet-toy:hover { transform: scale(1.07); }
     #gemini-pet-toy.is-dragging { cursor: grabbing; transform: scale(1.08); }
     #gemini-pet-toy svg { width: 100%; height: 100%; overflow: visible; display: block; }
-    #gemini-pet-toy .gp-flame-outer { transform-origin: 28px 39px; animation: gp-flame-dance 0.82s ease-in-out infinite alternate; }
-    #gemini-pet-toy .gp-flame-mid { transform-origin: 28px 39px; animation: gp-flame-mid-dance 0.62s ease-in-out 0.14s infinite alternate; }
-    #gemini-pet-toy .gp-flame-core { transform-origin: 28px 40px; animation: gp-flame-core-dance 0.48s ease-in-out 0.06s infinite alternate; }
-    #gemini-pet-toy .gp-flame-wisp-a { transform-origin: 20px 26px; animation: gp-flame-wisp 1.15s ease-in-out infinite alternate; }
-    #gemini-pet-toy .gp-flame-wisp-b { transform-origin: 36px 24px; animation: gp-flame-wisp 0.95s ease-in-out 0.35s infinite alternate; }
+    .gp-svg-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+    .gp-svg-layer > svg { width: 100%; height: 100%; overflow: visible; display: block; }
+    #gemini-pet-toy .gp-flame-outer { transform-origin: 50% 72.2%; animation: gp-flame-dance 0.82s ease-in-out infinite alternate; }
+    #gemini-pet-toy .gp-flame-mid { transform-origin: 50% 72.2%; animation: gp-flame-mid-dance 0.62s ease-in-out 0.14s infinite alternate; }
+    #gemini-pet-toy .gp-flame-core { transform-origin: 50% 74.1%; animation: gp-flame-core-dance 0.48s ease-in-out 0.06s infinite alternate; }
+    #gemini-pet-toy .gp-flame-wisp-a { transform-origin: 35.7% 48.1%; animation: gp-flame-wisp 1.15s ease-in-out infinite alternate; }
+    #gemini-pet-toy .gp-flame-wisp-b { transform-origin: 64.3% 44.4%; animation: gp-flame-wisp 0.95s ease-in-out 0.35s infinite alternate; }
     #gemini-pet-toy.is-active .gp-flame-outer { animation: gp-flame-boost 0.32s ease-in-out infinite alternate; }
     #gemini-pet-toy.is-active .gp-flame-mid { animation: gp-flame-mid-dance 0.26s ease-in-out infinite alternate; }
     #gemini-pet-toy.is-active .gp-flame-core { animation-duration: 0.22s; }
@@ -1450,8 +1477,8 @@
       0% { transform: scale(1.08, 1.16) rotate(-3.5deg); }
       100% { transform: scale(1.16, 1.24) rotate(3.5deg); }
     }
-    #gemini-pet-toy .gp-kite-body { transform-origin: 18px 47px; animation: gp-kite-sway 3.2s ease-in-out infinite alternate; }
-    #gemini-pet-toy .gp-kite-tail { transform-origin: 31px 29px; animation: gp-kite-tail-wave 1.85s ease-in-out infinite alternate; }
+    #gemini-pet-toy .gp-kite-body { transform-origin: 32.1% 87%; animation: gp-kite-sway 3.2s ease-in-out infinite alternate; }
+    #gemini-pet-toy .gp-kite-tail { transform-origin: 55.4% 53.7%; animation: gp-kite-tail-wave 1.85s ease-in-out infinite alternate; }
     #gemini-pet-toy.is-active .gp-kite-body { animation: gp-kite-fly 1.65s cubic-bezier(0.22, 1, 0.36, 1); }
     @keyframes gp-kite-sway {
       0% { transform: translate(-1.5px, 1px) rotate(-4.5deg); }
@@ -1468,9 +1495,9 @@
       68% { transform: translate(3px, -11px) rotate(-3deg) scale(1.03); }
       100% { transform: translate(0, 0) rotate(0deg) scale(1); }
     }
-    #gemini-pet-toy .gp-pw-head { transform-origin: 28px 44px; }
+    #gemini-pet-toy .gp-pw-head { transform-origin: 50% 81.5%; }
     #gemini-pet-toy.is-active .gp-pw-head { animation: gp-pw-breeze 0.55s ease-in-out 4; }
-    #gemini-pet-toy .gp-pw-blades { transform-origin: 28px 21px; animation: gp-pw-spin 4.4s linear infinite; }
+    #gemini-pet-toy .gp-pw-blades { transform-origin: 50% 38.9%; animation: gp-pw-spin 4.4s linear infinite; }
     #gemini-pet-toy.is-active .gp-pw-blades { animation-duration: 0.42s; }
     @keyframes gp-pw-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     @keyframes gp-pw-breeze {
@@ -1503,13 +1530,16 @@
       z-index: 3;
       background: radial-gradient(ellipse at 50% 56%, rgba(251, 146, 60, 0.25) 0%, rgba(253, 186, 116, 0.12) 44%, rgba(254, 240, 138, 0.04) 64%, transparent 78%);
       opacity: 0;
+      will-change: transform, opacity;
       transition: opacity 0.35s ease;
-      animation: gp-glow-breathe 2.6s ease-in-out infinite alternate;
     }
     #${LAYER_ID}[data-dark="true"] .gp-toy-warmglow {
       background: radial-gradient(ellipse at 50% 56%, rgba(251, 146, 60, 0.40) 0%, rgba(245, 158, 11, 0.19) 46%, rgba(251, 191, 36, 0.06) 66%, transparent 78%);
     }
-    .gp-toy-warmglow.is-show { opacity: 1; }
+    .gp-toy-warmglow.is-show {
+      opacity: 1;
+      animation: gp-glow-breathe 2.6s ease-in-out infinite alternate;
+    }
     @keyframes gp-glow-breathe {
       0% { transform: scale(0.96, 0.95); }
       100% { transform: scale(1.05, 1.04); }
@@ -1525,11 +1555,12 @@
       opacity: 0;
       transition: opacity 0.45s ease;
       overflow: visible;
+      contain: layout style;
     }
     #gemini-pet-sky svg { width: 100%; height: 100%; overflow: visible; }
     @keyframes gp-star-twinkle { 0%, 100% { opacity: 0.32; } 50% { opacity: 1; } }
-    #gemini-pet-sky .gp-tw { animation: gp-star-twinkle 2.4s ease-in-out infinite; }
-    #gemini-pet-sky .gp-tw2 { animation: gp-star-twinkle 3.2s ease-in-out 0.9s infinite; }
+    #gemini-pet-sky .gp-tw { opacity: 0.9; }
+    #gemini-pet-sky .gp-tw2 { opacity: 0.72; }
     @keyframes gp-cloud-drift { 0%, 100% { transform: translateX(-3px); } 50% { transform: translateX(4px); } }
     #gemini-pet-sky .gp-cloud { animation: gp-cloud-drift 7.5s ease-in-out infinite; }
     .gp-shooting-star {
@@ -2326,19 +2357,22 @@
       background: var(--gp-bg);
       border: 1px solid var(--gp-border);
       box-shadow: var(--gp-shadow);
-      backdrop-filter: blur(20px) saturate(145%);
-      -webkit-backdrop-filter: blur(20px) saturate(145%);
       z-index: 52;
       pointer-events: none;
+      visibility: hidden;
       opacity: 0;
       transform: scale(0.95);
       transform-origin: bottom right;
-      transition: opacity 0.14s ease, transform 0.14s ease;
+      contain: layout style;
+      transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s ease;
       box-sizing: border-box;
       overflow: visible;
     }
     #gemini-pet-menu.gp-open {
+      visibility: visible;
       opacity: 1;
+      backdrop-filter: blur(20px) saturate(145%);
+      -webkit-backdrop-filter: blur(20px) saturate(145%);
       transform: scale(1);
       pointer-events: auto;
     }
