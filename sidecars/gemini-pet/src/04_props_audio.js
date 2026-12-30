@@ -20,20 +20,6 @@
             <stop offset="55%" stop-color="#9a4224"/>
             <stop offset="100%" stop-color="#60261b"/>
           </linearGradient>
-          <linearGradient id="gp-toy-flame-o" x1="50%" y1="100%" x2="50%" y2="0%">
-            <stop offset="0%" stop-color="#ea580c"/>
-            <stop offset="46%" stop-color="#fb923c"/>
-            <stop offset="100%" stop-color="#fb7185"/>
-          </linearGradient>
-          <linearGradient id="gp-toy-flame-m" x1="50%" y1="100%" x2="50%" y2="0%">
-            <stop offset="0%" stop-color="#f59e0b"/>
-            <stop offset="58%" stop-color="#fde047"/>
-            <stop offset="100%" stop-color="#fef08a"/>
-          </linearGradient>
-          <linearGradient id="gp-toy-flame-i" x1="50%" y1="100%" x2="50%" y2="0%">
-            <stop offset="0%" stop-color="#fef3c7"/>
-            <stop offset="100%" stop-color="#ffffff"/>
-          </linearGradient>
           <radialGradient id="gp-toy-stone-l" cx="72%" cy="32%" r="72%">
             <stop offset="0%" stop-color="#fdba74"/>
             <stop offset="46%" stop-color="${stoneB}"/>
@@ -135,22 +121,6 @@
       const strCol = isDark ? 'rgba(249, 168, 212, 0.72)' : 'rgba(157, 78, 122, 0.68)';
       return `<svg viewBox="0 0 56 54" aria-hidden="true">
         <defs>
-          <linearGradient id="gp-toy-kite-tr" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#fda4af"/>
-            <stop offset="100%" stop-color="#f472b6"/>
-          </linearGradient>
-          <linearGradient id="gp-toy-kite-tl" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#fff1f5"/>
-            <stop offset="100%" stop-color="#fbcfe8"/>
-          </linearGradient>
-          <linearGradient id="gp-toy-kite-bl" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#f3e8ff"/>
-            <stop offset="100%" stop-color="#c4b5fd"/>
-          </linearGradient>
-          <linearGradient id="gp-toy-kite-br" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#fbcfe8"/>
-            <stop offset="100%" stop-color="#e879f9"/>
-          </linearGradient>
           <linearGradient id="gp-toy-peg" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stop-color="#e9c496"/>
             <stop offset="100%" stop-color="#b57c4c"/>
@@ -225,29 +195,6 @@
       const lilA = isDark ? '#c084fc' : '#d8b4fe';
       const lilB = isDark ? '#7e22ce' : '#9333ea';
       return `<svg viewBox="0 0 56 54" aria-hidden="true">
-        <defs>
-          <linearGradient id="gp-toy-bam" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#fde68a"/>
-            <stop offset="55%" stop-color="#e9b86c"/>
-            <stop offset="100%" stop-color="#b9833a"/>
-          </linearGradient>
-          <linearGradient id="gp-toy-pw-1" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#a7f3d0"/>
-            <stop offset="100%" stop-color="${mintA}"/>
-          </linearGradient>
-          <linearGradient id="gp-toy-pw-2" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#bae6fd"/>
-            <stop offset="100%" stop-color="${skyA}"/>
-          </linearGradient>
-          <linearGradient id="gp-toy-pw-3" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#fef9c3"/>
-            <stop offset="100%" stop-color="${lemA}"/>
-          </linearGradient>
-          <linearGradient id="gp-toy-pw-4" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#f3e8ff"/>
-            <stop offset="100%" stop-color="${lilA}"/>
-          </linearGradient>
-        </defs>
         <!-- 草坪小土坡与三叶草簇 -->
         <ellipse cx="28" cy="47.5" rx="13" ry="3.2" fill="rgba(16, 185, 129, 0.25)"/>
         <path d="M18.5 47.2 Q28 41.5, 37.5 47.2 Z" fill="${isDark ? '#166534' : '#4ade80'}" stroke="${stroke}" stroke-width="1.15" stroke-linejoin="round"/>
@@ -844,7 +791,7 @@
   }
 
   function spawnInboxParticle(rect, season, isDark) {
-    if (reducedMotion || document.hidden || !rect || activeSeasonParticles >= MAX_SEASON_PARTICLES) return;
+    if (reducedMotion || document.hidden || layer.dataset.paused === '1' || layer.dataset.eco === '1' || !rect || activeSeasonParticles >= MAX_SEASON_PARTICLES) return;
     if (season === 'summer') {
       const ff = document.createElement('span');
       ff.className = 'gp-inbox-firefly';
@@ -910,7 +857,7 @@
   }
 
   function spawnSeasonDrop(rect, isDark) {
-    if (reducedMotion || document.hidden || !rect || activeSeasonParticles >= MAX_SEASON_PARTICLES) return;
+    if (reducedMotion || document.hidden || layer.dataset.paused === '1' || layer.dataset.eco === '1' || !rect || activeSeasonParticles >= MAX_SEASON_PARTICLES) return;
     const season = getActiveSeason();
     if (!season) return;
     const meta = SEASON_META[season];
@@ -1591,7 +1538,7 @@
   }
 
   function spawnWeatherDrop(rect, isDark) {
-    if (reducedMotion || document.hidden || !state.prefs.weatherEnabled || !state.weatherInfo || !rect) return;
+    if (reducedMotion || document.hidden || layer.dataset.paused === '1' || layer.dataset.eco === '1' || !state.prefs.weatherEnabled || !state.weatherInfo || !rect) return;
     const kind = state.weatherInfo.kind;
     if (kind === 'rain') {
       const el = document.createElement('span');

@@ -2,6 +2,22 @@
 
 All notable changes to `gemini-pet` are documented in this file.
 
+## [1.10.6] - 2026-12-30
+
+### Performance
+- **Occlusion / Blur Auto-Pause (Defeats `--disable-features=CalculateNativeWinOcclusion`)**:
+  - Added `window` `blur` / `focus` listeners (with a `1.2s` grace period on `blur`) alongside `visibilitychange`. When Antigravity is unfocused (occluded behind another window) or hidden, `#gemini-pet-layer` sets `data-paused="1"` (`animation-play-state: paused !important`, **`0` running animations**), switches to direct `setTimeout(1000)` without calling `requestAnimationFrame`, and skips `detectDarkMode()`, `syncFloor()`, `findComposer()`, and all particle spawning while keeping Pomodoro wall-clock pacing and active-generation completion chimes intact.
+  - Verified live on unfocused Antigravity: `runningAnims: 0`, `RecalcStyleCount` dropped from `185` → **`25`** (near the `18` hidden-pet baseline).
+- **Eco Mode (`Off | Auto | On`, default `Auto`)**:
+  - Added a persisted `prefs.ecoMode` toggle under **Settings → Appearance → Eco mode** (`EN / 中文`).
+  - **`Auto` (default)**: Pauses completely when unfocused/hidden; while focused, enters `data-eco="1"` after `45s` of no interaction (when idle and not generating/dragging/open bubble), halting ambient decorative loops (frost glow pulse, cloud drift, warmglow breathe, idle campfire/kite/pinwheel loops, snow/rain/ember drops) and slowing ticks to `350ms` while keeping interactive reactions instant.
+  - **`On`**: Always keeps `data-eco="1"` while focused and `data-paused="1"` while unfocused.
+  - **`Off`**: Only pauses on `document.hidden` (for dual-monitor nonstop animation).
+
+### Fixed
+- **Removed 12 Duplicate Unused SVG Gradient IDs in `buildToySvg()`**:
+  - Cleaned up leftover `<linearGradient>` definitions (`gp-toy-flame-*`, `gp-toy-kite-*`, `gp-toy-bam`, `gp-toy-pw-1..4`) from base `<svg>` markup after the `.gp-svg-layer` split (`DUPLICATE_SVG_IDS: []`).
+
 ## [1.10.5] - 2026-12-30
 
 ### Performance

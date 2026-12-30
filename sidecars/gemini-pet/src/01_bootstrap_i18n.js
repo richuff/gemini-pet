@@ -698,6 +698,10 @@
       menuMini: 'Mini mode',
       miniAria: 'Mini badge mode',
       trailLabel: 'Spark trail',
+      ecoLabel: 'Eco mode',
+      ecoOff: 'Off',
+      ecoAuto: 'Auto',
+      ecoOn: 'On',
       eggWinter: 'Whoa! Not too close—I’m melting! 💦',
       eggSpring: 'Oops, the kite brushed the lantern~ 🌸',
       eggSummer: 'The pinwheel blew the fireflies out! ✦',
@@ -954,6 +958,10 @@
       menuMini: '迷你态',
       miniAria: '切换迷你角标态',
       trailLabel: '输入星轨',
+      ecoLabel: '省电模式',
+      ecoOff: '关',
+      ecoAuto: '自动',
+      ecoOn: '开',
       eggWinter: '别烤太近啦，小雪人要化掉啦！💦',
       eggSpring: '哎呀，风筝擦到樱花灯笼啦~ 🌸',
       eggSummer: '呼呼~ 风车把萤火虫吹出来咯！✦',
@@ -1061,12 +1069,13 @@
           warnPct: [15, 20, 30, 40].includes(Number(p.warnPct)) ? Number(p.warnPct) : 20,
           uiTheme: ['lilac', 'sakura', 'mint', 'latte', 'obsidian'].includes(p.uiTheme) ? p.uiTheme : 'lilac',
           randomDaily: Boolean(p.randomDaily),
+          ecoMode: ['off', 'auto', 'on'].includes(p.ecoMode) ? p.ecoMode : 'auto',
         };
       }
     } catch (_) {}
     let hasBondHistory = false;
     try { hasBondHistory = Boolean(localStorage.getItem(BOND_STORAGE_KEY)); } catch (_) {}
-    return { pct: 0.86, wander: true, season: 'auto', lang: savedLang || 'en', sound: false, alerts: true, pomo: 0, outfit: 'auto', aura: true, hideUntil: 0, scale: 1, dimIdle: false, sfx: false, resetBell: false, birthday: '', onboarded: hasBondHistory, checkUpdates: true, collapsedPools: [], weatherEnabled: false, weatherCity: '', quiet: false, stillMode: false, persona: 'default', ambient: 'off', careMin: 0, toyPct: null, miniMode: false, cursorTrail: false, cardTheme: 'polaroid', warnPct: 20, uiTheme: 'lilac', randomDaily: false };
+    return { pct: 0.86, wander: true, season: 'auto', lang: savedLang || 'en', sound: false, alerts: true, pomo: 0, outfit: 'auto', aura: true, hideUntil: 0, scale: 1, dimIdle: false, sfx: false, resetBell: false, birthday: '', onboarded: hasBondHistory, checkUpdates: true, collapsedPools: [], weatherEnabled: false, weatherCity: '', quiet: false, stillMode: false, persona: 'default', ambient: 'off', careMin: 0, toyPct: null, miniMode: false, cursorTrail: false, cardTheme: 'polaroid', warnPct: 20, uiTheme: 'lilac', randomDaily: false, ecoMode: 'auto' };
   };
   let _bondNeedsDiskSave = false;
   const loadBond = () => {

@@ -390,6 +390,12 @@
     miniBtn.title = tr.miniAria;
     setTrailLbl.textContent = tr.trailLabel;
     trailSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.val === '1') === Boolean(state.prefs.cursorTrail)));
+    setEcoLbl.textContent = tr.ecoLabel;
+    ecoOffBtn.textContent = tr.ecoOff;
+    ecoAutoBtn.textContent = tr.ecoAuto;
+    ecoOnBtn.textContent = tr.ecoOn;
+    const ecoCur = state.prefs.ecoMode || 'auto';
+    ecoSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.eco === ecoCur));
     setBehavLbl.textContent = tr.behaviorLabel;
     bhLivelyBtn.textContent = tr.behaviorLively;
     bhStillBtn.textContent = tr.behaviorStill;

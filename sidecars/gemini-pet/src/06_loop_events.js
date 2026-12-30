@@ -10,11 +10,24 @@
   const _setActorCls = (cls) => {
     _setClass(actor, cls + (state._dimActive ? ' gp-dim-idle' : ''));
   };
-  const scheduleNextTick = (nowMs, hide, isSleep) => {
+  let blurPauseTimerId = 0;
+  let winUnfocused = !document.hasFocus();
+  const isPausedNow = () => {
+    const ecoPref = state.prefs.ecoMode || 'auto';
+    return document.hidden || (ecoPref !== 'off' && winUnfocused);
+  };
+  const syncPauseState = () => {
+    const paused = isPausedNow();
+    _setDataset(layer, 'paused', paused ? '1' : '0');
+    if (paused) state.cursorActiveUntil = 0;
+    else wakeTick();
+  };
+  const scheduleNextTick = (nowMs, hide, isSleep, isPaused = false, isEco = false) => {
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     if (idleTimerId) { window.clearTimeout(idleTimerId); idleTimerId = 0; }
-    if (document.hidden) {
-      idleTimerId = window.setTimeout(() => { idleTimerId = 0; rafId = requestAnimationFrame(tick); }, 1000);
+    if (isPaused || document.hidden) {
+      // 后台或失焦时使用低频 setTimeout(1Hz) 直接驱动，不唤醒 compositor rAF
+      idleTimerId = window.setTimeout(() => { idleTimerId = 0; tick(performance.now()); }, 1000);
       return;
     }
     const isActiveMotion = Boolean(
@@ -34,8 +47,8 @@
       rafId = requestAnimationFrame(tick);
       return;
     }
-    const delay = hide ? 400 : ((isSleep || state.prefs.stillMode || reducedMotion) ? 300 : 95);
-    idleTimerId = window.setTimeout(() => { idleTimerId = 0; rafId = requestAnimationFrame(tick); }, delay);
+    const delay = hide ? 400 : ((isEco || isSleep || state.prefs.stillMode || reducedMotion) ? 350 : 95);
+    idleTimerId = window.setTimeout(() => { idleTimerId = 0; tick(performance.now()); }, delay);
   };
   const wakeTick = () => {
     if (idleTimerId) {
@@ -50,9 +63,30 @@
     _cachedComposerAt = 0;
     wakeTick();
   };
+  const onWinBlur = () => {
+    if (blurPauseTimerId) window.clearTimeout(blurPauseTimerId);
+    // 1.2s 宽限期，避免点击系统弹层或瞬间切换焦点导致闪烁
+    blurPauseTimerId = window.setTimeout(() => {
+      blurPauseTimerId = 0;
+      if (!document.hasFocus()) {
+        winUnfocused = true;
+        syncPauseState();
+      }
+    }, 1200);
+  };
+  const onWinFocus = () => {
+    if (blurPauseTimerId) { window.clearTimeout(blurPauseTimerId); blurPauseTimerId = 0; }
+    winUnfocused = false;
+    state.lastActivityAt = Date.now();
+    syncPauseState();
+  };
   const onVisChange = () => {
-    _setDataset(layer, 'paused', document.hidden ? '1' : '0');
-    if (!document.hidden) wakeTick();
+    if (document.hidden) {
+      if (blurPauseTimerId) { window.clearTimeout(blurPauseTimerId); blurPauseTimerId = 0; }
+    } else if (document.hasFocus()) {
+      winUnfocused = false;
+    }
+    syncPauseState();
   };
 
   function tick(ts) {
@@ -60,6 +94,75 @@
     const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     const now = Date.now();
+
+    const ecoPref = state.prefs.ecoMode || 'auto';
+    const isPaused = document.hidden || (ecoPref !== 'off' && winUnfocused);
+    const isEco = ecoPref === 'on' || (
+      ecoPref === 'auto'
+      && !state.isGenerating
+      && !state.bubbleOpen
+      && !state.menuOpen
+      && !state.dragging
+      && !state.treatActive
+      && !state.gameActive
+      && !state.yarn
+      && now >= state.typingUntil
+      && (now - state.lastActivityAt) > 45_000
+    );
+    _setDataset(layer, 'paused', isPaused ? '1' : '0');
+    _setDataset(layer, 'eco', isEco ? '1' : '0');
+
+    // 跨日重置深夜提示标记
+    const tickDay = localDateStr();
+    if (state.lateNightDay !== tickDay) {
+      state.lateNightDay = tickDay;
+      state.lateNightShown = false;
+    }
+
+    // 专注番茄钟倒计时（后台/失焦/隐藏时仍按真实墙钟走时）
+    if (state.prefs.pomo > 0 && state.pomoRunning) {
+      const elapsed = Math.max(0, now - state.pomoLastTickAt);
+      state.pomoLastTickAt = now;
+      state.pomoRemainMs -= elapsed;
+      if (state.pomoRemainMs <= 0) {
+        bumpStat('focusMin', state.prefs.pomo);
+        state.pomoRemainMs = state.prefs.pomo * 60_000;
+        state.pomoRunning = false;
+        syncAmbientAudio();
+        if (!isPaused) triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 3600);
+        if (state.prefs.alerts) {
+          showToast(L().toastFocusDone(state.prefs.pomo), 6000);
+          playChime();
+        }
+        syncPomoUI();
+      } else if (!isPaused && now - state.pomoUiUpdatedAt >= 900) {
+        state.pomoUiUpdatedAt = now;
+        syncPomoUI();
+      }
+    } else {
+      state.pomoLastTickAt = now;
+    }
+
+    if (isPaused) {
+      // 失焦/被遮挡/后台时直接早退：不跑 detectDarkMode / syncFloor / 粒子 / rAF
+      // 仅当 AI 正在生成时每秒轻量检测是否完成以便照常响铃提醒
+      if (state.isGenerating && state.boxRect) {
+        const bEl = findComposer(false)?.el;
+        if (bEl && !isComposerGenerating(bEl)) {
+          const ck = getActiveConversationKey();
+          if (ck === state.activeConvKey && !isWaitingOnAsyncWork(ck)) {
+            state.isGenerating = false;
+            const durMs = state.genStartedAt ? (now - state.genStartedAt) : 0;
+            state.genStartedAt = 0;
+            if (durMs >= 15_000) playChime();
+            if (durMs >= 25_000 && state.prefs.alerts) showToast(L().toastGenDone, 3200);
+            bumpStat('done', 1);
+          }
+        }
+      }
+      scheduleNextTick(now, true, true, true, isEco);
+      return;
+    }
 
     const isDark = detectDarkMode();
     _setDataset(layer, 'dark', String(isDark));
@@ -87,37 +190,6 @@
     syncFloor(boxEl, r, isDark, hide);
     _setStyle(actor, 'opacity', hide ? '0' : '1');
     _setStyle(actor, 'pointerEvents', hide ? 'none' : 'auto');
-
-    // 跨日重置深夜提示标记
-    const tickDay = localDateStr();
-    if (state.lateNightDay !== tickDay) {
-      state.lateNightDay = tickDay;
-      state.lateNightShown = false;
-    }
-
-    // 专注番茄钟倒计时（放在 hide 返回前，迷你模式/隐藏时仍按真实墙钟走时）
-    if (state.prefs.pomo > 0 && state.pomoRunning) {
-      const elapsed = Math.max(0, now - state.pomoLastTickAt);
-      state.pomoLastTickAt = now;
-      state.pomoRemainMs -= elapsed;
-      if (state.pomoRemainMs <= 0) {
-        bumpStat('focusMin', state.prefs.pomo);
-        state.pomoRemainMs = state.prefs.pomo * 60_000;
-        state.pomoRunning = false;
-        syncAmbientAudio();
-        if (!hide) triggerTransientPose('stretch', FRAMES.stretch, 'gp-anim-stretch', 3600);
-        if (state.prefs.alerts) {
-          showToast(L().toastFocusDone(state.prefs.pomo), 6000);
-          playChime();
-        }
-        syncPomoUI();
-      } else if (now - state.pomoUiUpdatedAt >= 900) {
-        state.pomoUiUpdatedAt = now;
-        syncPomoUI();
-      }
-    } else {
-      state.pomoLastTickAt = now;
-    }
 
     // 轻关怀提醒（喝水 / 远眺 20s，带「喝了！」按钮）
     if (state.prefs.careMin > 0 && !state.prefs.quiet && state.mode !== 'sleep') {
@@ -185,8 +257,8 @@
       }
     }
 
-    // 篝火微火星 & 晴夜流星
-    if (!reducedMotion && r) {
+    // 篝火微火星 & 晴夜流星（省电模式/静止时跳过）
+    if (!reducedMotion && !isEco && r) {
       const sNowAmb = getActiveSeason();
       if (sNowAmb === 'winter' && now >= state.nextToyEmberAt) {
         state.nextToyEmberAt = now + (now < state.toyWarmUntil ? 260 : 880) + Math.random() * 480;
@@ -205,15 +277,17 @@
       }
     }
 
-    // 柔和季节飘落 + 可选真实天气粒子（细雨丝/涟漪/晴光/云雾）
-    if (now >= nextSeasonDropAt) {
-      const sNow = getActiveSeason();
-      nextSeasonDropAt = now + (sNow === 'winter' ? 900 + Math.random() * 600 : 1200 + Math.random() * 900);
-      spawnSeasonDrop(r, isDark);
-    }
-    if (state.prefs.weatherEnabled && state.weatherInfo && now >= state.nextWeatherDropAt) {
-      state.nextWeatherDropAt = now + (state.weatherInfo.kind === 'rain' ? 280 + Math.random() * 180 : 1600 + Math.random() * 900);
-      spawnWeatherDrop(r, isDark);
+    // 柔和季节飘落 + 可选真实天气粒子（细雨丝/涟漪/晴光/云雾；省电模式跳过）
+    if (!isEco) {
+      if (now >= nextSeasonDropAt) {
+        const sNow = getActiveSeason();
+        nextSeasonDropAt = now + (sNow === 'winter' ? 900 + Math.random() * 600 : 1200 + Math.random() * 900);
+        spawnSeasonDrop(r, isDark);
+      }
+      if (state.prefs.weatherEnabled && state.weatherInfo && now >= state.nextWeatherDropAt) {
+        state.nextWeatherDropAt = now + (state.weatherInfo.kind === 'rain' ? 280 + Math.random() * 180 : 1600 + Math.random() * 900);
+        spawnWeatherDrop(r, isDark);
+      }
     }
 
     // 可拖拽弹跳毛线球 2D 物理 + Gemini娘 主动踢球互动
@@ -1026,7 +1100,7 @@
     state._dimActive = shouldDim;
     _toggleClass(actor, 'gp-dim-idle', shouldDim);
     positionBubble();
-    scheduleNextTick(now, false, state.mode === 'sleep');
+    scheduleNextTick(now, false, state.mode === 'sleep', false, isEco);
   }
 
   // 事件绑定：点击开/关额度气泡，拖拽移动，双击切换漫步/固定
@@ -2235,6 +2309,18 @@
   const onMiniExpand = (e) => { e.stopPropagation(); toggleMiniMode(false); };
   const onMiniBtnClick = (e) => { e.stopPropagation(); toggleMiniMode(true); };
   const unbindTrail = bindToggleSeg(trailSeg, 'cursorTrail');
+  const onEcoClick = (e) => {
+    const btn = e.target.closest('button[data-eco]');
+    if (!btn) return;
+    e.stopPropagation();
+    const v = btn.dataset.eco;
+    if (!['off', 'auto', 'on'].includes(v)) return;
+    state.prefs.ecoMode = v;
+    savePrefs(state.prefs);
+    syncPauseState();
+    syncSettingsUI();
+  };
+  ecoSeg.addEventListener('click', onEcoClick);
 
   const onToyPointerUp = (e) => {
     if (!toyDrag || e.pointerId !== toyDrag.id) return;
@@ -2480,7 +2566,10 @@
   window.__geminiPetCleanup = () => {
     cancelAnimationFrame(rafId);
     if (idleTimerId) { window.clearTimeout(idleTimerId); idleTimerId = 0; }
+    if (blurPauseTimerId) { window.clearTimeout(blurPauseTimerId); blurPauseTimerId = 0; }
     window.removeEventListener('resize', onWinResize);
+    window.removeEventListener('blur', onWinBlur);
+    window.removeEventListener('focus', onWinFocus);
     document.removeEventListener('visibilitychange', onVisChange);
     window.clearTimeout(state.toastTimer);
     if (state.gameActive) endStarGame(true);
@@ -2501,6 +2590,7 @@
     miniBtn.removeEventListener('click', onMiniBtnClick);
     window.removeEventListener('pointermove', onTrailPointerMove);
     unbindTrail();
+    ecoSeg.removeEventListener('click', onEcoClick);
     toyEl.removeEventListener('pointerdown', onToyPointerDown);
     toyEl.removeEventListener('pointermove', onToyPointerMove);
     toyEl.removeEventListener('pointerup', onToyPointerUp);
@@ -2582,8 +2672,10 @@
 
   window.addEventListener('beforeunload', flushDiskState);
   window.addEventListener('resize', onWinResize, { passive: true });
+  window.addEventListener('blur', onWinBlur);
+  window.addEventListener('focus', onWinFocus);
   document.addEventListener('visibilitychange', onVisChange);
-  onVisChange();
+  syncPauseState();
   if (!_diskHadData || !_diskHadBond || _bondNeedsDiskSave) {
     // 仅当本地确实存在有意义的历史数据时才迁移落盘，绝不用空白初始 bond 覆盖磁盘
     try {

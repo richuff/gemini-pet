@@ -254,6 +254,14 @@
                   <button type="button" data-val="1" class="gp-lbl-on">On</button>
                 </div>
               </div>
+              <div class="gp-set-row">
+                <span id="gp-set-eco-lbl">Eco mode</span>
+                <div class="gp-seg" id="gp-eco-seg">
+                  <button type="button" data-eco="off" id="gp-eco-off">Off</button>
+                  <button type="button" data-eco="auto" id="gp-eco-auto">Auto</button>
+                  <button type="button" data-eco="on" id="gp-eco-on">On</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -531,6 +539,11 @@
   const miniBtn = document.getElementById('gp-mini-btn');
   const setTrailLbl = document.getElementById('gp-set-trail-lbl');
   const trailSeg = document.getElementById('gp-trail-seg');
+  const setEcoLbl = document.getElementById('gp-set-eco-lbl');
+  const ecoSeg = document.getElementById('gp-eco-seg');
+  const ecoOffBtn = document.getElementById('gp-eco-off');
+  const ecoAutoBtn = document.getElementById('gp-eco-auto');
+  const ecoOnBtn = document.getElementById('gp-eco-on');
   const setBehavLbl = document.getElementById('gp-set-behav-lbl');
   const behavSeg = document.getElementById('gp-behav-seg');
   const bhLivelyBtn = document.getElementById('gp-bh-lively');

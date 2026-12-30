@@ -186,6 +186,14 @@
     #${LAYER_ID}[data-paused="1"] * {
       animation-play-state: paused !important;
     }
+    #${LAYER_ID}[data-eco="1"] #gemini-pet-frame[data-season="winter"].gp-focused::after,
+    #${LAYER_ID}[data-eco="1"] #gemini-pet-toy:not(.is-active) .gp-svg-layer,
+    #${LAYER_ID}[data-eco="1"] #gemini-pet-sky .gp-cloud,
+    #${LAYER_ID}[data-eco="1"] .gp-toy-warmglow.is-show,
+    #${LAYER_ID}[data-eco="1"] .gp-anim-sit #gemini-pet-rig,
+    #${LAYER_ID}[data-eco="1"] .gp-anim-sleep #gemini-pet-rig {
+      animation: none !important;
+    }
 
     #gemini-pet-frame[data-season="spring"] {
       box-shadow:
