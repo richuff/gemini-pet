@@ -11,5 +11,6 @@ assets/refs/
 
 # Local scratch & duplicate source sheets
 assets/gemini_*_chroma.png
+assets/preview_sheet.png
 .DS_Store
 Thumbs.db
